@@ -1,0 +1,12 @@
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+Spiel/
+.vs/
+*.sln
+*.slnx
+Content/Developers/
+Content/Collections/
+Build/Windows/FileOpenOrder/
+__pycache__/
