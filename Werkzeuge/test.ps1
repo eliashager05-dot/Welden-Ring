@@ -9,8 +9,11 @@ if (-not $Exe) {
   $ue = if ($env:WR_UE) { $env:WR_UE } else { 'D:\claude enginse und so\unreal engine\UE_5.9' }
   $Exe = "$ue\Engine\Binaries\Win64\UnrealEditor-Cmd.exe"; $a = @("`"$p`"", '-game') + $a
 }
-$t = Get-Date; $q = Start-Process $Exe -ArgumentList $a -PassThru -WindowStyle Hidden
-if (-not $q.WaitForExit($Max * 1000)) { $q.Kill(); "ABGEBROCHEN nach $Max s" }
+# Das eigentliche Programm direkt starten: der kleine Starter oeffnet bei Fehlern ein Fenster
+if ($Exe -like "*\WeldenRing.exe") { $Exe = "$(Split-Path $Exe)\WeldenRing\Binaries\Win64\WeldenRing-Win64-Shipping.exe" }
+if (-not (Test-Path $Exe)) { "FEHLT: $Exe"; exit 1 }
+$t = Get-Date; $q = Start-Process $Exe -ArgumentList $a -PassThru -WindowStyle Hidden; $q.PriorityClass = "BelowNormal"
+if (-not $q.WaitForExit($Max * 1000)) { taskkill /PID $q.Id /T /F | Out-Null; "ABGEBROCHEN nach $Max s" }
 if (Test-Path "$z\protokoll.txt") { Get-Content "$z\protokoll.txt" -Encoding UTF8 } else { 'KEIN PROTOKOLL' }
 if (Test-Path "$c\log\test_$X.txt") { Select-String "$c\log\test_$X.txt" -Pattern 'Fatal|Assert|Ensure|LogWR: Error|Failed to (find|load)' | Select-Object -First 8 | ForEach-Object { $_.Line } }
 "Dauer {0:N0} s, Bilder in $z" -f ((Get-Date) - $t).TotalSeconds

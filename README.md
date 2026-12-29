@@ -19,7 +19,7 @@ Souls-like in Unreal Engine 5.9. Bisher fertig: Vorspann (Bron Studios, Titan Ga
 
 - `bauen.bat` übersetzt den C++-Teil.
 - `test.ps1` spielt alles ohne Fenster durch und legt Bilder unter `D:\WeldenRing_Cache\test` ab.
-- `verpacken.bat` baut die Windows-Fassung nach `D:\WeldenRing_Cache\paket\Windows`; den Inhalt danach nach `Spiel` kopieren.
+- `verpacken.bat` baut die Windows-Fassung nach `Spiel`.
 
 ## Anschlussstelle für das Spiel
 
