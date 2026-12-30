@@ -1,0 +1,80 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "ProceduralMeshComponent.h"
+#include "WRAnim.h"
+#include "WRAkt.h"
+#include "WRFigur.generated.h"
+
+class USkeletalMeshComponent; class UStaticMeshComponent; class UMaterialInstanceDynamic; class UPointLightComponent;
+
+/** Alle Bewegungen. Die Liste schreibt Werkzeuge/bau/anim.py. */
+
+/** Eine Bewegung samt vorab gelesenem Wurzelweg und Waffenlage (60 Werte je Sekunde). */
+struct FWRClip
+{
+	const UAnimSequence* Folge = nullptr;
+	FName Name;
+	float Dauer = 1, Laenge = 1, Schritt = 0;
+	TArray<FVector2f> Fenster;    // Trefferfenster in Sekunden
+	TArray<FVector> Weg;          // (vorn, rechts, oben) seit Beginn
+	TArray<FTransform> Waffe;     // Griffrahmen im Figurenraum, X laengs der Klinge
+	FVector WegBei(float T) const;
+	FTransform WaffeBei(float T) const;
+	double FolgeZeit(float T) const { return T / Dauer * Laenge; }
+};
+
+/** Koerper, Ruestung, Umhang und Klingenspur einer Figur. Entscheidet nichts, zeigt nur. */
+UCLASS()
+class AWRFigur : public AActor
+{
+	GENERATED_BODY()
+public:
+	AWRFigur();
+	void Baue(bool bIstKoenig);
+	void Zeige(const FVector& Ort, float Gier, float Zeitschritt);
+	/** Lage der Klinge in der Welt: Griff und Spitze */
+	void Klinge(const FVector& Ort, float Gier, const FTransform& Waffe, FVector& Griff, FVector& Spitze) const;
+	void SpurPunkt(const FVector& Griff, const FVector& Spitze, float Kraft);
+	void SetzeGlut(float Wert);
+	void SetzeUmhang(bool bAn);
+	/** Loest die Figur zu Asche auf: 0 ganz da, 1 fort */
+	void Zerfall(float Wert);
+	void Zuruecksetzen();
+	FVector Knochen(FName Name) const;
+	/** Groesster bisheriger Abstand vom Griff zur Hand in cm, fuer den Selbsttest */
+	float GriffWeit = 0; int32 Posen = 0; void PruefeGriff();
+	FVector KlingenPunkt(float Anteil) const;
+
+	static const FWRClip& Clip(EAkt A);
+	static void LadeClips();
+
+	UPROPERTY() TObjectPtr<USkeletalMeshComponent> Koerper;
+	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Teile;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> Schwert;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> Schild;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> Flasche;
+	UPROPERTY() TObjectPtr<UPointLightComponent> Licht;
+	FWRHaltung& Haltung();
+	bool bKoenig = false;
+	float Mass = 1, KlingeVon = 12, KlingeBis = 100;
+	FVector Wind = FVector::ZeroVector;
+	float Boden = 0;
+
+private:
+	void NachPose();
+	void Umhangschritt(float D);
+	void Spurbau();
+	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Umhang;
+	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Spur;
+	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> GlutMat;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> SchulterL;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> SchulterR;
+	TArray<FVector> P, V;       // Umhangpunkte jetzt und davor
+	TArray<FVector> Halt;       // Aufhaengung im Raum von spine_05
+	TArray<FVector> Netz, Normalen; TArray<FVector2D> UV; TArray<int32> Drei; TArray<FColor> Farben; TArray<struct FProcMeshTangent> Tangenten;
+	struct FSpur { FVector A, B; float Kraft, Alter; }; TArray<FSpur> SpurListe;
+	FQuat SchulterRuhe[2];
+	float UmhangRest = 0, LetzterSchritt = 0; bool bUmhangNeu = true, bUmhang = true;
+	int32 Zerfallen = -1;
+};

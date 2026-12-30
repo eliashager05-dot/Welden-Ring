@@ -45,6 +45,7 @@ void AWRSpielmodus::BeginPlay()
 	UGameViewportClient* V = GetWorld()->GetGameViewport();
 	if (!P || !V) return;
 	V->bDisableWorldRendering = true; // noch gibt es keine Spielwelt, das Menue deckt alles ab
+	bOhneVorspann = UGameplayStatics::HasOption(OptionsString, TEXT("Menue"));
 	Menue = SNew(SWRMenue).Modus(this);
 	V->AddViewportWidgetContent(Menue.ToSharedRef(), 10);
 	P->SetShowMouseCursor(true);
@@ -83,9 +84,16 @@ void AWRSpielmodus::SetzeMusik(float Wert)
 	for (UAudioComponent* T : { Ton.Get(), TonAlt.Get() }) if (T) T->SetVolumeMultiplier(FMath::Max(Wert, .0001f)); // nie ganz 0, sonst haelt Unreal das Stueck an
 }
 
+void AWRSpielmodus::Starte(const FString& Slot)
+{
+	if (!TestOrdner.IsEmpty() && !FParse::Param(FCommandLine::Get(), TEXT("WRWeiter"))) return; // der Menuetest bleibt im Menue
+	StartSlot = Slot; StartUhr = Slot.IsEmpty() ? -1 : 0; // leer: Start abbrechen
+}
+
 void AWRSpielmodus::Tick(float D)
 {
 	Super::Tick(D);
+	if (StartUhr >= 0 && (StartUhr += D) > 1.8f) { StartUhr = -1; UGameplayStatics::OpenLevel(this, TEXT("/Engine/Maps/Entry"), true, FString::Printf(TEXT("game=/Script/WeldenRing.WRKampfmodus?Slot=%s"), *StartSlot)); return; }
 	if (bMusik && Musik && FPlatformTime::Seconds() - TonStart > Musik->Duration - Ueberblendung) Stueck(Ueberblendung);
 	if (!TestOrdner.IsEmpty() && Menue) { TestUhr += FMath::Min(D, .1f); Testschritt(); } // dieselbe Uhr wie im Menue
 }

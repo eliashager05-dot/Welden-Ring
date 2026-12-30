@@ -24,6 +24,9 @@ public:
 	void MusikAn();
 	void MusikAus(float Sekunden);
 	void SetzeMusik(float Wert);
+	/** Wechselt nach kurzer Blende in die Spielwelt. */
+	void Starte(const FString& Slot);
+	bool bOhneVorspann = false;
 
 	UPROPERTY() TObjectPtr<UTexture2D> Bron;
 	UPROPERTY() TObjectPtr<UTexture2D> Titan;
@@ -38,6 +41,8 @@ private:
 	UPROPERTY() TObjectPtr<UAudioComponent> Ton;
 	UPROPERTY() TObjectPtr<UAudioComponent> TonAlt;
 	TSharedPtr<class SWRMenue> Menue;
+	FString StartSlot;
+	float StartUhr = -1;
 	bool bMusik = false;
 	double TonStart = 0;
 	FString TestOrdner;

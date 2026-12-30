@@ -1,0 +1,23 @@
+"""Bildstreifen: blender -b -P schau_anim.py -- aus.png Clip:n[:winkel] ..."""
+import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); sys.dont_write_bytecode = True
+import bpy, json, numpy as np; from netz import *; import skelett as S, ruestung as Rr; from mathutils import Matrix, Vector
+a = sys.argv[sys.argv.index('--') + 1:]; AN = {}; [AN.update(json.load(open(f'D:/WeldenRing_Cache/bau/anim_{k}.json'))['clips']) for k in {x[0] for x in a[1:]}]; bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; PX = int(os.environ.get('PX', 330)); sc.render.engine = 'BLENDER_WORKBENCH'; s = sc.display.shading; s.light = 'STUDIO'; s.color_type = 'MATERIAL'; s.show_cavity = True; s.show_shadows = True; sc.render.resolution_x = sc.render.resolution_y = PX; sc.world = bpy.data.worlds.new('w')
+for n, f in dict(Stein=(.5, .5, .48), Metall=(.42, .44, .5), Gold=(.7, .5, .2), Glut=(1, .3, .05), Stoff=(.5, .08, .08), Leder=(.3, .2, .12), Kette=(.25, .25, .28)).items(): m = bpy.data.materials.new(n); m.diffuse_color = (*f, 1)
+Z = 'D:/WeldenRing_Cache/bau/fbx/'; KN = {a_.split(':')[0][0] for a_ in a[1:]}; TE = []
+for n, b in Rr.ORT.items():
+    if n[2:] == 'Schwert': (n[0] in KN) and TE.append((nach_blender(Rr.schwert_frei(n[0] == 'K'), n, Rr.MATS), 'weapon_r', n[0])); continue
+    if n[0] in KN: N = Rr.TEILE[n](); N = N if n in Rr.HANDRAUM else Rr.in_knochen(N, b); TE.append((nach_blender(N, n, Rr.MATS), b, n[0]))
+K = Rr.koerper(); ko = nach_blender(K, 'koerper', Rr.MATS); inv = S.RW.copy(); GI = [S.NR.get(g, 0) for g in Rr.MG]; V0 = Rr.MV * [1, -1, 1] * 100
+b = flaeche(np.array([[[-9, -9, 0], [-9, 9, 0]], [[9, -9, 0], [9, 9, 0]]], float)); nach_blender(b, 'boden', ['Stein'])
+cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); sc.collection.objects.link(cam); sc.camera = cam; cam.data.type = 'ORTHO'; Rei = []
+for t in a[1:]:
+    q = t.split(':'); A = np.array(AN[q[0]]['bilder']); n = int(q[1]); w = np.radians(float(q[2]) if len(q) > 2 else 140); rei = []; von, bis = (float(x) for x in q[3].split('-')) if len(q) > 3 else (0, 1)
+    for i in np.linspace(von * (len(A) - 1), bis * (len(A) - 1), n).round().astype(int):
+        L = A[i].copy(); L[0, :2] = 0; W = S.fk(L); G = [q0 for q0 in range(len(Rr.MG)) if Rr.MW[:, q0].any()]; V = np.zeros_like(V0)
+        for g in G: j = GI[g]; V += Rr.MW[:, g:g + 1] * (S.qv(W[j, 3:], S.qv(S.qk(S.RW[j, 3:]), V0 - S.RW[j, :3])) + W[j, :3])
+        ko.data.vertices.foreach_set('co', (V * [1, -1, 1] / 100).astype(np.float32).ravel()); ko.data.update()
+        for o, b_, k in TE:
+            o.hide_render = k != q[0][0]; j = S.NR[b_]; x, y, z, ww = W[j, 3:]; M = np.eye(4); M[:3, :3] = np.array([S.qv(W[j, 3:], e) for e in np.eye(3)]).T; F = np.diag([1, -1, 1]); M[:3, :3] = F @ M[:3, :3] @ F; M[:3, 3] = W[j, :3] * [1, -1, 1] / 100; o.matrix_world = Matrix(M.tolist())
+        z0 = W[S.NR['pelvis'], 2] / 100; e = .18; d = Vector((np.sin(w) * np.cos(e), np.cos(w) * np.cos(e), np.sin(e))); cam.location = Vector((0, 0, max(.85, z0 - .1))) + d * 8; cam.rotation_euler = (-d).to_track_quat('-Z', 'Y').to_euler(); cam.data.ortho_scale = 2.7 if q[0][0] == 'R' else 3.4; p = f'D:/WeldenRing_Cache/tmp/sa_{os.getpid()}.png'; sc.render.filepath = p; bpy.ops.render.render(write_still=True); im = bpy.data.images.load(p); rei.append(np.array(im.pixels[:]).reshape(PX, PX, 4)[::-1, :, :3]); bpy.data.images.remove(im)
+    Rei.append(np.hstack(rei))
+m = max(r.shape[1] for r in Rei); png(a[0], np.vstack([np.pad(r, ((0, 0), (0, m - r.shape[1]), (0, 0))) for r in Rei])); print('WRI ok')

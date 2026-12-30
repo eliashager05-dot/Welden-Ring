@@ -1,0 +1,3 @@
+// Flammen der Kerzengruppen (cm, Unreal-Achsen), von architektur.py
+static const FVector3f KerzenA[] = { { 9.4f, -5.6f, 20.4f }, { -8.6f, -1.1f, 9.7f }, { -1.9f, 25.2f, 16.1f }, { 25.6f, -0.2f, 10.5f }, { -14.2f, 8.4f, 6.8f }, { -13.3f, 21.1f, 15.9f }, { 9.7f, 17.7f, 21.4f }, { 4.8f, 4.6f, 17.2f }, { 12.7f, -16.7f, 22.0f }, { -15.7f, -11.4f, 9.4f }, { 6.5f, -22.7f, 22.3f }, { 19.5f, -6.6f, 16.9f }, { -8.6f, 15.4f, 10.1f }, { -17.8f, -2.2f, 14.0f } };
+static const FVector3f KerzenB[] = { { 9.4f, 3.5f, 7.7f }, { -13.6f, 3.8f, 12.7f }, { -4.0f, 13.9f, 7.6f }, { 1.7f, -10.0f, 25.1f }, { -7.9f, -2.0f, 11.2f }, { -9.2f, -8.4f, 22.4f } };

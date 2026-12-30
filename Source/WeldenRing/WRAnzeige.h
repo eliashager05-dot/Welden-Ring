@@ -1,0 +1,22 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "Styling/SlateBrush.h"
+#include "Widgets/SLeafWidget.h"
+
+class AWRKampfmodus;
+
+/** Zeichnet alles, was ueber dem Spiel liegt: Balken, Hinweise, Pause, Tod und Sieg. Alle Masse beziehen sich auf 1080 Zeilen. */
+class SWRAnzeige : public SLeafWidget
+{
+public:
+	SLATE_BEGIN_ARGS(SWRAnzeige) {} SLATE_ARGUMENT(TWeakObjectPtr<AWRKampfmodus>, Modus) SLATE_END_ARGS()
+	void Construct(const FArguments& A);
+	virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(1920, 1080); }
+	virtual int32 OnPaint(const FPaintArgs& A, const FGeometry& G, const FSlateRect& C, FSlateWindowElementList& L, int32 Ebene, const FWidgetStyle& W, bool bAn) const override;
+	int32 PunktUnterMaus() const;
+private:
+	TWeakObjectPtr<AWRKampfmodus> Modus;
+	TSharedPtr<const FCompositeFont> Titel, Text;
+	FSlateBrush Bilder[5]; TStrongObjectPtr<UObject> Halter[5];
+	mutable TArray<FBox2D> Flaechen; mutable FGeometry Lage; mutable float Mass = 1;
+};

@@ -130,7 +130,7 @@ void SWRMenue::Baue()
 	case ESeite::Loeschen: Kopf(TEXT("SPIELSTAND LÖSCHEN?"), 12); Klein(LoeschName + TEXT(" wird endgültig gelöscht."), 0, 22); break;
 	case ESeite::Einstellungen: Kopf(TEXT("EINSTELLUNGEN")); break;
 	case ESeite::Beenden: Kopf(TEXT("SPIEL BEENDEN?")); break;
-	case ESeite::Spiel: Kopf(SpielName, 12); Klein(TEXT("Hier beginnt später das Spiel. Die Spielwelt gibt es noch nicht."), 0, 22); break;
+	case ESeite::Spiel: Kopf(SpielName, 12); Klein(TEXT("Die Gruft öffnet sich …"), 0, 22); break;
 	default: break;
 	}
 	if (!Meldung.IsEmpty()) Klein(Meldung, 0, 14);
@@ -217,7 +217,8 @@ void SWRMenue::Beginne(const FString& Slot)
 	if (!S) { Meldung = TEXT("Dieser Spielstand lässt sich nicht laden."); Baue(); return; }
 	SpielName = S->Name;
 	if (AWRSpielmodus* M = Modus.Get()) M->MusikAus(2);
-	Zeige(ESeite::Spiel); // hier haengt spaeter der Wechsel in die Spielwelt
+	Zeige(ESeite::Spiel);
+	if (AWRSpielmodus* M = Modus.Get()) M->Starte(Slot);
 }
 
 void SWRMenue::Zurueck()
@@ -228,7 +229,7 @@ void SWRMenue::Zurueck()
 	case ESeite::Haupt: Zeige(ESeite::Beenden, 1); break;
 	case ESeite::Loeschen: Zeige(ESeite::Laden); break;
 	case ESeite::Einstellungen: if (M) M->Einstellungen->Speichere(); Zeige(ESeite::Haupt); break;
-	case ESeite::Spiel: Uhr = 0; if (M) M->MusikAn(); Zeige(ESeite::Haupt); break;
+	case ESeite::Spiel: Uhr = 0; if (M) { M->Starte(FString()); M->MusikAn(); } Zeige(ESeite::Haupt); break;
 	default: Zeige(ESeite::Haupt); break;
 	}
 }
@@ -286,6 +287,7 @@ void SWRMenue::Tick(const FGeometry& G, const double Zeit, const float D)
 {
 	const float d = FMath::Min(D, .1f); // ein Ladehaenger ueberspringt kein Logo
 	Uhr += d; SeitenUhr += d;
+	if (AWRSpielmodus* M = Modus.Get(); M && M->bOhneVorspann && Seite == ESeite::Vorspann) { Logo = 1; Weiter(); } // Rueckkehr aus dem Spiel
 	if (Seite == ESeite::Vorspann && Uhr > LogoDauer) Weiter();
 	Liste->SetRenderOpacity(Seite == ESeite::Haupt ? Weich(1.8f, 3.4f, Uhr) * Weich(0, .3f, SeitenUhr) : Seite == ESeite::Spiel ? Weich(1.2f, 2.4f, SeitenUhr) : Weich(0, .3f, SeitenUhr));
 	Dunkel = FMath::FInterpTo(Dunkel, Seite == ESeite::Haupt || Seite == ESeite::Vorspann ? 0.f : 1.f, d, 5);

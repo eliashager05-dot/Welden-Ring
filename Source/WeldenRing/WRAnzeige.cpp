@@ -1,0 +1,117 @@
+#include "WRAnzeige.h"
+#include "WRKampfmodus.h"
+#include "WRSpielstand.h"
+#include "Engine/Texture2D.h"
+#include "Fonts/CompositeFont.h"
+#include "Fonts/FontMeasure.h"
+#include "Framework/Application/SlateApplication.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/PlatformMisc.h"
+#include "Kismet/GameplayStatics.h"
+#include "Misc/Paths.h"
+#include "Rendering/DrawElements.h"
+#include "Styling/CoreStyle.h"
+
+static const FLinearColor Stahl(.40f, .45f, .52f), Glut(1.f, .50f, .20f), Gold(.62f, .43f, .17f), Hell(.78f, .74f, .66f);
+
+static FString Tausend(int32 N) { FString T = FString::FromInt(N); for (int32 i = T.Len() - 3; i > 0; i -= 3) T.InsertAt(i, TEXT(".")); return T; }
+
+void SWRAnzeige::Construct(const FArguments& A)
+{
+	Modus = A._Modus; SetCanTick(false); SetVisibility(EVisibility::HitTestInvisible);
+	const FString F = FPlatformMisc::GetEnvironmentVariable(TEXT("WINDIR")) / TEXT("Fonts/"); auto Lade = [&F](const TCHAR* N) -> TSharedPtr<const FCompositeFont> { return FPaths::FileExists(F + N) ? MakeShared<FStandaloneCompositeFont>(NAME_None, F + N, EFontHinting::Default, EFontLoadingPolicy::LazyLoad) : TSharedPtr<FStandaloneCompositeFont>(); };
+	Text = Lade(TEXT("georgia.ttf")); Titel = Lade(TEXT("FELIXTI.TTF")); if (!Titel) Titel = Text; // Felix Titling hat nicht jeder PC
+	static const TCHAR* N[] = { TEXT("Schwert"), TEXT("Schild"), TEXT("Flasche"), TEXT("Krone"), TEXT("Grossschwert") };
+	for (int32 i = 0; i < 5; ++i) { UTexture2D* T = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/WR/Welt/Bilder/T_Sym_%s.T_Sym_%s"), N[i], N[i])); Halter[i].Reset(T); Bilder[i].SetResourceObject(T); Bilder[i].ImageSize = FVector2D(256, 256); Bilder[i].DrawAs = ESlateBrushDrawType::Image; }
+}
+
+int32 SWRAnzeige::PunktUnterMaus() const
+{
+	const FVector2D M = FVector2D(Lage.AbsoluteToLocal(FSlateApplication::Get().GetCursorPos())) / FMath::Max(Mass, .01f);
+	for (int32 i = 0; i < Flaechen.Num(); ++i) if (Flaechen[i].IsInside(M)) return i; return -1;
+}
+
+int32 SWRAnzeige::OnPaint(const FPaintArgs&, const FGeometry& G, const FSlateRect&, FSlateWindowElementList& L, int32 E, const FWidgetStyle&, bool) const
+{
+	const AWRKampfmodus* M = Modus.Get(); if (!M) return E;
+	const float S = G.GetLocalSize().Y / 1080; const float B = G.GetLocalSize().X / S; Lage = G; Mass = S; Flaechen.Reset();
+	const FSlateBrush* W = FCoreStyle::Get().GetBrush("GenericWhiteBox");
+	auto Kasten = [&](float X, float Y, float w, float h, FLinearColor F, const FSlateBrush* Br = nullptr) { if (F.A > .002f && w > 0) FSlateDrawElement::MakeBox(L, E, G.ToPaintGeometry(FVector2f(w * S, h * S), FSlateLayoutTransform(FVector2f(X * S, Y * S))), Br ? Br : W, ESlateDrawEffect::None, F); };
+	auto Raute = [&](float X, float Y, float r, FLinearColor F) { FSlateDrawElement::MakeRotatedBox(L, E, G.ToPaintGeometry(FVector2f(r * S, r * S), FSlateLayoutTransform(FVector2f((X - r / 2) * S, (Y - r / 2) * S))), W, ESlateDrawEffect::None, PI / 4, TOptional<FVector2f>(), FSlateDrawElement::RelativeToElement, F); };
+	const TSharedRef<FSlateFontMeasure> Mess = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
+	auto Schrift = [&](bool bTitel, float Gr, int32 Sp = 0) { const auto& C = bTitel ? Titel : Text; FSlateFontInfo F = C ? FSlateFontInfo(C, Gr * S) : FCoreStyle::GetDefaultFontStyle("Regular", Gr * S); F.LetterSpacing = Sp; return F; };
+	auto Schreib = [&](const FString& T, float X, float Y, const FSlateFontInfo& F, FLinearColor Fa, float Aus = 0, float Schatten = .8f) -> float
+	{
+		const FVector2f m = FVector2f(Mess->Measure(T, F)); const float w = m.X / S; X -= w * Aus; if (Fa.A < .003f) return w;
+		for (const float o : { 2.f }) FSlateDrawElement::MakeText(L, E, G.ToPaintGeometry(m, FSlateLayoutTransform(FVector2f((X + o) * S, (Y + o) * S))), T, F, ESlateDrawEffect::None, FLinearColor(0, 0, 0, Fa.A * Schatten));
+		FSlateDrawElement::MakeText(L, E, G.ToPaintGeometry(m, FSlateLayoutTransform(FVector2f(X * S, Y * S))), T, F, ESlateDrawEffect::None, Fa); return w;
+	};
+	auto Balken = [&](float X, float Y, float w, float h, float Ist, float Spur, FLinearColor F, float A, float Rand = 0)
+	{
+		Kasten(X - 4, Y - 4, w + 8, h + 8, FLinearColor(.02f, .018f, .016f, .9f * A)); Kasten(X - 3, Y - 3, w + 6, 1.5f, FLinearColor(.36f, .31f, .23f, A)); Kasten(X - 3, Y + h + 1.5f, w + 6, 1.5f, FLinearColor(.16f, .13f, .10f, A)); Kasten(X - 3, Y - 3, 1.5f, h + 6, FLinearColor(.30f, .26f, .19f, A)); Kasten(X + w + 1.5f, Y - 3, 1.5f, h + 6, FLinearColor(.18f, .15f, .11f, A));
+		Kasten(X, Y, w, h, FLinearColor(.012f, .010f, .010f, .88f * A)); Kasten(X, Y, w * FMath::Clamp(Spur, 0.f, 1.f), h, FLinearColor(.62f, .46f, .20f, .75f * A)); const float b = w * FMath::Clamp(Ist, 0.f, 1.f); FLinearColor D = F * .55f; D.A = A; FLinearColor H = F * 1.5f; H.A = A; F.A = A; Kasten(X, Y, b, h, F); Kasten(X, Y + h * .62f, b, h * .38f, D); Kasten(X, Y + 1, b, FMath::Max(1.f, h * .14f), H);
+		if (Rand > 0) Kasten(X - 4, Y - 4, w + 8, h + 8, FLinearColor(.8f, .1f, .04f, Rand * .35f * A)); Raute(X - 6, Y + h / 2, h * .62f + 3, FLinearColor(.03f, .026f, .022f, A)); Raute(X - 6, Y + h / 2, h * .62f, FLinearColor(.40f, .31f, .17f, A)); Raute(X + w + 6, Y + h / 2, h * .62f + 3, FLinearColor(.03f, .026f, .022f, A)); Raute(X + w + 6, Y + h / 2, h * .62f, FLinearColor(.40f, .31f, .17f, A));
+	};
+
+	const EAblauf Ab = M->Ablauf; const bool bSpiel = Ab == EAblauf::Gruft || Ab == EAblauf::Kampf || Ab == EAblauf::Nachher || (Ab == EAblauf::Auftritt && M->SZ != ESp::Film); static float An = 0; An = FMath::FInterpTo(An, bSpiel ? 1.f : 0.f, FMath::Min(float(FSlateApplication::Get().GetDeltaTime()), .1f), 5); const float A = An; ++E;
+	if (M->TrefferRot > 0) for (int32 i = 0; i < 14; ++i) // weicher roter Rand
+	{
+		const float d = 12, r = M->TrefferRot * .30f * FMath::Square(1 - i / 14.f), o = i * d; const FLinearColor F(.35f, 0, 0, r); Kasten(o, o, B - 2 * o, d, F); Kasten(o, 1080 - o - d, B - 2 * o, d, F); Kasten(o, o + d, d, 1080 - 2 * (o + d), F); Kasten(B - o - d, o + d, d, 1080 - 2 * (o + d), F);
+	}
+	if (A > .01f)
+	{
+		Balken(64, 52, 470, 19, M->S.Leben / M->S.LebenMax, M->SpurLeben / M->S.LebenMax, FLinearColor(.36f, .018f, .014f), A); Balken(64, 86, 340, 12, M->Ausdauer / 120, 0, FLinearColor(.055f, .23f, .060f), A, M->AusdauerFehlt);
+		// Ausruestung unten links
+		auto Feld = [&](float X, float Y, float g, int32 Bild) { Kasten(X, Y, g, g, FLinearColor(.012f, .011f, .012f, .72f * A)); for (const FVector4f& r : { FVector4f(X, Y, g, 2), FVector4f(X, Y + g - 2, g, 2), FVector4f(X, Y, 2, g), FVector4f(X + g - 2, Y, 2, g) }) Kasten(r.X, r.Y, r.Z, r.W, FLinearColor(.32f, .26f, .17f, .85f * A)); Raute(X + g / 2, Y, 8, FLinearColor(.42f, .32f, .17f, A)); Kasten(X + 7, Y + 7, g - 14, g - 14, FLinearColor(1, 1, 1, A), &Bilder[Bild]); };
+		Feld(64, 908, 96, 1); Feld(172, 908, 96, 0); Feld(280, 908, 96, 2); if (M->Flaschen == 0) Kasten(282, 910, 92, 92, FLinearColor(0, 0, 0, .6f * A)); Schreib(FString::FromInt(M->Flaschen), 366, 968, Schrift(false, 20), FLinearColor(.95f, .86f, .66f, A), 1); Schreib(M->bController ? TEXT("X") : TEXT("R"), 328, 1008, Schrift(false, 13), FLinearColor(.6f, .56f, .48f, A), .5f);
+		if (M->Stand && M->Stand->Aschenseelen > 0) { Schreib(Tausend(M->Stand->Aschenseelen), B - 70, 985, Schrift(false, 21), FLinearColor(.86f, .80f, .66f, A), 1); Schreib(TEXT("ASCHENSEELEN"), B - 70, 962, Schrift(true, 10, 120), FLinearColor(Gold.R, Gold.G, Gold.B, A), 1); }
+	}
+	if (M->KoenigBalken > 0 && (Ab == EAblauf::Kampf || Ab == EAblauf::Auftritt || Ab == EAblauf::Verloren))
+	{
+		const float a = M->KoenigBalken, w = 960, X = (B - w) / 2; Schreib(TEXT("Vladek, der Eidlose König"), X, 888, Schrift(false, 21), FLinearColor(Hell.R, Hell.G, Hell.B, a)); Balken(X, 926, w * FMath::Min(1.f, a * 1.2f), 15, M->K.Leben / M->K.LebenMax, M->SpurKoenig / M->K.LebenMax, FLinearColor(.34f, .016f, .012f), a); Kasten(X + w / 2 - 1, 923, 2, 21, FLinearColor(.5f, .4f, .22f, a * .8f));
+		if (M->KZ != EKo::Bruch) Kasten(X, 946, w * FMath::Clamp(1 - M->K.Haltung / M->K.HaltungMax, 0.f, 1.f), 3, FLinearColor(.75f, .52f, .16f, a * .9f));
+	}
+	APlayerController* P = M->GetWorld()->GetFirstPlayerController();
+	if (P && (M->bZiel || M->KZ == EKo::Bruch) && bSpiel && M->KZ != EKo::Fort) { FVector2D Q; if (P->ProjectWorldLocationToScreen(M->ZielPunkt, Q, false)) { int32 vx, vy; P->GetViewportSize(vx, vy); const float x = Q.X / vy * 1080, y = Q.Y / vy * 1080; if (M->Kritbar()) { const float p = 24 + 5 * FMath::Sin(FPlatformTime::Seconds() * 9); Raute(x, y, p + 6, FLinearColor(0, 0, 0, .6f)); Raute(x, y, p, FLinearColor(1, .50f, .10f)); Raute(x, y, p * .45f, FLinearColor(1, .9f, .6f)); } else { Raute(x, y, 13, FLinearColor(0, 0, 0, .7f)); Raute(x, y, 9, FLinearColor(.95f, .90f, .80f, .95f)); } } }
+	++E;
+	auto Weich = [](float a, float b, float x) { return FMath::SmoothStep(a, b, x); };
+	if (!M->Ortsname.IsEmpty() && M->OrtUhr > 0 && M->OrtUhr < 6) { const float a = Weich(0, 1.2f, M->OrtUhr) * (1 - Weich(4.4f, 6, M->OrtUhr)); const FSlateFontInfo F = Schrift(true, 40, 180); const float w = Mess->Measure(M->Ortsname, F).X / S; Schreib(M->Ortsname, B / 2, 300, F, FLinearColor(.80f, .76f, .68f, a), .5f); Kasten(B / 2 - w / 2 * a, 368, w * a, 1.5f, FLinearColor(Gold.R, Gold.G, Gold.B, a)); Raute(B / 2, 369, 9, FLinearColor(Gold.R, Gold.G, Gold.B, a)); }
+	if (!M->Hinweis.IsEmpty() && !M->bPause) { const FSlateFontInfo F = Schrift(false, 21); const float w = Mess->Measure(M->Hinweis, F).X / S; Kasten(B / 2 - w / 2 - 34, 786, w + 68, 50, FLinearColor(0, 0, 0, .62f)); Kasten(B / 2 - w / 2 - 34, 786, w + 68, 1.5f, Gold * .8f); Kasten(B / 2 - w / 2 - 34, 834.5f, w + 68, 1.5f, Gold * .8f); Schreib(M->Hinweis, B / 2, 795, F, Hell, .5f); }
+	if (!M->Satz.IsEmpty() && !M->bPause) Schreib(FString::Printf(TEXT("„%s“"), *M->Satz), B / 2, 838, Schrift(false, 24), FLinearColor(1, .80f, .52f, Weich(0, .25f, M->SatzUhr) * (1 - Weich(M->SatzDauer - .5f, M->SatzDauer, M->SatzUhr))), .5f);
+	if (!M->Meldung.IsEmpty() && M->MeldungUhr < 5 && !M->bPause) Schreib(M->Meldung, B / 2, 730, Schrift(false, 19), FLinearColor(.80f, .72f, .56f, Weich(0, .4f, M->MeldungUhr) * (1 - Weich(4, 5, M->MeldungUhr))), .5f);
+
+	if (Ab == EAblauf::Nebel && M->Weissblende_ > 0) Kasten(0, 0, B, 1080, FLinearColor(.27f, .27f, .28f, M->Weissblende_ * .8f));
+	++E; if (M->Schwarz > 0) Kasten(0, 0, B, 1080, FLinearColor(0, 0, 0, M->Schwarz));
+	if (!M->bGeladen) { ++E; const float p = .55f + .25f * FMath::Sin(FPlatformTime::Seconds() * 2.2); Schreib(TEXT("Die Gruft öffnet sich …"), B / 2, 512, Schrift(false, 24), FLinearColor(.62f, .56f, .46f, p), .5f); return E; }
+	++E;
+	if (Ab == EAblauf::Verloren)
+	{
+		const float T = M->AblaufUhr, a = Weich(1.0f, 2.2f, T); Kasten(0, 440, B, 190, FLinearColor(0, 0, 0, .55f * a)); Schreib(TEXT("DEIN LICHT ERLISCHT"), B / 2, 482, Schrift(true, 66 + T * 1.2f, 150), FLinearColor(.42f, .012f, .010f, a), .5f);
+		if (T > 4.4f) { const float b = Weich(4.4f, 5, T); static const TCHAR* W2[] = { TEXT("Erneut vor dem Nebeltor"), TEXT("Zurück zum Aschealtar") }; const int32 Von = M->Versuche > 0 ? 0 : 1; for (int32 i = Von; i < 2; ++i) { const bool bW = Von == 1 || M->Auswahl == i; const float y = 720 + (i - Von) * 54; if (bW) { Raute(B / 2 - 190, y + 17, 9, FLinearColor(Glut.R, Glut.G, Glut.B, b)); Raute(B / 2 + 190, y + 17, 9, FLinearColor(Glut.R, Glut.G, Glut.B, b)); } Schreib(W2[i], B / 2, y, Schrift(false, 23), bW ? FLinearColor(.95f, .84f, .64f, b) : FLinearColor(.42f, .40f, .37f, b), .5f); } Schreib(M->bController ? TEXT("Steuerkreuz wählt, A bestätigt") : TEXT("Pfeiltasten wählen, Enter bestätigt"), B / 2, 860, Schrift(false, 15), FLinearColor(.36f, .34f, .31f, b), .5f); }
+	}
+	if (Ab == EAblauf::Sieg || (Ab == EAblauf::Nachher && M->bSiegAnzeige))
+	{
+		const float T = M->AblaufUhr; if (Ab == EAblauf::Sieg && T > 7.6f)
+		{
+			const float a = Weich(7.6f, 9, T) * (1 - Weich(15.8f, 17, T)); Kasten(0, 300, B, 170, FLinearColor(0, 0, 0, .50f * a)); Schreib(TEXT("DER EID IST GEBROCHEN"), B / 2, 334, Schrift(true, 64, 150), FLinearColor(1.0f, .68f, .24f, a), .5f); Kasten(B / 2 - 420 * a, 452, 840 * a, 1.5f, FLinearColor(Gold.R, Gold.G, Gold.B, a));
+			const float b = Weich(10.2f, 11.2f, T) * (1 - Weich(15.8f, 17, T)); if (b > 0) { static const TCHAR* N[] = { TEXT("5.000 Aschenseelen"), TEXT("Vladeks zerbrochene Krone"), TEXT("Das Großschwert des Eidlosen") }; for (int32 i = 0; i < 3; ++i) { const float y = 560 + i * 82, x = B / 2 - 210; Kasten(x - 20, y, 460, 70, FLinearColor(0, 0, 0, .6f * b)); Kasten(x - 20, y, 3, 70, FLinearColor(Gold.R, Gold.G, Gold.B, b)); if (i) Kasten(x, y + 5, 60, 60, FLinearColor(1, 1, 1, b), &Bilder[i + 2]); else { Raute(x + 30, y + 35, 24, FLinearColor(.9f, .45f, .12f, b)); Raute(x + 30, y + 35, 12, FLinearColor(1, .85f, .55f, b)); } Schreib(N[i], x + 84, y + 18, Schrift(false, 21), FLinearColor(.90f, .84f, .70f, b)); } }
+		}
+	}
+	++E;
+	if (M->bPause)
+	{
+		Kasten(0, 0, B, 1080, FLinearColor(0, 0, 0, .72f)); static const TCHAR* K[] = { TEXT("PAUSE"), TEXT("EINSTELLUNGEN"), TEXT("STEUERUNG") }; Schreib(K[M->PausenSeite], B / 2, 150, Schrift(true, 46, 160), Hell, .5f); Kasten(B / 2 - 240, 226, 480, 1.5f, Gold); Raute(B / 2, 227, 9, Gold);
+		float y0 = 330; const bool bWerte = M->PausenSeite == 1;
+		if (M->PausenSeite == 2)
+		{
+			static const TCHAR* Z[][3] = { { TEXT("Laufen"), TEXT("W A S D"), TEXT("Linker Stick") }, { TEXT("Umsehen"), TEXT("Maus"), TEXT("Rechter Stick") }, { TEXT("Leichter Angriff"), TEXT("Linke Maustaste"), TEXT("RB") }, { TEXT("Schwerer Angriff, halten lädt auf"), TEXT("Umschalt + linke Maustaste"), TEXT("RT") }, { TEXT("Blocken"), TEXT("Rechte Maustaste halten"), TEXT("LB") }, { TEXT("Parieren"), TEXT("F"), TEXT("LT") }, { TEXT("Rolle, im Stand Schritt zurück"), TEXT("Leertaste tippen"), TEXT("B tippen") }, { TEXT("Rennen"), TEXT("Leertaste halten"), TEXT("B halten") }, { TEXT("Flasche trinken"), TEXT("R"), TEXT("X") }, { TEXT("Handeln"), TEXT("E"), TEXT("Y") }, { TEXT("Ziel erfassen"), TEXT("Q oder mittlere Maustaste"), TEXT("Rechter Stick drücken") } };
+			y0 = 260; for (const auto& z : Z) { Schreib(z[0], B / 2 - 560, y0, Schrift(false, 20), Hell); Schreib(z[1], B / 2 + 20, y0, Schrift(false, 20), FLinearColor(.80f, .58f, .30f)); Schreib(z[2], B / 2 + 360, y0, Schrift(false, 20), FLinearColor(.50f, .53f, .58f)); y0 += 45; } y0 += 40;
+		}
+		for (int32 i = 0; i < M->Punkte.Num(); ++i)
+		{
+			const bool bW = i == M->PausenWahl; const float y = y0 + i * 62; const FLinearColor F = bW ? FLinearColor(1, .76f, .44f) : FLinearColor(.44f, .46f, .50f); Flaechen.Add(FBox2D(FVector2D(B / 2 - 380, y - 6), FVector2D(B / 2 + 380, y + 50))); if (bW) { Kasten(B / 2 - 380, y - 6, 760, 54, FLinearColor(.25f, .10f, .03f, .28f)); Raute(B / 2 - 400, y + 21, 9, Glut); Raute(B / 2 + 400, y + 21, 9, Glut); }
+			if (bWerte && !M->Punkte[i].Wert.IsEmpty()) { Schreib(M->Punkte[i].Text, B / 2 - 340, y, Schrift(true, 26, 90), F); Schreib(bW ? TEXT("‹  ") + M->Punkte[i].Wert + TEXT("  ›") : M->Punkte[i].Wert, B / 2 + 340, y, Schrift(true, 26, 60), F, 1); } else Schreib(M->Punkte[i].Text, B / 2, y, Schrift(true, 28, 110), F, .5f);
+		}
+	}
+	return E;
+}

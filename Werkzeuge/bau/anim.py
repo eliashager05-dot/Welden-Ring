@@ -1,0 +1,392 @@
+"""Alle Bewegungen. Vorgaben im Raum (vorn, rechts, oben) in cm; IK rechnet daraus Gelenke. Ausgabe: anim.json und Source/WeldenRing/WRAktionen.inc"""
+import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); sys.dont_write_bytecode = True
+import numpy as np, json; from skelett import *; from skelett import _kette; from gelenke import GRENZE, dreh_um
+FPS = 30; KM = __import__('os').environ.get('WR_BEWEGUNGEN') or __import__('os').path.join(__import__('os').path.dirname(__import__('os').path.abspath(__file__)), *['..'] * 5, 'Claude Engines', 'Bewegungen', '')
+C = lambda v: np.stack([-np.asarray(v, float)[..., 1], np.asarray(v, float)[..., 0], np.asarray(v, float)[..., 2]], -1)  # (vorn,rechts,oben) -> Unreal-Figurenraum
+def dreh(y, p, r): return qm(qm(qa([0, 0, 1], y), qa([-1, 0, 0], p)), qa([0, -1, 0], r))  # Gier rechts+, Neigung vorn+, Seite rechts+
+def pchip(t, y, x):
+    t = np.asarray(t, float); y = np.asarray(y, float); x = np.clip(np.asarray(x, float), t[0], t[-1])
+    if len(t) == 1: return np.repeat(y, len(x), 0)
+    h = np.diff(t); d = np.diff(y, axis=0) / h[:, None]; m = np.zeros_like(y)
+    for i in range(1, len(t) - 1): w1, w2 = 2 * h[i] + h[i - 1], h[i] + 2 * h[i - 1]; g = d[i - 1] * d[i] > 0; m[i] = np.where(g, (w1 + w2) / (w1 / np.where(g, d[i - 1], 1) + w2 / np.where(g, d[i], 1)), 0)
+    i = np.clip(np.searchsorted(t, x, 'right') - 1, 0, len(t) - 2); s = ((x - t[i]) / h[i])[:, None]; H = h[i][:, None]; return y[i] * (1 + 2 * s) * (1 - s) ** 2 + m[i] * H * s * (1 - s) ** 2 + y[i + 1] * s * s * (3 - 2 * s) + m[i + 1] * H * s * s * (s - 1)
+def rahmen(x, y):
+    """Quaternion mit X-Achse x und Y moeglichst nahe y"""
+    x = np.asarray(x, float); x = x / np.linalg.norm(x); y = np.asarray(y, float); y = y - (y @ x) * x; y = y / np.linalg.norm(y); return qmat(np.c_[x, y, np.cross(x, y)])
+N = lambda n: NR[n]
+# ---------- Finger: Faust als lokale Drehung ----------
+def _faust(s, staerke=1.):
+    g = GR if s == 'r' else GL; h = RW[N('hand_' + s)]; X = qv(h[3:], qv(g[1], [1., 0, 0])); Nn = qv(h[3:], g[2]); L = {}
+    W = RW.copy()
+    for f, w in (('index', (48, 78, 50)), ('middle', (55, 80, 52)), ('ring', (60, 80, 52)), ('pinky', (64, 78, 48))):
+        ges = 0
+        F = pos(f + '_02_' + s) - pos(f + '_01_' + s); sg = np.sign(np.cross(X, F) @ Nn)
+        for k, a in enumerate(w): ges += a * staerke; i = N(f'{f}_0{k + 1}_{s}'); W[i, 3:] = qm(qa(X * sg, ges), RW[i, 3:])
+    F = pos('thumb_03_' + s) - pos('thumb_02_' + s); ax = np.cross(F, Nn * .8 + (pos('ring_01_' + s) - pos('index_01_' + s)) * .12)
+    for k, a in enumerate((18, 38, 62)): i = N(f'thumb_0{k + 1}_{s}'); W[i, 3:] = qm(qa(ax, a * staerke), RW[i, 3:])
+    for i, n in enumerate(NAMEN):
+        if any(n == f'{f}_0{k}_{s}' for f in ('index', 'middle', 'ring', 'pinky', 'thumb') for k in (1, 2, 3)): L[i] = qm(qk(W[ELTERN[i], 3:]), W[i, 3:])
+    return L
+FAUST = {s: _faust(s) for s in 'lr'}; LOCKER = {s: _faust(s, .35) for s in 'lr'}
+# ---------- IK ----------
+def basis(d, n): d = d / np.linalg.norm(d); n = n - (n @ d) * d; n = n / np.linalg.norm(n); return qmat(np.c_[d, n, np.cross(d, n)])
+class Glied:
+    def __init__(s, a, b, c): s.a, s.b, s.c = N(a), N(b), N(c); A, B_, C_ = (RW[i, :3] for i in (s.a, s.b, s.c)); s.l1, s.l2 = np.linalg.norm(B_ - A), np.linalg.norm(C_ - B_); n = np.cross(B_ - A, C_ - B_); s.n = n / np.linalg.norm(n); s.q1 = qm(qk(basis(B_ - A, s.n)), RW[s.a, 3:]); s.q2 = qm(qk(basis(C_ - B_, s.n)), RW[s.b, 3:]); s.knick = np.cross(s.n, (C_ - A) / np.linalg.norm(C_ - A))
+    def loese(s, A, T, pol):
+        """pol: Richtung, in die das Mittelgelenk zeigen soll. Gibt Weltdrehung oben/unten und Endpunkt"""
+        d = T - A; L = np.linalg.norm(d); m = (s.l1 + s.l2) * .997; 
+        if L > m: d = d * m / L; L = m
+        L = max(L, abs(s.l1 - s.l2) + 2); u = d / np.linalg.norm(d); p = pol - (pol @ u) * u; p = p / (np.linalg.norm(p) + 1e-9); x = (s.l1 ** 2 - s.l2 ** 2 + L * L) / (2 * L); h = np.sqrt(max(s.l1 ** 2 - x * x, 0)); K = A + u * x + p * h; E = A + u * L; n = np.cross(K - A, E - K); n = n / (np.linalg.norm(n) + 1e-9); return qm(basis(K - A, n), s.q1), qm(basis(E - K, n), s.q2), K, E
+ARM = {s: Glied('upperarm_' + s, 'lowerarm_' + s, 'hand_' + s) for s in 'lr'}; BEIN = {s: Glied('thigh_' + s, 'calf_' + s, 'foot_' + s) for s in 'lr'}
+KINDER = [[j for j, p in enumerate(ELTERN) if p == i] for i in range(len(NAMEN))]
+falte = lambda t: t if abs(t) < 110 else np.sign(t) * (180 - abs(t)) * 110 / 70  # ohne Sprung ueber 180 Grad
+WIRBEL = ('spine_01', 'spine_02', 'spine_03', 'spine_04', 'spine_05'); WANTEIL = np.array([(.05, .20, .16), (.07, .24, .20), (.10, .22, .22), (.38, .19, .22), (.40, .15, .20)])
+class Haltung:
+    """Weltlage je Knochen, von lokal ausgehend; setzt Teile nacheinander"""
+    def __init__(s, L=None): s.griff = GR[1]; s.L = (REF if L is None else L).copy(); s.W = fk(s.L)
+    def neu(s): s.W = fk(s.L)
+    def welt(s, n, q):
+        """setzt die Weltdrehung eines Knochens, Kinder folgen"""
+        i = N(n); s.L[i, 3:] = qm(qk(s.W[ELTERN[i], 3:]), q); s.W[i, 3:] = q; k = NACH[i]
+        if k: W = {i: s.W[i].tolist()}; _kette(k, W, dict(zip(k, s.L[k].tolist()))); s.W[k] = [W[j] for j in k]
+    def p(s, n): return s.W[N(n), :3]
+    def q(s, n): return s.W[N(n), 3:]
+    def koerper(s, bo, bd, rd, kd=(0, 0, 0), kopf=.8):
+        i = N('pelvis'); s.L[i, :3] = REF[i, :3] + C(bo); D = dreh(*bd); s.L[i, 3:] = qm(D, REF[i, 3:]); s.neu(); ges = np.zeros(3); rd = np.array(rd, float)  # Anteile (Drehen, Beugen, Neigen): die Lende beugt und dreht kaum, die Brustwirbel drehen
+        for n, w in zip(WIRBEL, WANTEIL): ges = ges + rd * w; s.welt(n, qm(dreh(*(np.array(bd) + ges)), RW[N(n), 3:]))
+        ges_ = bd[0] + rd[0]; s.kopf((np.clip(kd[0], ges_ - 66, ges_ + 66), kd[1], kd[2]), kopf)  # weiter dreht kein Hals
+    def kopf(s, kd=(0, 0, 0), fest=.8):
+        for n, w in (('neck_01', .45), ('neck_02', .7), ('head', 1.)): i = N(n); erb = qm(s.W[ELTERN[i], 3:], REF[i, 3:]); s.welt(n, slerp(erb, qm(dreh(*kd), RW[i, 3:]), fest * w))
+    def bein(s, x, pf, yaw=0., nick=0., zeh=0., pol=None):
+        """pf: Knoechel (vorn,rechts,oben) absolut im Figurenraum"""
+        g = BEIN[x]; v = 1 if x == 'r' else -1; pol = C((np.cos(np.radians(yaw + v * 6)), np.sin(np.radians(yaw + v * 6)), .12)) if pol is None else C(pol); a, b, K, E = g.loese(s.p('thigh_' + x), C(pf), pol); s.welt('thigh_' + x, a); s.welt('calf_' + x, b); s.welt('foot_' + x, qm(dreh(yaw, nick, 0), RW[N('foot_' + x), 3:])); s.welt('ball_' + x, qm(dreh(yaw, nick - zeh, 0), RW[N('ball_' + x), 3:]))
+    def hand(s, x, p, q, pol=None, verd=.35, ob=None):
+        """Handgelenk nach p (Figurenraum) mit Weltdrehung q. ob: Richtung des Oberarms, falls schon bekannt"""
+        v = 1 if x == 'r' else -1; g = ARM[x]; brust = qm(s.q('spine_05'), qk(RW[N('spine_05'), 3:])); pol = qv(brust, C((-.45, .55 * v, -.75))) if pol is None else C(pol)
+        c = N('clavicle_' + x); ruhe = qm(s.W[ELTERN[c], 3:], REF[c, 3:]); s.welt('clavicle_' + x, ruhe)
+        if ob is None: K = g.loese(s.p('upperarm_' + x), p, pol)[2]; ob = K - s.p('upperarm_' + x)
+        # Schulterguertel: ab 30 Grad Hebung geht ein Teil von 3,3 aus ihm; er schiebt beim Greifen vor und zieht beim Ausholen zurueck
+        o = qv(qk(brust), ob / np.linalg.norm(ob)); vorn, seit, hoch = o[1], -o[0] * v, o[2]; heb = np.degrees(np.arccos(np.clip(-hoch, -1, 1))); auf = np.clip((heb - 30) / 3.3, 0, 38) * .75; fern = np.linalg.norm(p - s.p('upperarm_' + x)) / (g.l1 + g.l2); vor = np.clip(vorn * 14 - min(seit, 0) * 16 + np.clip((fern - .9) / .12, 0, 1) * 10 * vorn, -14, 26)
+        L_ = C((0, v, 0.)); s.welt('clavicle_' + x, qm(qm(brust, qm(qa(np.cross(L_, C((1., 0, 0))), vor), qa(np.cross(L_, C((0, 0, 1.))), auf))), qm(qk(brust), ruhe)))
+        a, b, K, E = g.loese(s.p('upperarm_' + x), p, pol); s.welt('upperarm_' + x, a); s.welt('lowerarm_' + x, b)
+        # Oberarm: die Drehung um die eigene Achse baut sich von der Schulter zum Ellbogen auf
+        i = N('upperarm_' + x); oben = qm(s.W[ELTERN[i], 3:], REF[i, 3:]); d0 = qv(oben, REF[N('lowerarm_' + x), :3]); d1 = K - s.p('upperarm_' + x); d1 = d1 / np.linalg.norm(d1); t = dreh_um(qm(a, qk(qm(qzw(d0, d1), oben))), d1)
+        for n, k in (('upperarm_twist_01_', -.66), ('upperarm_twist_02_', -.33)): j = N(n + x); s.welt(n + x, qm(qa(d1, falte(t) * k), qm(a, REF[j, 3:])))
+        # Unterarm: Elle bleibt am Ellbogen stehen, die Speiche dreht zum Handgelenk hin immer mehr mit
+        i = N('hand_' + x); ohne = qm(b, REF[i, 3:]); ach = (E - K) / np.linalg.norm(E - K); tw = float(dreh_um(qm(q, qk(ohne)), ach)); tw = falte(tw); s.welt('lowerarm_' + x, qm(qa(ach, tw * verd), b)); s.welt('hand_' + x, q); r = tw * (1 - verd)
+        for n, k in (('lowerarm_twist_01_', .72), ('lowerarm_twist_02_', .36)): j = N(n + x); s.neu_ab(j, qm(qa(ach, r * k), qm(s.q('lowerarm_' + x), REF[j, 3:])))
+        s.finger(x)
+    def neu_ab(s, j, q): s.welt(NAMEN[j], q)
+    def finger(s, x, F=None):
+        for i, q in (F or FAUST)[x].items(): s.L[i, 3:] = q
+        s.neu()
+    def waffe(s, g, k, sn, zwei=False, pol=None, polL=None, ab=-13.):
+        """g Griff relativ zur Brust, k Klingenrichtung, sn Schneide"""
+        br = s.p('spine_05'); W = rahmen(C(k), C(sn)); q = qm(W, qk(GR[1])); G = br + C(g); p = G - qv(q, GR[0]); s.hand('r', p, q, pol)
+        if zwei: G2, W2 = s.waffenlage(); q2 = qm(W2, qk(GL[1])); s.hand('l', G2 + qv(W2, [ab, 0, 0]) - qv(q2, GL[0]), q2, polL)
+    def waffenlage(s): q = s.q('hand_r'); return s.p('hand_r') + qv(q, GR[0]), qm(q, s.griff)
+    def schild(s, g, aus, ob, pol=None):
+        """Schildgriff relativ zur Brust, Flaechennormale und Oben-Richtung"""
+        n = GL[2] / np.linalg.norm(GL[2]); X = qv(GL[1], [1., 0, 0]); a = -n; X = X - (X @ a) * a; lok = rahmen(a, X); w = rahmen(C(aus), C(ob)); q = qm(w, qk(lok)); s.hand('l', s.p('spine_05') + C(g) - qv(q, GL[0]), q, pol)
+    def fertig(s, x=(0, 0, 0), waffe=True):
+        """traegt Wurzelweg und Waffenlage ein"""
+        L = s.L.copy(); G, Q = s.waffenlage(); i = N('interaction'); L[i, :3] = G; L[i, 3:] = Q; i = N('weapon_r'); L[i, :3] = GR[0]; L[i, 3:] = s.griff; return L
+# ---------- Standhaltungen ----------
+FL0, FR0 = (14., -11., 8.24), (-17., 15., 8.24)
+RIT = dict(bo=(0, 0, -5.5), bd=(14, 2, 0), rd=(10, 5, 0), kd=(0, 0, 0), fl=FL0, fr=FR0, flw=(-6, 0, 0), frw=(38, 0, 0), g=(20, 30, -36), k=(.86, -.18, -.22), s=(-.25, 0, -1), sg=(27, -17, -20), sn=(.80, -.60, .02), so=(.12, .05, 1), pr=None)
+KOE = dict(bo=(0, 0, -5), bd=(16, 3, 0), rd=(12, 8, 0), kd=(0, 4, 0), fl=(17, -14, 8.24), fr=(-19, 18, 8.24), flw=(-10, 0, 0), frw=(40, 0, 0), g=(27, 16, -34), k=(.62, .30, -.66), s=(-.6, 0, -.7), pr=None)
+KAN = ('bo', 'bd', 'rd', 'kd', 'fl', 'fr', 'flw', 'frw', 'g', 'k', 's', 'sg', 'sn', 'so', 'x')
+def mat(q): q = np.asarray(q, float); x, y, z, w = np.moveaxis(q, -1, 0); return np.stack([np.stack([1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)], -1), np.stack([2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)], -1), np.stack([2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)], -1)], -2)
+ein = lambda v: v / (np.linalg.norm(v, axis=-1, keepdims=True) + 1e-9)
+def glatt_zeit(X, s, ring=False):
+    k = np.arange(-6, 7); w = np.exp(-.5 * (k / s) ** 2); w /= w.sum(); n = len(X); i = np.arange(n)[:, None] + k; i = i % n if ring else np.clip(i, 0, n - 1); return (X[i] * w.reshape((1, -1) + (1,) * (X.ndim - 1))).sum(1)
+MITTE = dict(Unterarm=(-4, 74), Hand_beuge=(-12, 46), Hand_seite=(-6, 24), Schulter_dreh=(0, 78), Huefte_beuge=(40, 66), Huefte_dreh=(8, 40), Huefte_seite=(8, 34), Knoechel=(5, 27), Knoechel_dreh=(0, 24), Knie=(65, 66))
+def mueh(name, w): m, b = MITTE[name]; z = np.abs(w - m) / b; return np.where(z < 1.15, z ** 4, 1.749 + (z - 1.15) * 14)  # im Bereich fast umsonst, ausserhalb steil
+sk_ = lambda a, b: (a * b).sum(-1); atg = lambda a, b: np.degrees(np.arctan2(a, b))
+def weg_suchen(ko, S, ring):
+    """kuerzester Weg durch alle Bilder: ko (T,m) Aufwand, S (T,m,k) Lage je Zustand"""
+    T, m = ko.shape; ko = ko.astype(np.float32); S = S.astype(np.float32)
+    B = min(m, 360); wahl = np.argpartition(ko, B - 1, 1)[:, :B] if B < m else np.tile(np.arange(m), (T, 1)); Z_ = np.arange(T)[:, None]; ko = ko[Z_, wahl]; S = S[Z_, wahl]; m = B  # nur die besten Lagen je Bild
+    if ring: ko = np.tile(ko, (3, 1)); S = np.tile(S, (3, 1, 1))
+    Q2 = (S * S).sum(-1); w = ko[0]; zur = np.zeros((len(ko), m), np.int32); I = np.arange(m)
+    for t in range(1, len(ko)): c = (Q2[t][:, None] + Q2[t - 1][None] - 2 * (S[t] @ S[t - 1].T)) + w[None]; zur[t] = c.argmin(1); w = c[I, zur[t]] + ko[t]
+    j = int(w.argmin()); weg = [j]
+    for t in range(len(ko) - 1, 0, -1): j = zur[t, j]; weg.append(j)
+    weg = np.array(weg[::-1]); weg = weg[T:2 * T] if ring else weg; return wahl[np.arange(T), weg]
+RUNTER = C((0, 0, -1.))
+def aufwand(x, A, Pol, Br, mi, G, W, g0, lage, ro_, ki_, rk, voll, schild=False):
+    """Wie unbequem ist jede Armlage? Alles auf einmal: Bilder x Griff in der Faust x Ellbogenlage"""
+    v = 1 if x == 'r' else -1; g = ARM[x]
+    q = qm(W[:, None], lage[None]); Z = G[:, None] - qv(q, g0); d = Z - A[:, None]; L = np.linalg.norm(d, axis=-1, keepdims=True); zuweit = np.maximum(L[..., 0] - (g.l1 + g.l2) * .985, 0); u_ = d / L; L = np.clip(L, abs(g.l1 - g.l2) + 9, (g.l1 + g.l2) * .994)
+    p = ein(Pol[:, None] - sk_(Pol[:, None], u_)[..., None] * u_); b = np.cross(u_, p); wi = np.radians(np.arange(-90, 91, 15.)); p = p[:, :, None] * np.cos(wi)[:, None] + b[:, :, None] * np.sin(wi)[:, None]; a = (g.l1 ** 2 - g.l2 ** 2 + L * L) / (2 * L); hh = np.sqrt(np.maximum(g.l1 ** 2 - a * a, 0)); eb_ = (u_ * a)[:, :, None] + p * hh[:, :, None]; E = (u_ * L)[:, :, None]
+    o = ein(eb_); u = ein(E - eb_); n = ein(np.cross(o, u)); vz = np.sign(np.cross(RUNTER, C((1., 0, 0))) @ C((0, v, 0.))); lat = n * vz; q = q[:, :, None]
+    hq = lambda w_: qv(q, qv(qk(RW[N('hand_' + x), 3:]), w_)); X = hq(pos('index_01_' + x) - pos('pinky_01_' + x)); h_ = hq(ein(pos('middle_01_' + x) - pos('hand_' + x))); r = ein(X - sk_(X, u)[..., None] * u); tw = atg(-sk_(r, lat), sk_(r, np.cross(n, u)))
+    r = ein(X - sk_(X, h_)[..., None] * h_); pa = qv(q, (GR if x == 'r' else GL)[2]); pa = ein(pa - sk_(pa, h_)[..., None] * h_ - sk_(pa, r)[..., None] * r); be = atg(-sk_(u, pa), sk_(u, h_)); se = np.degrees(np.arcsin(np.clip(-sk_(u, r), -1, 1)))
+    ib = qk(Br)[:, None, None]; ob = qv(ib, o); lb = qv(ib, lat); l0 = qv(qzw(np.broadcast_to(RUNTER, ob.shape), ob), C((0, v, 0.))); sd = atg(sk_(np.cross(l0, lb), ob), sk_(l0, lb)) * v; sd_w = np.clip((ob[..., 2] - .55) / .35, 0, 1)  # fast senkrecht nach oben ist diese Drehung nicht mehr eindeutig
+    ell = qv(ib, eb_ + (A[:, None, None] - mi[:, None, None])); innen = np.maximum(17 - np.sqrt((ell[..., 0] * .8) ** 2 + ell[..., 1] ** 2), 0) * (ell[..., 2] < 22)  # Ellbogen nicht in den Brustkorb
+    rs = np.minimum(np.abs(ro_), 180 - np.abs(ro_)) / rk if voll and x == 'r' else ro_ / rk
+    ko = mueh('Unterarm', tw) + mueh('Hand_beuge', be) + mueh('Hand_seite', se) + mueh('Schulter_dreh', sd) * (1 - sd_w) + (np.degrees(wi) / 75) ** 2 + (rs ** 2 + (ki_ / 60) ** 2)[:, None] + (zuweit / 4)[:, :, None] ** 2 + (innen / 4) ** 2
+    if schild: vorne = sk_(-u, qv(W, [1., 0, 0])[:, None, None]); ko = ko + (np.maximum(vorne + .14, 0) / .16) ** 2
+    return ko, eb_, tw, u_, a
+WI = np.radians(np.arange(-90, 91, 15.))
+def arm(x, hs, G, W, g0, q0, rollen, rk, pole=None, ring=False, kipp=(0,), schild=False):
+    """Fuehrt die Hand x ueber alle Bilder: Griffmitte G, Rahmen W (T,4). Sucht je Bild Ellbogenlage, Drehung und Schraeglage des Griffs in der Faust so,
+    dass Unterarm, Handgelenk und Schulter im menschlichen Bereich bleiben (GRENZE) und nichts springt."""
+    v = 1 if x == 'r' else -1; g = ARM[x]; T = len(hs); W = np.asarray(W, float); G = np.asarray(G, float); g0 = np.asarray(g0, float); rk_ = [(float(r), float(k)) for r in rollen for k in kipp]; ro_, ki_ = np.array(rk_).T; lage = np.array([qm(qk(qm(qa([0, 0, 1], k), qa([1, 0, 0], r))), qk(q0)) for r, k in rk_])
+    A = []; Pol = []; Br = []; mi = np.array([h.p('spine_03') for h in hs])
+    for t, h in enumerate(hs):
+        q = qm(W[t], qk(q0)); h.hand(x, G[t] - qv(q, g0), q); A.append(h.p('upperarm_' + x).copy()); br = qm(h.q('spine_05'), qk(RW[N('spine_05'), 3:])); Br.append(br); Pol.append(C(pole[t]) if pole is not None and pole[t] is not None else qv(br, C((-.35, .55 * v, -.80))))
+    A = np.array(A); Pol = np.array(Pol); Br = np.array(Br); ko, eb_, tw, u_, a = aufwand(x, A, Pol, Br, mi, G, W, g0, lage, ro_, ki_, rk, len(rollen) > 17, schild)
+    if len(rollen) > 17 and x == 'r': e_ = ((ro_ / 60) ** 2)[None, :, None]; ko[:1] += e_; ko[-1:] += e_; ko = ko + (e_ if ring or T < 3 else 0)
+    wi = WI; f_ = lambda y, s_: np.broadcast_to((y * s_)[:, None], tw.shape)[..., None]; rr = np.radians(ro_)
+    weg = weg_suchen(ko.reshape(T, -1), np.concatenate([eb_ / 5.2, tw[..., None] / 16, f_(np.cos(rr), 4.6), f_(np.sin(rr), 4.6), f_(ki_, 1 / 12)], -1).reshape(T, -1, 7), ring); ri, wi_ = np.divmod(weg, len(wi)); I = np.arange(T); eb = eb_[I, ri, wi_] - u_[I, ri] * a[I, ri]; ro = np.degrees(np.unwrap(np.radians(ro_[ri]))); ki = ki_[ri]
+    if T > 3: eb = glatt_zeit(eb, 1.6, ring); ro = glatt_zeit(ro, 2., ring); ki = glatt_zeit(ki, 2., ring)
+    iC = lambda v_: np.array([v_[1], -v_[0], v_[2]])
+    for t, h in enumerate(hs):
+        gr = qm(q0, qm(qa([0, 0, 1], ki[t]), qa([1, 0, 0], ro[t]))); q = qm(W[t], qk(gr)); h.hand(x, G[t] - qv(q, g0), q, iC(eb[t]), ob=eb_[t, ri[t], wi_[t]])
+        if x == 'r': h.griff = gr
+def beine(hs, ps, ring=False):
+    """Beine: der Fuss steht auf dem Ballen fest. Ferse, Fussdrehung und Knie weichen aus, bevor Huefte oder Sprunggelenk ueber ihren Bereich muessten"""
+    T = len(hs); st = np.array([(h, y, k) for h in range(0, 61, 10) for y in range(-45, 31, 15) for k in (-40, -20, 0, 20, 40)], float)
+    for x in 'lr':
+        v = 1 if x == 'r' else -1; g = BEIN[x]; pf = np.array([C(p['f' + x]) for p in ps]); fw = np.array([p['f' + x + 'w'] for p in ps], float); A = np.array([h.p('thigh_' + x) for h in hs]); Be = np.array([qm(h.q('pelvis'), qk(RW[N('pelvis'), 3:])) for h in hs]); bo = pos('ball_' + x) - pos('foot_' + x); DR = lambda y, n_: qm(qa([0, 0, 1.], y), qa([-1., 0, 0], n_))
+        D0 = DR(fw[:, 0], fw[:, 1]); ball = pf + qv(D0, bo); y = fw[:, :1] + st[:, 1] * v; D_ = DR(y, fw[:, 1:2] + st[:, 0]); Z = ball[:, None] - qv(D_, bo); d = Z - A[:, None]; L = np.linalg.norm(d, axis=-1, keepdims=True); m = (g.l1 + g.l2) * .994; weit = np.maximum(L[..., 0] - m, 0); u_ = d / L; L = np.clip(L, abs(g.l1 - g.l2) + 2, m); po = np.radians(y + v * 6 + st[:, 2] * v); P_ = C(np.stack([np.cos(po), np.sin(po), np.full_like(po, .12)], -1)); p = ein(P_ - sk_(P_, u_)[..., None] * u_)
+        a = (g.l1 ** 2 - g.l2 ** 2 + L * L) / (2 * L); K = u_ * a + p * np.sqrt(np.maximum(g.l1 ** 2 - a * a, 0)); o = ein(K); u = ein(u_ * L - K); n = ein(np.cross(o, u)); n0 = np.cross(pos('calf_' + x) - pos('thigh_' + x), pos('foot_' + x) - pos('calf_' + x)); kn = n * np.sign(n0 @ C((0, 1., 0))); ib = qk(Be)[:, None]; ob = qv(ib, o)
+        hb = atg(sk_(ob, C((1., 0, 0))), -ob[..., 2]); hs_ = np.degrees(np.arcsin(np.clip(sk_(ob, C((0, v, 0.))), -1, 1))); l0 = qv(qzw(np.broadcast_to(RUNTER, ob.shape), ob), C((0, 1., 0))); lb = qv(ib, kn); hd = -v * atg(sk_(np.cross(l0, lb), ob), sk_(l0, lb)); knie = atg(np.linalg.norm(np.cross(o, u), axis=-1), sk_(o, u)); vo = qv(D_, C((1., 0, 0))); kb = np.degrees(np.arcsin(np.clip(-sk_(vo, u), -1, 1)))
+        la = ein(kn - sk_(kn, u)[..., None] * u); fr = qv(D_, C((0, 1., 0))); fr = ein(fr - sk_(fr, u)[..., None] * u); kd = -v * atg(sk_(np.cross(la, fr), u), sk_(la, fr)); kd_w = np.clip(1.6 - np.abs(kb) / 45, .15, 1)
+        ko = mueh('Huefte_beuge', hb) + mueh('Huefte_dreh', hd) + mueh('Huefte_seite', hs_) + mueh('Knoechel', kb) + mueh('Knoechel_dreh', kd) * kd_w + mueh('Knie', knie) * .5 + (st[:, 0] / 38) ** 2 + (st[:, 1] / 28) ** 2 + (st[:, 2] / 35) ** 2 + (weit / 2) ** 2
+        w = weg_suchen(ko, np.broadcast_to(np.stack([st[:, 0] / 14, st[:, 1] / 14, st[:, 2] / 20], -1), (T, len(st), 3)), ring); s_ = st[w]
+        if T > 3: s_ = glatt_zeit(s_, 1.8, ring)
+        for t, h in enumerate(hs): h_, dy, k = s_[t]; y = fw[t, 0] + dy * v; q = DR(y, fw[t, 1] + h_); f = ball[t] - qv(q, bo); po = np.radians(y + v * 6 + k * v); h.bein(x, (f[1], -f[0], f[2]), y, fw[t, 1] + h_, fw[t, 2] + h_, (np.cos(po), np.sin(po), .12))
+_n = GL[2] / np.linalg.norm(GL[2]); _x = qv(GL[1], [1., 0, 0]); SCHILDQ = rahmen(-_n, _x + (_x @ _n) * -_n)
+def arme(hs, ps, zwei, ring=False):
+    br = [h.p('spine_05').copy() for h in hs]; w = arm('r', hs, [b + C(p['g']) for b, p in zip(br, ps)], np.array([rahmen(C(p['k']), C(p['s'])) for p in ps]), GR[0], GR[1], np.arange(-160, 181, 20), 60, [p.get('pr') for p in ps], ring, (0, 12, 24, 36, 48))
+    if zwei: L = [h.waffenlage() for h in hs]; W = np.array([l[1] for l in L]); arm('l', hs, [l[0] + qv(l[1], [p.get('ab', -13.), 0, 0]) for l, p in zip(L, ps)], W, GL[0], GL[1], np.arange(-180, 161, 20), 160, [p.get('pl') for p in ps], ring, (-15, 0, 15, 30, 45))
+    else: arm('l', hs, [b + C(p['sg']) for b, p in zip(br, ps)], np.array([rahmen(C(p['sn']), C(p['so'])) for p in ps]), GL[0], SCHILDQ, np.arange(-30, 31, 10), 22, None, ring, (0,), True)
+    return hs
+def setze_rumpf(ps, atem=None, ring=False):
+    hs = []; kipp = np.zeros(len(ps))
+    for i, p in enumerate(ps):  # im weiten Ausfallschritt kippt das Becken nach vorn und die Lende holt es zurueck
+        H = np.array(REF[N('pelvis'), :3]) + C(p['bo']); H = np.array([H[1], -H[0], H[2]]) ; gi = np.radians(p['bd'][0]); 
+        for x in 'lr': d = np.array(p['f' + x], float) - H; hint = -(d[0] * np.cos(gi) + d[1] * np.sin(gi)); w = np.degrees(np.arctan2(hint, max(-d[2], 5))) + p['bd'][1]*-1; kipp[i] = max(kipp[i], np.clip((w - 14) * .7, 0, 18))
+    if len(ps) > 3: kipp = glatt_zeit(kipp, 2., ring)
+    for i, p in enumerate(ps):
+        at = 0. if atem is None else atem[i]; h = Haltung(); bd = np.array(p['bd'], float) + [0, kipp[i], 0]; rd = np.array(p['rd'], float) + [0, -at * 1.6 - kipp[i], 0]; h.koerper(np.array(p['bo'], float) + [0, 0, at * .5], bd, rd, p['kd']); hs.append(h)
+    return hs
+def setze_alle(ps, zwei, atem=None, ring=False):
+    hs = setze_rumpf(ps, atem, ring); beine(hs, ps, ring); return arme(hs, ps, zwei, ring)
+def setze(p, zwei, atem=0.): return setze_alle([p], zwei, [atem])[0]
+ROL_R = [(float(r_), float(k_)) for r_ in range(-160, 181, 20) for k_ in (0, 12, 24, 36, 48)]; ROL_L = [(float(r_), float(k_)) for r_ in range(-180, 161, 20) for k_ in (-15, 0, 15, 30, 45)]
+def locker(p, zwei, streng=False):
+    """Rueckt Griff und Klinge einer Schluesselhaltung so wenig wie moeglich, bis die Arme sie bequem erreichen. streng: im Treffer kaum"""
+    h = setze_rumpf([dict(p)])[0]; br = h.p('spine_05').copy(); mi = h.p('spine_03')[None]; brq = qm(h.q('spine_05'), qk(RW[N('spine_05'), 3:])); Kl = 118 if zwei else 88; z = np.random.default_rng(7); W0 = rahmen(C(p['k']), C(p['s'])); g = np.array(p['g'], float); dq = np.array([0, 0, 0, 1.]); wg, ww = (4., 8.) if streng else (9., 20.); best = None; weite = 1.
+    unten0 = min(br[2] + g[2] + Kl * qv(W0, [1., 0, 0])[2], 4.)
+    for runde in range(5):
+        n = 40; dg = z.normal(0, 7 * weite, (n, 3)) * (.5 if streng else 1); dw = z.normal(0, 16 * weite, (n, 3)) * (.5 if streng else 1); dg[0] = 0; dw[0] = 0; GG = g + dg; w_ = np.linalg.norm(dw, axis=1); QQ = np.array([qm(qa(a_, l_) if l_ > 1e-6 else np.array([0, 0, 0, 1.]), dq) for a_, l_ in zip(dw, w_)]); W = qm(QQ, W0); G = br + C(GG); ges = ((GG - np.array(p['g'], float)) ** 2).sum(1) / wg ** 2 + (np.degrees(2 * np.arccos(np.clip(np.abs(QQ[:, 3]), 0, 1))) / ww) ** 2; X = qv(W, [1., 0, 0]); ges = ges + (np.maximum(unten0 - (G[:, 2] + Kl * X[:, 2]), 0) / 3) ** 2
+        for x in 'rl' if zwei else 'r':
+            v = 1 if x == 'r' else -1; q0 = (GR if x == 'r' else GL); A = np.repeat(h.p('upperarm_' + x)[None], n, 0); pl = p.get('pr' if x == 'r' else 'pl'); Pol = np.repeat((C(pl) if pl is not None else qv(brq, C((-.35, .55 * v, -.80))))[None], n, 0); rk_ = ROL_R if x == 'r' else ROL_L; ro_, ki_ = np.array(rk_).T
+            ko = aufwand(x, A, Pol, np.repeat(brq[None], n, 0), np.repeat(mi, n, 0), G if x == 'r' else G + X * p.get('ab', -13.), W, np.asarray(q0[0]), LAGE[x], ro_, ki_, 60 if x == 'r' else 160, True)[0]; ges = ges + ko.reshape(n, -1).min(1)
+        i = int(ges.argmin()); g = GG[i]; dq = QQ[i]; weite *= .6
+    W = qm(dq, W0); a, b = qv(W, [1., 0, 0]), qv(W, [0, 1., 0]); iC = lambda v_: np.array([v_[1], -v_[0], v_[2]]); return dict(p, g=g, k=iC(a), s=iC(b)), float(ges[i])
+LAGE = {x: np.array([qm(qk(qm(qa([0, 0, 1], k), qa([1, 0, 0], r))), qk(q0)) for r, k in l]) for x, l, q0 in (('r', ROL_R, GR[1]), ('l', ROL_L, GL[1]))}
+class Auftrag:
+    """Bewegung, die erst am Ende auf mehreren Kernen gerechnet wird"""
+    def __init__(s, f, *a): s.f, s.a = f, a
+    def rechne(s): return s.f(*s.a)
+def _rechne(x): return x[0], x[1].rechne()
+def folge(*a, treffer=()): return Auftrag(folge_, *a)
+def rueckwaerts(A): return A.rechne()[::-1].copy()
+def folge_(dauer, keys, zwei, basis_, frei=None):
+    """keys: Liste (t, dict). Jeder Kanal hat eigene Stuetzstellen; Anfang und Ende = Standhaltung, falls nicht anders gesagt. Fuesse und x gelten im Raum des Startpunkts"""
+    n = int(round(dauer * FPS)) + 1; T = np.linspace(0, dauer, n); K = {}
+    basis_ = dict(basis_, x=(0, 0, 0))
+    for c in KAN:
+        if c not in basis_: continue
+        st = [(t, k[c]) for t, k in keys if c in k]; 
+        if not st or st[0][0] > 1e-6: st = [(0., basis_[c])] + st
+        if st[-1][0] < dauer - 1e-6 and not any(k.get('halt') for _, k in keys):
+            e = np.array(basis_[c], float); xe = np.array([k['x'] for _, k in keys if 'x' in k][-1:] or [(0, 0, 0)], float)[0]
+            if c in ('fl', 'fr'): e = e + xe
+            if c == 'x': e = xe
+            st.append((dauer, e))
+        t = [a for a, _ in st]; y = np.array([v for _, v in st], float)
+        if c in ('k', 's', 'sn', 'so'): y = y / np.linalg.norm(y, axis=1, keepdims=True)
+        K[c] = (t, y)
+    # Schluesselhaltungen der Waffe in den bequemen Bereich ruecken
+    def bei(c, t):
+        y = pchip(*K[c], [t])[0]; return y / np.linalg.norm(y) if c in ('k', 's') else y
+    tt = sorted({round(float(t), 4) for c in ('g', 'k', 's') for t in K[c][0]}); neu_ = []
+    for t in tt:
+        p = {c: bei(c, t) for c in K if c not in ('sn', 'so')}; gleich = all(np.allclose(p[c], np.array(basis_[c], float) / (np.linalg.norm(basis_[c]) if c in ('k', 's') else 1), atol=1e-3) for c in ('g', 'k', 's', 'bd', 'rd'))
+        for t0, k in keys:
+            if t >= t0 - 1e-6:
+                for c in ('pr', 'pl', 'ab'):
+                    if c in k: p[c] = k[c]
+        hieb = frei is not None and any(a_ - .02 <= t <= b_ + .02 for a_, b_ in frei); neu_.append(p if gleich or (not zwei and frei == 'fest') else locker(p, zwei, hieb)[0])
+    for c in ('g', 'k', 's'): K[c] = (tt, np.array([p[c] for p in neu_]))
+    # Waffe als Drehung interpolieren
+    def lage(a, b):
+        tt = sorted(set(K[a][0]) | set(K[b][0])); A = pchip(*K[a], tt); B_ = pchip(*K[b], tt); Q = np.array([rahmen(C(x), C(y)) for x, y in zip(A, B_)])
+        for i in range(1, len(Q)):
+            if Q[i] @ Q[i - 1] < 0: Q[i] = -Q[i]
+        return qn(pchip(tt, Q, T))
+    W = lage('k', 's'); Sch = lage('sn', 'so') if not zwei else None; vor = (.07 if zwei else .045) * np.clip(T / .15, 0, 1); V = {c: pchip(*K[c], T + vor if c == 'bd' else T) for c in K if c not in ('k', 's', 'sn', 'so')}; aus = []  # das Becken fuehrt, Brustkorb, Arm und Klinge folgen
+    iC = lambda v: np.array([v[1], -v[0], v[2]])
+    P_ = []
+    for i, t in enumerate(T):
+        x = V['x'][i]; p = dict(basis_); p.update({c: V[c][i] for c in V}); p['fl'] = V['fl'][i] - x; p['fr'] = V['fr'][i] - x; p['k'] = iC(qv(W[i], [1., 0, 0])); p['s'] = iC(qv(W[i], [0, 1., 0]))
+        if not zwei: p['sn'] = iC(qv(Sch[i], [1., 0, 0])); p['so'] = iC(qv(Sch[i], [0, 1., 0]))
+        for tt, k in keys:
+            if t >= tt - 1e-6:
+                for c in ('pr', 'pl', 'ab'):
+                    if c in k: p[c] = k[c]
+        P_.append(p)
+    aus = np.array([h.fertig() for h in setze_alle(P_, zwei)]); aus[:, 0, :3] = C(V['x']); return aus
+# ---------- Kimodo ----------
+SOMA = 'Hips Spine1 Spine2 Chest Neck1 Neck2 Head Jaw LEye REye LShoulder LArm LForeArm LHand LThumb LMid RShoulder RArm RForeArm RHand RThumb RMid LLeg LShin LFoot LToe RLeg RShin RFoot RToe'.split()
+SELT = [-1, 0, 1, 2, 3, 4, 5, 6, 6, 6, 3, 10, 11, 12, 13, 13, 3, 16, 17, 18, 19, 19, 0, 22, 23, 24, 0, 26, 27, 28]
+def kimodo(name):
+    d = KM + name + '/'; Q = np.fromfile(d + 'local_rotations_xyzw.f32', np.float32).reshape(-1, 30, 4).astype(float); R0 = np.fromfile(d + 'root_positions.f32', np.float32).reshape(-1, 3).astype(float); n = len(Q); W = np.zeros_like(Q)
+    for j, p in enumerate(SELT): W[:, j] = Q[:, j] if p < 0 else qm(W[:, p], Q[:, j])
+    U = np.stack([-W[..., 0], -W[..., 2], -W[..., 1], W[..., 3]], -1); I = {n_: i for i, n_ in enumerate(SOMA)}; ziel = {'pelvis': 'Hips', 'spine_01': 'Hips', 'spine_02': 'Spine1', 'spine_03': 'Spine2', 'spine_04': 'Spine2', 'spine_05': 'Chest', 'neck_01': 'Neck1', 'neck_02': 'Neck2', 'head': 'Head'}
+    aus = {}
+    for s, S_ in (('l', 'L'), ('r', 'R')):
+        v = 1 if s == 'l' else -1; ziel.update({f'clavicle_{s}': S_ + 'Shoulder', f'upperarm_{s}': S_ + 'Arm', f'lowerarm_{s}': S_ + 'ForeArm', f'hand_{s}': S_ + 'Hand', f'thigh_{s}': S_ + 'Leg', f'calf_{s}': S_ + 'Shin', f'foot_{s}': S_ + 'Foot', f'ball_{s}': S_ + 'Toe'})
+        for a, b, d_ in ((f'upperarm_{s}', f'lowerarm_{s}', (v, 0, 0)), (f'lowerarm_{s}', f'hand_{s}', (v, 0, 0)), (f'hand_{s}', f'middle_01_{s}', (v, 0, 0)), (f'thigh_{s}', f'calf_{s}', (0, -.02, -1)), (f'calf_{s}', f'foot_{s}', (0, -.08, -1))): aus[a] = qzw(pos(b) - pos(a), np.array(d_, float))
+    sk = 95.9 / (np.median(R0[:, 1]) * (100 if R0[:, 1].max() < 3 else 1)) if False else 1.; f = 100. if abs(R0[:, 1]).max() < 5 else 1.; p = np.stack([R0[:, 0], R0[:, 2], R0[:, 1]], -1) * f; L = []
+    for t in range(n):
+        h = Haltung(); i = N('pelvis'); h.L[i, :3] = p[t]; h.neu()
+        for b in ('pelvis', 'spine_01', 'spine_02', 'spine_03', 'spine_04', 'spine_05', 'neck_01', 'neck_02', 'head', 'clavicle_l', 'upperarm_l', 'lowerarm_l', 'hand_l', 'clavicle_r', 'upperarm_r', 'lowerarm_r', 'hand_r', 'thigh_l', 'calf_l', 'foot_l', 'ball_l', 'thigh_r', 'calf_r', 'foot_r', 'ball_r'): h.welt(b, qm(U[t, I[ziel[b]]], qm(aus.get(b, np.array([0, 0, 0, 1.])), RW[N(b), 3:])))
+        h.finger('l'); h.finger('r'); L.append(h.L.copy())
+    return np.array(L)
+def zeit(A, t):
+    """tastet Bildfolge an Bildnummern t ab"""
+    t = np.clip(np.asarray(t, float), 0, len(A) - 1.0001); i = t.astype(int); f = (t - i)[:, None]; L = np.zeros((len(t),) + A.shape[1:]); a, b = A[i], A[i + 1]; L[..., :3] = a[..., :3] + (b[..., :3] - a[..., :3]) * f[..., None]; L[..., 3:] = slerp(a[..., 3:], b[..., 3:], np.repeat(f, A.shape[1], 1)); return L
+def misch(A, B_, w):
+    w = np.asarray(w, float).reshape(-1, 1, 1) if np.ndim(w) else w; L = A.copy(); L[..., :3] = A[..., :3] + (B_[..., :3] - A[..., :3]) * w; L[..., 3:] = slerp(A[..., 3:], B_[..., 3:], np.broadcast_to(w, A[..., 3:4].shape)[..., 0]); return L
+def klemme(A):
+    """fremde Aufnahme: Fuss, Zehen, Hand und Hals nie weiter gegen den Nachbarknochen gedreht, als ein Mensch kann; Drehung der Huefte begrenzt"""
+    aus = []
+    for L in A:
+        h = Haltung(L)
+        for x, v in (('l', -1), ('r', 1)):
+            i = N('thigh_' + x); ohne = qm(h.W[ELTERN[i], 3:], REF[i, 3:]); d0 = qv(ohne, REF[N('calf_' + x), :3]); d1 = h.p('calf_' + x) - h.p('thigh_' + x); t = float(dreh_um(qm(h.q('thigh_' + x), qk(qm(qzw(d0, d1), ohne))), ein(d1))); h.welt('thigh_' + x, qm(qa(d1, np.clip(t, -42, 42) - t), h.q('thigh_' + x)))
+        for x in 'lr':  # Knie wieder als reines Scharnier
+            H, K, F = (h.p(b + x).copy() for b in ('thigh_', 'calf_', 'foot_')); fw = h.q('foot_' + x).copy(); vorn = qv(h.q('thigh_' + x), qv(qk(RW[N('thigh_' + x), 3:]), C((1., 0, 0)))); a, b, _, _ = BEIN[x].loese(H, F, (K - (H + F) / 2) + vorn * 3); h.welt('thigh_' + x, a); h.welt('calf_' + x, b); h.welt('foot_' + x, fw)
+        for n, g in (('foot', 34), ('ball', 45), ('hand', 48)):
+            for x in 'lr': i = N(f'{n}_{x}'); a, b = REF[i, 3:], h.L[i, 3:]; w = np.degrees(2 * np.arccos(np.clip(abs(a @ b), 0, 1))); h.L[i, 3:] = slerp(a, b, min(1., g / max(w, 1e-6))); h.neu()
+        aus.append(h.L.copy())
+    return np.array(aus)
+# ---------- Laufen ----------
+ST = {}
+def lende(h):
+    """verteilt die Drehung zwischen Becken und Brustkorb auf die Wirbel wie beim Menschen, der Brustkorb bleibt wo er ist"""
+    hoch = C((0, 0, 1.)); B0 = qm(h.q('pelvis'), qk(RW[N('pelvis'), 3:])); ziel = {n: h.q(n).copy() for n in WIRBEL}; w5 = float(dreh_um(qm(qk(B0), qm(ziel['spine_05'], qk(RW[N('spine_05'), 3:]))), hoch)); zu = np.clip(w5, -45, 45) - w5; ziel['spine_05'] = qm(qa(qv(B0, hoch), zu), ziel['spine_05']); c = [float(dreh_um(qm(qk(B0), qm(ziel[n], qk(RW[N(n), 3:]))), hoch)) for n in WIRBEL]; ges = 0.
+    for i, n in enumerate(WIRBEL): ges += WANTEIL[i, 0]; h.welt(n, qm(qa(qv(B0, hoch), c[-1] * ges - c[i]), ziel[n]))
+def zyklus(name, stand, zwei, lauf, n=32, neig=0., arm=1.):
+    """aus einer mitgelieferten Laufbewegung: ein Doppelschritt, Phase am linken Fuss ausgerichtet, Arme durch die Kampfhaltung ersetzt"""
+    a = D['anims'][name]; A = np.array(a['bilder']); d = a['dauer']; r = A[:, 0, :3]; weg = r[-1] - r[0]; v = np.linalg.norm(weg[:2]) / d; A = A[:-1].copy(); m = len(A); rz = A[:, 0, 3:].copy(); A[:, 0, :3] = 0
+    fz = np.array([fk(x)[N('foot_l'), 2] for x in A]); F = np.fft.rfft(fz - fz.mean()); k = int(np.argmax(np.abs(F[1:6])) + 1); ph = np.angle(F[k]); st = (-ph / (2 * pi)) * m / k; X = None
+    for j in range(k):
+        t = (st + (np.arange(n) / n + j) * m / k) % m; E = np.concatenate([A, A[:1]]); q = zeit(E, t); X = q if X is None else misch(X, q, 1 / (j + 1))
+    hs = []; ps = []
+    for i in range(n):
+        w = 2 * pi * i / n; h = Haltung(X[i])
+        if neig:
+            for b in ('spine_02', 'spine_03', 'spine_04'): h.welt(b, qm(dreh(0, neig / 3, 0), h.q(b)))
+        lende(h); h.kopf((0, 0, 0), .75); hs.append(h); p = dict(stand); p['g'] = np.array(stand['g'], float) + lauf * np.array([np.sin(w) * 5, 0, np.cos(2 * w) * 1.6]); ps.append(p)
+        if not zwei: p['sg'] = np.array(stand['sg'], float) + lauf * np.array([-np.sin(w) * 3.5, 0, np.cos(2 * w + .5) * 1.4])
+    aus = [h.fertig() for h in arme(hs, ps, zwei, True)]
+    aus.append(aus[0].copy()); return np.array(aus)
+def schritt(name):
+    a = D['anims'][name]; A = np.array(a['bilder']); weg = A[-1, 0, :2] - A[0, 0, :2]; A = A[:-1].copy(); A[:, 0, :3] = 0; fz = np.array([fk(x)[N('foot_l'), 2] for x in A]); k = int(np.argmax(np.abs(np.fft.rfft(fz - fz.mean())[1:6])) + 1); return np.linalg.norm(weg) / k
+from math import pi
+AKT = {}; WEG = {}; TREFFER = {}; SCHLEIFE = set()
+def neu(name, A, dauer=None, treffer=(), schleife=False):
+    if isinstance(A, Auftrag) and A.f is folge_: A.a = tuple(A.a[:4]) + (treffer or None,)
+    AKT[name] = (A if isinstance(A, Auftrag) else np.asarray(A), dauer); TREFFER[name] = treffer; SCHLEIFE.add(name) if schleife else None
+RICHT = ('Fwd', 'Fwd_Right', 'Right', 'Bwd_Right', 'Bwd', 'Bwd_Left', 'Left', 'Fwd_Left')
+def ruhe(stand, zwei, dauer=4.):
+    n = int(dauer * FPS); A = []; at = []
+    for i in range(n): w = 2 * pi * i / n; p = dict(stand); p['bo'] = np.array(p['bo'], float) + [np.sin(w) * .5, np.cos(w) * .7, -.4 + .4 * np.cos(2 * w)]; p['g'] = np.array(p['g'], float) + [np.sin(w + 1) * .5, 0, np.sin(2 * w + .4) * .7]; p['kd'] = np.array(p['kd'], float) + [np.sin(w) * 1.5, np.cos(2 * w) * .8, 0]; A.append(p); at.append(np.sin(2 * w))
+    L = [h.fertig() for h in setze_alle(A, zwei, at, True)]; return np.array(L + L[:1])
+
+def spieler():
+    RIT.update(locker(RIT, False)[0]); R = RIT; print('Stand', np.round(R['g'], 1), np.round(R['k'], 2)); neu('R_Ruhe', Auftrag(ruhe, R, False), schleife=True)
+    for i, r in enumerate(RICHT):
+        for kurz, lang, l in (('Geh', 'MF_Unarmed_Walk_', .6), ('Lauf', 'MF_Unarmed_Jog_', 1.)): A, s = Auftrag(zyklus, lang + r, R, False, l), schritt(lang + r); neu(f'R_{kurz}{i}', A, 1., schleife=True); WEG[f'R_{kurz}{i}'] = s
+    spr = dict(R, g=(4, 34, -40), k=(-.75, .35, -.45), s=(-.4, 0, -1), sg=(22, -18, -16)); spr = locker(spr, False)[0]; A, s = Auftrag(zyklus, 'MF_Unarmed_Jog_Fwd', spr, False, 2.2, 32, 13), schritt('MF_Unarmed_Jog_Fwd'); neu('R_Sprint', A, 1., schleife=True); WEG['R_Sprint'] = s * 1.12
+    blk = dict(R, bo=(0, 0, -9), sg=(33, -7, -5), sn=(1, -.10, .05), so=(0, .12, 1), g=(8, 32, -34), rd=(4, 9, 0)); blk = locker(blk, False)[0]; neu('R_Block', np.repeat(setze(blk, False).fertig()[None], 2, 0))
+    neu('R_Blocktreffer', folge(.4, [(0, dict(sg=blk['sg'], sn=blk['sn'], so=blk['so'], g=blk['g'], bo=(-2, 0, -10))), (.06, dict(sg=(19, -8, -8), sn=(.95, -.1, .3), rd=(-6, -8, 0), bo=(-9, 0, -13), g=(4, 34, -30))), (.4, dict(sg=blk['sg'], sn=blk['sn'], so=blk['so'], g=blk['g'], bo=blk['bo'], rd=blk['rd'], bd=blk['bd'], halt=1))], False, blk))
+    a = (30, 0, 0)
+    neu('R_Leicht1', folge(.65, [(.15, dict(g=(-6, 40, 6), k=(-.62, .55, .55), s=(-.55, -.8, .1), bd=(30, 0, 3), rd=(34, 0, 4), bo=(-4, 2, -8), sg=(24, -22, -14), x=(4, 0, 0))), (.21, dict(g=(16, 42, 2), k=(.0, .95, .25), s=(.95, -.2, .1), bd=(18, 5, 0), rd=(16, 8, 0), fl=(42, -10, 13), flw=(-6, -12, 0))),
+        (.27, dict(g=(47, 12, -10), k=(.98, .12, .02), s=(.1, -1, -.1), bd=(-2, 9, -2), rd=(-12, 12, -3), bo=(5, -2, -11), x=(30, 0, 0), fl=(56, -11, 8.24), flw=(-6, 0, 0))), (.34, dict(g=(30, -24, -18), k=(.12, -1, -.1), s=(-1, -.15, -.1), bd=(-16, 8, -3), rd=(-30, 11, -4), sg=(6, -34, -20), sn=(.2, -1, .1), x=(40, 0, 0), fr=(-14, 15, 8.24))), (.43, dict(g=(20, -28, -14), k=(-.35, -.9, .05), s=(-.9, .3, -.1), bd=(-18, 7, -3), rd=(-32, 9, -4), x=(42, 0, 0), bo=(4, -2, -10), fr=(-6, 15, 12))), (.55, dict(fr=(24, 15, 9)))], False, R), treffer=((.20, .35),))
+    neu('R_Leicht2', folge(.65, [(0, dict(g=(18, -26, -10), k=(-.4, -.88, .1), s=(-.9, .3, -.1), bd=(-14, 6, -2), rd=(-26, 8, -3), sg=(6, -34, -20), sn=(.2, -1, .1))), (.14, dict(g=(10, -28, 0), k=(-.6, -.7, .35), s=(-.7, .7, .1), bd=(-22, 4, -3), rd=(-36, 6, -5), bo=(-2, -1, -8), x=(4, 0, 0))), (.20, dict(g=(34, -18, -6), k=(.3, -.95, .1), s=(.95, .3, 0), fr=(26, 13, 13), frw=(20, -12, 0))),
+        (.26, dict(g=(50, 12, -10), k=(1, .05, .0), s=(-.05, 1, -.1), bd=(4, 9, 2), rd=(6, 11, 3), bo=(6, 1, -11), x=(30, 0, 0), fr=(44, 13, 8.24), frw=(20, 0, 0), sg=(10, -32, -22))), (.33, dict(g=(26, 48, -8), k=(.0, 1, .05), s=(-1, .0, -.1), bd=(20, 7, 3), rd=(30, 8, 4), x=(38, 0, 0), sg=(16, -28, -20))), (.43, dict(g=(8, 48, -10), k=(-.55, .85, .0), s=(-.85, -.5, -.1), bd=(24, 5, 3), rd=(34, 6, 4), x=(40, 0, 0), fl=(14, -11, 10), fr=(42, 13, 8.24))), (.56, dict(fl=(46, -11, 10), fr=(36, 14, 9)))], False, R), treffer=((.19, .34),))
+    neu('R_Leicht3', folge(.75, [(0, dict(g=(10, 46, -10), k=(-.5, .85, .0), s=(-.85, -.5, -.1), bd=(20, 5, 2), rd=(30, 6, 3))), (.20, dict(g=(-4, 22, 38), k=(-.80, .10, .58), s=(.55, -.05, .8), bd=(20, -4, 0), rd=(24, -12, 0), bo=(-5, 1, -4), x=(6, 0, 0), sg=(34, -20, -6), pr=(-.2, .8, .3))), (.27, dict(g=(26, 14, 34), k=(.25, .02, .97), s=(.97, 0, -.25), fl=(46, -11, 17), flw=(-6, -14, 0), x=(20, 0, 0))),
+        (.33, dict(g=(50, 6, 4), k=(.95, -.02, .25), s=(.25, 0, -.97), bd=(0, 10, 0), rd=(-8, 20, 0), bo=(8, 0, -14), x=(44, 0, 0), fl=(70, -11, 8.24), flw=(-6, 0, 0), sg=(14, -30, -20))), (.40, dict(g=(38, -4, -38), k=(.80, -.12, -.58), s=(-.58, 0, -.8), bd=(-8, 16, 0), rd=(-16, 30, 0), bo=(10, 0, -20), x=(52, 0, 0), sg=(4, -34, -18), fr=(-12, 15, 9))), (.52, dict(g=(34, -6, -40), k=(.78, -.15, -.6), s=(-.6, 0, -.78), bd=(-8, 15, 0), rd=(-16, 28, 0), bo=(9, 0, -19), x=(54, 0, 0), fr=(0, 15, 11))), (.65, dict(fr=(36, 15, 10)))], False, R), treffer=((.27, .42),))
+    schwer = [(.34, dict(g=(-8, 26, 40), k=(-.88, .22, .35), s=(.35, .0, .9), bd=(34, -6, 2), rd=(40, -14, 3), bo=(-10, 3, -7), x=(-4, 0, 0), sg=(36, -14, -4), fl=(18, -11, 8.24), pr=(-.3, .8, .3))), (.46, dict(g=(-10, 26, 41), k=(-.90, .20, .30), s=(.3, 0, .92), bd=(37, -7, 2), rd=(43, -15, 3), bo=(-12, 3, -8), fl=(30, -11, 15), flw=(-6, -10, 0))), (.53, dict(g=(24, 18, 36), k=(.15, .05, .98), s=(.98, 0, -.15), bd=(14, 2, 0), rd=(12, 2, 0), x=(30, 0, 0))),
+        (.60, dict(g=(52, 6, 2), k=(.96, -.03, .2), s=(.2, 0, -.98), bd=(-6, 13, -1), rd=(-14, 22, -2), bo=(12, 0, -18), x=(66, 0, 0), fl=(94, -12, 8.24), flw=(-6, 0, 0), sg=(8, -34, -18))), (.68, dict(g=(36, -8, -42), k=(.74, -.18, -.64), s=(-.64, 0, -.76), bd=(-16, 20, -2), rd=(-26, 36, -3), bo=(14, 0, -27), x=(76, 0, 0), sg=(-2, -36, -16), sn=(.1, -1, .2), fr=(-10, 17, 11), frw=(40, 25, 20))), (.86, dict(g=(33, -9, -43), k=(.72, -.2, -.66), s=(-.66, 0, -.74), bd=(-16, 19, -2), rd=(-26, 34, -3), bo=(13, 0, -26), x=(78, 0, 0), fr=(-4, 17, 10), frw=(40, 20, 15))), (1.0, dict(fr=(42, 16, 14), frw=(38, 0, 0)))]
+    neu('R_Schwer', folge(1.15, schwer, False, R), treffer=((.52, .70),))
+    neu('R_Parade', folge(.75, [(.08, dict(sg=(14, -34, -20), sn=(.35, -.95, .1), rd=(-8, 4, 0), g=(12, 34, -34))), (.18, dict(sg=(44, -14, 4), sn=(.95, -.1, .3), rd=(12, 8, 0), bd=(18, 6, 0), bo=(6, 0, -9))), (.30, dict(sg=(34, 22, 8), sn=(.75, .65, .2), rd=(34, 6, 0), bd=(24, 5, 0), g=(4, 38, -34))), (.45, dict(sg=(30, 18, 0), sn=(.8, .55, .1), rd=(30, 6, 0)))], False, R))
+    neu('R_Kritisch', folge(2.2, [(.35, dict(g=(-12, 30, -4), k=(1, -.12, .12), s=(.1, 0, -1), bd=(36, 6, 0), rd=(38, 8, 0), bo=(-8, 2, -14), x=(6, 0, 0), sg=(34, -20, -10), fl=(26, -11, 8.24))), (.52, dict(g=(56, 6, 4), k=(1, -.04, .20), s=(.2, 0, -1), bd=(-10, 16, 0), rd=(-22, 16, 0), bo=(16, 0, -20), x=(62, 0, 0), fl=(88, -12, 8.24), sg=(4, -34, -16), fr=(-8, 16, 11), frw=(40, 25, 20))), (.95, dict(g=(50, 5, 8), k=(1, -.02, .24), s=(.24, 0, -1), bd=(-10, 15, 0), rd=(-20, 14, 0), bo=(15, 0, -18), x=(62, 0, 0), sg=(30, -8, -6), sn=(.9, -.3, .2))), (1.15, dict(g=(54, 4, 2), k=(1, .0, .2), s=(.9, 0, -.2), x=(64, 0, 0), bd=(-14, 18, 0), rd=(-26, 18, 0))), (1.45, dict(g=(-4, 34, -8), k=(.85, .1, -.3), s=(-.3, 0, -.9), bd=(30, 2, 0), rd=(32, 2, 0), bo=(-6, 2, -10), x=(50, 0, 0), fl=(74, -12, 8.24), fr=(20, 16, 8.24), frw=(38, 0, 0)))], False, R), treffer=((.46, .56),))
+    def trink(h, t, p):  # Linke Hand haelt weiter den Schild, die rechte fuehrt die Flasche
+        pass
+    kopfr = (14, -24, 0); neu('R_Trank', folge(1.5, [(.22, dict(g=(-10, 34, -46), k=(.3, .3, -.9), s=(.9, 0, .3), rd=(16, 8, 4), kd=(10, 14, 0))), (.52, dict(g=(29, 9, 11), k=(-.25, -.25, .93), s=(-.9, -.35, -.3), rd=(4, -4, 0), kd=(0, -12, 0), sg=(20, -30, -26), pr=(.2, .8, -.6))), (.72, dict(g=(27, 6, 18), k=(-.72, -.18, .55), s=(-.6, -.3, -.75), rd=(2, -10, 0), kd=(0, -24, 0))), (1.05, dict(g=(27, 6, 19), k=(-.8, -.18, .45), s=(-.5, -.3, -.8), rd=(2, -11, 0), kd=(0, -26, 0))), (1.25, dict(g=(20, 30, -20), k=(.5, .1, .3), s=(.3, 0, -.9), kd=(0, 0, 0), pr=None))], False, R))
+    neu('R_Treffer', folge(.5, [(.07, dict(rd=(-14, -22, -8), bd=(4, -8, -4), bo=(-9, 0, -10), kd=(10, -18, -6), g=(6, 40, -26), sg=(18, -34, -24), x=(-14, 0, 0))), (.2, dict(rd=(-10, -14, -6), bo=(-10, 0, -13), x=(-26, 0, 0), fr=(-46, 16, 9), fl=(-8, -12, 8.24)))], False, R))
+    neu('R_Taumeln', folge(1.5, [(.10, dict(sg=(8, -48, 6), sn=(.1, -1, .4), rd=(-34, -26, -8), bd=(-6, -10, -4), bo=(-12, 0, -8), kd=(-16, -22, 0), g=(-2, 46, -16), k=(.5, .8, .1), x=(-18, 0, 0))), (.32, dict(rd=(-30, -12, -10), bo=(-14, -4, -16), x=(-52, 0, 0), fr=(-74, 18, 8.24), fl=(-22, -13, 11), sg=(4, -46, -14))), (.62, dict(rd=(-6, 30, -8), bd=(0, 18, -4), bo=(-2, -2, -26), kd=(0, 16, 0), g=(22, 30, -44), k=(.5, .3, -.8), sg=(16, -30, -40), sn=(.4, -.8, -.4), x=(-64, 0, 0), fl=(-44, -13, 8.24))), (1.12, dict(rd=(0, 26, -4), bd=(4, 14, -2), bo=(0, 0, -22), kd=(0, 10, 0), g=(22, 30, -42), sg=(18, -28, -36), x=(-66, 0, 0)))], False, R))
+    neu('R_Schritt', folge(.5, [(.09, dict(bo=(-6, 0, -20), rd=(8, 18, 0), x=(-8, 0, 0))), (.24, dict(bo=(-6, 0, -2), rd=(8, 14, 0), x=(-95, 0, 0), fl=(-86, -11, 20), fr=(-116, 15, 17), flw=(-6, 20, 0), frw=(38, 15, 0))), (.36, dict(bo=(4, 0, -17), rd=(10, 18, 0), x=(-150, 0, 0), fl=(-138, -11, 8.24), fr=(-170, 15, 8.24), flw=(-6, 0, 0), frw=(38, 0, 0)))], False, R))
+    knie = dict(bo=(-4, 0, -45), bd=(8, 10, 0), rd=(4, 16, 0), kd=(0, 22, 0), fl=(30, -12, 8.24), fr=(-46, 13, 13), frw=(8, 58, 45), g=(30, 14, -18), k=(.12, -.05, -1), s=(1, 0, .1), sg=(12, -30, -34), sn=(.2, -1, .1))
+    neu('R_Rast', folge(1.2, [(.7, knie), (1.2, dict(knie, halt=1))], False, R)); neu('R_Aufstehen', Auftrag(rueckwaerts, AKT['R_Rast'][0]), 1.6)
+    neu('R_Nebel', folge(3.2, [(.5, dict(g=(10, 32, -44), k=(.55, .25, -.8), s=(-.8, 0, -.55), rd=(16, 4, 0))), (.95, dict(sg=(48, -10, 8), sn=(-.2, -1, .1), so=(.9, -.1, .45), rd=(26, 8, 0), kd=(-4, 0, 0), bo=(3, 0, -6), x=(0, 0, 0))), (1.5, dict(sg=(50, -9, 9), sn=(-.2, -1, .1), so=(.9, -.1, .45), rd=(26, 8, 0), x=(8, 0, 0), fr=(-17, 15, 8.24))), (1.75, dict(fr=(26, 13, 14), x=(34, 0, 0))), (2.0, dict(fr=(62, 13, 8.24), frw=(10, 0, 0), x=(64, 0, 0), fl=(14, -11, 8.24))), (2.25, dict(fl=(74, -11, 14), x=(98, 0, 0))), (2.5, dict(fl=(128, -11, 8.24), x=(130, 0, 0), fr=(62, 13, 9), sg=(44, -12, 0))), (2.8, dict(fr=(130, 14, 13), x=(156, 0, 0))), (3.2, dict(x=(170, 0, 0)))], False, R))
+    # Rolle und Tod aus Kimodo
+    K = klemme(kimodo('wr_rolle')); z = np.array([fk(x)[N('head'), 2] for x in K]); m = int(np.argmin(z)); a_ = max(0, m - 14); b_ = min(len(K) - 1, m + 26); print('Rolle Bilder', a_, m, b_, z.round()[::5]); n = 23; u = np.linspace(0, 1, n); q = zeit(K, a_ + (b_ - a_) * (u ** .95)); q[:, N('pelvis'), :2] -= q[:1, N('pelvis'), :2]; ri = q[-1, N('pelvis'), :2]; wi = np.degrees(np.arctan2(ri[0], ri[1])); dq = qa([0, 0, 1], wi)
+    q[:, N('pelvis'), :3] = qv(dq, q[:, N('pelvis'), :3]); q[:, N('pelvis'), 3:] = qm(dq, q[:, N('pelvis'), 3:]); bod = np.array([fk(x)[:, 2].min() for x in q]); q[:, N('pelvis'), 2] -= np.minimum(bod, 0) + np.maximum(bod - 1, 0); st = setze(RIT, False).fertig(); stn = np.repeat(st[None], n, 0); vor = q[:, N('pelvis'), 1].copy(); stv = stn.copy(); 
+    q[:, N('pelvis'), 1] = 0; q[:, N('pelvis'), 0] *= .3; w = np.clip((u - .78) / .22, 0, 1); q = misch(q, stn, w * w * (3 - 2 * w)); w = 1 - np.clip(u / .10, 0, 1); q = misch(q, stn, w); 
+    hs = [Haltung(x) for x in q]; s_ = np.sin(np.clip(u / .85, 0, 1) * pi) ** .6; brs = np.array([qm(h.q('spine_05'), qk(RW[N('spine_05'), 3:])) for h in hs]); L0 = [h.L.copy() for h in hs]
+    arm('r', hs, np.array([h.p('spine_05') + qv(b, C((24, 20, -34))) for h, b in zip(hs, brs)]), qm(brs, rahmen(C((.62, .30, -.72)), C((.75, 0, .4)))), GR[0], GR[1], np.arange(-160, 181, 20), 60, None, False, (0, 12, 24, 36, 48))  # Schwertarm eng am Koerper
+    for i, h in enumerate(hs): h.L = misch(L0[i], h.L, float(s_[i])); h.neu(); q[i] = h.fertig(); q[i, 0, 1] = 350 * (u[i] * .55 + .45 * (1 - (1 - u[i]) ** 2.2))
+    neu('R_Rolle', q, .68)
+    if os.path.exists(KM + 'wr_tod/root_positions.f32'):
+        K = klemme(kimodo('wr_tod')); q = zeit(K, np.linspace(0, len(K) - 1, 76)); p0 = q[0, N('pelvis')].copy(); q[:, N('pelvis'), :2] -= p0[:2]; bod = np.array([fk(x)[:, 2].min() for x in q]); q[:, N('pelvis'), 2] -= np.minimum(bod - 1, 0); stn = np.repeat(st[None], 76, 0); q = misch(q, stn, 1 - np.clip(np.arange(76) / 8, 0, 1)); q = np.array([Haltung(x).fertig() for x in q]); neu('R_Tod', q, 2.5)
+KNIE = dict(bo=(-6, 0, -46), bd=(6, 14, 0), rd=(4, 30, 0), kd=(0, 38, 0), fl=(32, -16, 8.24), flw=(-10, 0, 0), fr=(-48, 15, 13), frw=(8, 58, 45), g=(37, -2, -8), k=(.10, .0, -1), s=(1, 0, .1))
+def koenig():
+    KOE.update(locker(KOE, True)[0]); KNIE.update(locker(KNIE, True)[0]); R = KOE; print('Stand', np.round(R['g'], 1), np.round(R['k'], 2)); neu('K_Ruhe', Auftrag(ruhe, R, True, 5.), schleife=True)
+    gs = dict(R, g=(24, 18, -36))
+    for i, r in enumerate(RICHT): A, s = Auftrag(zyklus, 'MF_Unarmed_Walk_' + r, gs, True, .8, 40), schritt('MF_Unarmed_Walk_' + r); neu(f'K_Geh{i}', A, 1., schleife=True); WEG[f'K_Geh{i}'] = s
+    rn = dict(R, g=(16, 30, -34), k=(-.45, .72, -.45), s=(-.5, -.3, -.8), pr=None); rn = locker(rn, True)[0]; A, s = Auftrag(zyklus, 'MF_Unarmed_Jog_Fwd', rn, True, 1.4, 32, 14), schritt('MF_Unarmed_Jog_Fwd'); neu('K_Renn', A, 1., schleife=True); WEG['K_Renn'] = s
+    neu('K_Knien', np.array([h.fertig() for h in setze_alle([dict(KNIE, bo=(-6, 0, -46 + .5 * np.sin(2 * pi * i / 120))) for i in range(121)], True, [.5 * np.sin(2 * pi * i / 120) for i in range(121)])]), schleife=True)
+    neu('K_Erwachen', folge(4.2, [(0, KNIE), (.8, dict(KNIE, kd=(0, 6, 0))), (1.7, dict(bo=(0, 0, -20), bd=(6, 12, 0), rd=(4, 20, 0), kd=(0, 0, 0), g=(37, -2, -14), k=(.06, 0, -1), s=(1, 0, .06), fr=(-40, 16, 12), frw=(14, 45, 35))), (2.1, dict(fr=(-10, 17, 13), frw=(20, 0, 0), fl=(28, -15, 8.24))), (2.35, dict(bo=(0, 0, -6), rd=(4, 6, 0), bd=(4, 2, 0), fr=(-6, 18, 8.24), g=(36, 0, 2), k=(.05, 0, -1), kd=(0, 6, 0))), (2.9, dict(g=(30, 8, 34), k=(.18, .0, -.98), s=(.98, 0, .18), rd=(10, -8, 0), kd=(0, 0, 0))), (3.3, dict(g=(36, 10, 0), k=(.9, .1, .35), s=(.35, 0, -.9), rd=(4, 2, 0))), (3.7, dict(g=(34, 14, -20), k=(.75, .35, -.4), s=(-.4, 0, -.8)))], True, R))
+    # weiter Hieb von rechts nach links
+    aus1 = dict(g=(2, 36, 4), k=(-.70, .62, .30), s=(-.6, -.75, .1), bd=(42, 0, 3), rd=(50, 2, 4), bo=(-10, 5, -12)); mit1 = dict(g=(44, 14, -29), k=(.88, .23, -.42), s=(.25, -.95, -.1), bd=(0, 12, -2), rd=(-6, 14, -2), bo=(8, 0, -17)); end1 = dict(g=(26, -26, -22), k=(-.10, -.95, -.24), s=(-.98, .12, -.1), bd=(-28, 10, -4), rd=(-42, 10, -5), bo=(6, -4, -14)); aus2 = dict(g=(10, -30, 2), k=(-.72, -.62, .28), s=(-.62, .75, 0), bd=(-36, 2, -4), rd=(-52, 4, -5), bo=(-4, -4, -11)); mit2 = dict(g=(46, 4, -28), k=(.89, -.18, -.42), s=(.2, .97, -.1), bd=(0, 11, 2), rd=(6, 13, 2), bo=(8, 0, -17)); end2 = dict(g=(20, 36, -20), k=(-.15, .95, -.22), s=(-.97, -.15, -.1), bd=(30, 8, 4), rd=(42, 8, 5), bo=(4, 4, -13)); hoch = dict(g=(8, 10, 40), k=(-.80, .05, .55), s=(.55, 0, .82), bd=(12, -8, 0), rd=(10, -18, 0), bo=(-8, 0, -4), kd=(0, 6, 0)); tief = dict(g=(42, 2, -42), k=(.90, .0, -.40), s=(-.40, 0, -.90), bd=(-2, 24, 0), rd=(-4, 42, 0), bo=(8, 0, -34), kd=(0, 0, 0))
+    F = lambda f, r, u=8.24: (f, r, u)
+    neu('K_Hieb', folge(2.0, [(.55, dict(aus1, x=(-6, 0, 0))), (.78, dict(aus1, g=(-1, 38, 6), rd=(54, 2, 4), fl=F(30, -14, 15), x=(0, 0, 0))), (.86, dict(g=(24, 34, -16), k=(.20, .93, -.24), s=(.95, -.2, -.1))), (.92, dict(mit1, x=(40, 0, 0), fl=F(64, -15))), (1.03, dict(end1, x=(56, 0, 0))), (1.35, dict(end1, g=(20, -28, -18), k=(-.3, -.92, -.1), x=(58, 0, 0), fr=F(-19, 18, 9))), (1.65, dict(fr=F(26, 18, 13)))], True, R), treffer=((.84, 1.05),))
+    neu('K_Vernichtung', folge(2.9, [(.6, dict(hoch, g=(12, 12, 26), k=(-.3, .1, .95), s=(.95, 0, .3))), (.95, hoch), (1.35, dict(hoch, g=(4, 10, 43), k=(-.86, .05, .45), bo=(-12, 0, -3), rd=(10, -22, 0), fl=F(28, -14, 17), x=(0, 0, 0))), (1.43, dict(g=(30, 6, 34), k=(.35, .0, .94), s=(.94, 0, -.35), x=(26, 0, 0))), (1.52, dict(tief, x=(52, 0, 0), fl=F(78, -16))), (2.1, dict(tief, bo=(7, 0, -32), x=(54, 0, 0), fr=F(-14, 18, 9))), (2.55, dict(fr=F(24, 18, 13)))], True, R), treffer=((1.41, 1.56),))
+    neu('K_Dreifach', folge(3.7, [(.48, dict(aus1, x=(0, 0, 0))), (.64, dict(aus1, fl=F(28, -14, 14))), (.72, dict(g=(24, 34, -16), k=(.2, .93, -.24), s=(.95, -.2, -.1))), (.78, dict(mit1, x=(34, 0, 0), fl=F(56, -15))), (.88, dict(end1, x=(46, 0, 0))), (1.2, dict(aus2, x=(50, 0, 0), fr=F(-14, 18, 9))), (1.36, dict(fr=F(48, 18, 14), g=(28, -26, -14), k=(.2, -.94, -.25), s=(.96, .2, -.1))), (1.42, dict(mit2, x=(84, 0, 0), fr=F(94, 18), frw=(24, 0, 0))), (1.53, dict(end2, x=(98, 0, 0))), (2.0, dict(hoch, x=(104, 0, 0), fl=F(30, -14, 9))), (2.32, dict(hoch, g=(5, 10, 42), fl=F(120, -14, 17), x=(108, 0, 0))), (2.40, dict(g=(30, 6, 34), k=(.35, 0, .94), s=(.94, 0, -.35), x=(134, 0, 0))), (2.49, dict(tief, x=(158, 0, 0), fl=F(184, -16))), (3.0, dict(tief, bo=(7, 0, -32), x=(160, 0, 0), fr=F(94, 18, 9))), (3.4, dict(fr=F(136, 18, 13), frw=(40, 0, 0)))], True, R), treffer=((.70, .90), (1.34, 1.55), (2.38, 2.53)))
+    zur = dict(g=(-6, 28, -4), k=(1, -.10, .06), s=(.06, 0, -1), bd=(46, 4, 0), rd=(44, 6, 0), bo=(-14, 3, -18)); sto = dict(g=(52, 4, -14), k=(.93, -.02, -.36), s=(0, 0, -1), bd=(-14, 18, 0), rd=(-26, 16, 0), bo=(18, 0, -26))
+    neu('K_Stoss', folge(1.9, [(.55, zur), (.74, dict(zur, g=(-9, 29, -3), x=(-8, 0, 0), fl=F(24, -14, 12))), (.90, dict(sto, x=(110, 0, 0), fl=F(150, -15), fr=F(30, 18, 14), frw=(40, 30, 25))), (1.15, dict(sto, x=(128, 0, 0), fr=F(66, 18, 12))), (1.5, dict(fr=F(108, 18, 10), frw=(40, 0, 0)))], True, R), treffer=((.76, 1.0),))
+    neu('K_Sturm', folge(1.9, [(0, dict(aus1, bo=(0, 0, -8))), (.26, dict(aus1, g=(0, 34, 14), k=(-.65, .5, .58), fl=F(40, -14, 16), x=(30, 0, 0))), (.36, dict(g=(28, 28, 8), k=(.4, .75, .5), s=(.8, -.5, -.3), x=(70, 0, 0))), (.44, dict(mit1, g=(44, 8, -26), k=(.92, -.05, -.32), s=(-.2, -.8, -.5), bd=(-4, 20, -2), rd=(-10, 26, -2), bo=(8, 0, -26), x=(108, 0, 0), fl=F(132, -15))), (.56, dict(end1, g=(18, -28, -34), k=(-.05, -.9, -.4), s=(-.9, .1, -.3), bo=(6, 0, -26), x=(124, 0, 0), rd=(-40, 24, -5), fr=F(40, 18, 10))), (1.1, dict(end1, g=(18, -28, -34), k=(-.05, -.9, -.4), bo=(6, 0, -24), x=(128, 0, 0), rd=(-38, 22, -5))), (1.5, dict(fr=F(100, 18, 12)))], True, R), treffer=((.34, .58),))
+    tr = dict(g=(8, 28, -20), k=(-.2, .7, .65), s=(-.7, -.5, .3)); neu('K_Tritt', folge(1.4, [(.36, dict(tr, bd=(16, -4, 0), rd=(14, 4, 0), bo=(0, -12, -8), fr=F(28, 14, 40), frw=(4, 25, 0))), (.48, dict(tr, bd=(4, -14, 0), rd=(8, 8, 0), bo=(6, -12, -5), fr=F(34, 8, 76), frw=(0, -40, 0))), (.56, dict(tr, bd=(-6, -20, 0), rd=(4, 10, 0), bo=(18, -12, -8), fr=F(92, 2, 82), frw=(0, -60, 0), x=(12, 0, 0))), (.72, dict(tr, fr=F(78, 6, 50), frw=(0, -20, 0), bd=(0, -8, 0), bo=(14, -8, -10), x=(24, 0, 0))), (.92, dict(fr=F(64, 14), frw=(14, 0, 0), bo=(10, 0, -14), bd=(6, 8, 0), x=(38, 0, 0), g=(24, 22, -28))), (1.2, dict(fl=F(50, -14, 11), x=(36, 0, 0)))], True, R), treffer=((.50, .64),))
+    # Phase 2
+    sch = dict(g=(6, 34, -32), k=(-.62, .62, -.42), s=(-.5, -.3, -.85), bd=(44, 12, 3), rd=(46, 18, 4), bo=(-8, 4, -24)); neu('K_Welle', folge(2.5, [(.6, sch), (1.0, dict(sch, g=(3, 35, -30), fl=F(30, -14, 13), x=(-4, 0, 0))), (1.10, dict(g=(34, 22, -42), k=(.70, .35, -.55), s=(.5, -.1, .85), bd=(8, 20, 0), rd=(4, 26, 0), bo=(8, 0, -30), x=(36, 0, 0), fl=F(62, -15))), (1.20, dict(g=(48, 2, 2), k=(.80, -.05, .60), s=(-.60, 0, .80), bd=(-8, 4, 0), rd=(-14, 0, 0), bo=(8, 0, -12), x=(50, 0, 0))), (1.34, dict(g=(26, -6, 36), k=(-.10, -.25, .97), s=(-.95, -.1, -.1), bd=(-16, -4, 0), rd=(-24, -12, 0), x=(54, 0, 0))), (1.8, dict(g=(26, -4, 30), k=(.0, -.2, .97), s=(-.95, -.1, 0), x=(54, 0, 0), fr=F(-19, 18, 9))), (2.15, dict(fr=F(28, 18, 13)))], True, R), treffer=((1.06, 1.24),))
+    neu('K_Sprung', folge(3.0, [(.5, dict(sch, bo=(-6, 0, -36), bd=(20, 22, 0), rd=(16, 26, 0), g=(14, 28, -30), k=(-.5, .5, -.6))), (.72, dict(bo=(4, 0, 6), bd=(6, 6, 0), rd=(6, -6, 0), g=(20, 16, 22), k=(-.1, .3, .95), s=(.95, 0, .1), x=(40, 0, 60), fl=F(34, -14, 52), fr=F(8, 16, 38), frw=(30, 40, 20), flw=(-10, 30, 0))), (1.05, dict(hoch, bd=(4, 10, 0), rd=(6, -26, 0), bo=(0, 0, 0), x=(170, 0, 178), fl=F(186, -16, 212), fr=F(136, 18, 206), frw=(30, 60, 20), flw=(-10, 20, 0))), (1.32, dict(hoch, g=(10, 8, 42), x=(280, 0, 96), bd=(0, 14, 0), rd=(2, -14, 0), fl=F(306, -16, 104), fr=F(250, 18, 118))), (1.45, dict(tief, x=(320, 0, 0), fl=F(350, -17), fr=F(280, 20, 10), frw=(40, 30, 25), flw=(-10, 0, 0), bo=(4, 0, -44), rd=(-4, 40, 0))), (2.2, dict(tief, x=(322, 0, 0), bo=(4, 0, -42), fr=F(282, 20, 10))), (2.65, dict(fr=F(300, 18, 13), frw=(40, 0, 0), bo=(4, 0, -18)))], True, R), treffer=((1.36, 1.50),))
+    st = dict(g=(34, 0, -14), k=(.10, 0, -1), s=(1, 0, .1), bd=(4, 14, 0), rd=(2, 22, 0), bo=(-2, 0, -26), fl=F(28, -20), fr=F(-24, 22), kd=(0, 16, 0)); neu('K_Aschensturm', folge(4.3, [(.45, dict(g=(28, 4, 38), k=(.15, 0, -.98), s=(.98, 0, .15), rd=(4, -12, 0))), (.66, st), (1.6, dict(st, bo=(-2, 0, -29), rd=(2, 26, 0))), (2.7, dict(st, bo=(-2, 0, -33), rd=(2, 31, 0), kd=(0, 26, 0))), (3.05, dict(st, bo=(-2, 0, -36), rd=(2, 34, 0))), (3.18, dict(st, bo=(0, 0, -4), rd=(0, -20, 0), bd=(4, -6, 0), kd=(0, -26, 0), g=(34, 0, -2))), (3.6, dict(st, bo=(0, 0, -8), rd=(0, -10, 0), bd=(4, 0, 0), kd=(0, -10, 0), g=(34, 0, -4))), (3.95, dict(g=(34, 5, -8), k=(.55, .1, -.83), s=(.83, 0, .55)))], True, R), treffer=((3.12, 3.3),))
+    neu('K_Hinrichtung', folge(5.0, [(.42, dict(aus1, x=(0, 0, 0), fl=F(26, -14, 12))), (.55, dict(g=(24, 34, -16), k=(.2, .93, -.24), s=(.95, -.2, -.1))), (.61, dict(mit1, x=(30, 0, 0), fl=F(52, -15))), (.71, dict(end1, x=(42, 0, 0))), (.94, dict(aus2, x=(46, 0, 0), fr=F(-10, 18, 10))), (1.08, dict(fr=F(48, 18, 14), g=(28, -26, -14), k=(.2, -.94, -.25), s=(.96, .2, -.1))), (1.14, dict(mit2, x=(76, 0, 0), fr=F(88, 18), frw=(24, 0, 0))), (1.25, dict(end2, x=(90, 0, 0))), (1.7, dict(aus1, x=(94, 0, 0), fl=F(60, -14, 9))), (2.18, dict(aus1, g=(-2, 38, 8), rd=(56, 2, 4), fl=F(116, -14, 14), x=(98, 0, 0))), (2.27, dict(g=(24, 34, -16), k=(.2, .93, -.24), s=(.95, -.2, -.1))), (2.33, dict(mit1, x=(132, 0, 0), fl=F(156, -15))), (2.44, dict(end1, x=(146, 0, 0), fr=F(100, 18, 9))), (2.95, dict(hoch, x=(150, 0, 0), fr=F(126, 18), frw=(40, 0, 0))), (3.40, dict(hoch, g=(4, 10, 43), fl=F(172, -14, 18), x=(152, 0, 0))), (3.48, dict(g=(30, 6, 34), k=(.35, 0, .94), s=(.94, 0, -.35), x=(180, 0, 0))), (3.57, dict(tief, x=(206, 0, 0), fl=F(232, -16))), (4.2, dict(tief, bo=(7, 0, -32), x=(208, 0, 0), fr=F(136, 18, 9))), (4.65, dict(fr=F(180, 18, 13)))], True, R), treffer=((.53, .73), (1.06, 1.27), (2.25, 2.46), (3.46, 3.61)))
+    neu('K_Zurueck', folge(1.7, [(.12, dict(g=(6, 34, 26), k=(-.2, .75, .62), s=(-.8, -.3, .3), bd=(20, -14, 4), rd=(34, -24, 6), bo=(-14, 2, -6), kd=(10, -18, 0), x=(-20, 0, 0))), (.38, dict(x=(-52, 0, 0), fr=F(-78, 20), fl=F(-20, -14, 11), bo=(-14, 2, -18), rd=(28, -8, 4))), (.75, dict(g=(28, 22, -38), k=(.5, .4, -.7), bd=(14, 14, 0), rd=(10, 26, 0), bo=(-2, 0, -24), x=(-62, 0, 0), fl=F(-44, -14))), (1.25, dict(bd=(14, 10, 0), rd=(10, 20, 0), bo=(-1, 0, -18), x=(-62, 0, 0)))], True, R))
+    br = dict(KNIE, rd=(8, 22, 6), bd=(8, 10, 0), kd=(6, 26, 8), g=(34, 14, -14), k=(.25, .25, -.93), s=(.95, 0, .25)); neu('K_Bruch', folge(5.0, [(.14, dict(bd=(8, -10, 4), rd=(20, -24, 8), bo=(-10, 0, -10), kd=(0, -24, 0), g=(14, 30, -4), k=(.1, .6, .75), s=(.8, 0, -.1))), (.55, br), (2.2, dict(br, bo=(-6, 0, -47), rd=(8, 28, 6))), (3.9, dict(br, rd=(8, 24, 6))), (4.4, dict(bo=(0, 0, -22), bd=(10, 14, 0), rd=(8, 16, 0), kd=(0, 0, 0), fr=F(-38, 16, 12), frw=(14, 40, 30), g=(34, 14, -14)))], True, R))
+    neu('K_Kritgetroffen', folge(2.4, [(0, br), (.12, dict(br, rd=(-6, -10, -4), kd=(0, -30, 0), bo=(-9, 0, -42))), (.6, dict(br, rd=(2, 4, 0), kd=(0, -12, 0), bo=(-8, 0, -44))), (.72, dict(br, rd=(-4, -8, 0), kd=(0, -26, 0))), (1.2, dict(br, rd=(8, 34, 6), kd=(6, 34, 8), bo=(-6, 0, -48))), (1.8, dict(br, bo=(-2, 0, -28), fr=F(-40, 16, 12), frw=(14, 45, 35)))], True, R))
+    ph = dict(KNIE, g=(36, 0, -12), rd=(4, 34, 0)); neu('K_Phase', folge(5.0, [(.25, dict(g=(28, 4, 32), k=(.15, 0, -.98), s=(.98, 0, .15), rd=(6, -6, 0), bo=(0, 0, -8))), (.6, ph), (2.6, dict(ph, bo=(-6, 0, -48), rd=(4, 38, 0), kd=(0, 44, 0))), (3.1, dict(ph, kd=(0, 0, 0), rd=(4, 20, 0))), (3.7, dict(bo=(0, 0, -4), bd=(4, -6, 0), rd=(4, -26, 0), kd=(0, -34, 0), fr=F(-14, 20), frw=(30, 0, 0), fl=F(24, -18), g=(30, 16, 14), k=(.45, .55, .72), s=(.7, 0, -.5))), (4.3, dict(bo=(0, 0, -5), bd=(4, -5, 0), rd=(6, -22, 0), kd=(0, -28, 0), g=(30, 18, 16), k=(.42, .6, .7), s=(.7, 0, -.5)))], True, R))
+    fall = dict(KNIE, g=(30, 22, -40), k=(.5, .5, -.65), s=(.7, 0, .5)); neu('K_Tod', folge(5.0, [(.2, dict(bd=(8, -12, 4), rd=(10, -28, 8), kd=(0, -34, 0), bo=(-10, 0, -8), g=(16, 34, -4), k=(.2, .7, .65), s=(.8, 0, -.2))), (.9, dict(fall, rd=(10, 6, 6), kd=(0, 0, 8))), (1.5, dict(KNIE, rd=(4, 20, 4), kd=(0, 20, 6), g=(26, 26, -44), k=(.6, .5, -.6))), (3.0, dict(KNIE, rd=(4, 40, 4), kd=(0, 54, 6), g=(24, 26, -44), k=(.6, .5, -.6), bo=(-6, 0, -48))), (5.0, dict(KNIE, rd=(4, 44, 4), kd=(0, 58, 6), g=(24, 26, -44), k=(.6, .5, -.6), bo=(-6, 0, -49), halt=1))], True, R))
+def pruefe():
+    """Sprungweite der Gelenke je Bild als Warnung"""
+    for n, (A, d) in AKT.items():
+        q = A[..., 3:]; w = 2 * np.degrees(np.arccos(np.clip(np.abs((q[1:] * q[:-1]).sum(-1)), 0, 1))); i = np.unravel_index(w.argmax(), w.shape) if len(w) else None
+        g = [k for k in range(w.shape[1]) if w[:, k].max() > 60 and NAMEN[k] != 'interaction']
+        if g: print('  Sprung', n, [(NAMEN[k], int(w[:, k].argmax()), int(w[:, k].max())) for k in g[:5]])
+if __name__ == '__main__':
+    wer = sys.argv[1]; (spieler if wer == 'R' else koenig)()
+    from multiprocessing import Pool
+    with Pool(int(os.environ.get('WR_KERNE', 5))) as P: AKT.update({n: (A, AKT[n][1]) for n, A in P.imap_unordered(_rechne, [(n, a[0]) for n, a in AKT.items() if isinstance(a[0], Auftrag)])})
+    AKT = {n: (A, d or (len(A) - 1) / FPS) for n, (A, d) in AKT.items()}; pruefe(); print('Clips', len(AKT), {k: round(v) for k, v in WEG.items() if k[-1] in '0t' or k.endswith('nn')})
+    json.dump(dict(namen=NAMEN, clips={n: dict(dauer=d, schleife=n in SCHLEIFE, bilder=np.round(A, 5).tolist()) for n, (A, d) in AKT.items()}), open('D:/WeldenRing_Cache/bau/anim_' + wer + '.json', 'w'))
+    z = '\n'.join('WR_AKTION(%s, %.3ff, %d.f, { %s })' % (n, d, round(WEG.get(n, 0)), ', '.join('{ %.2ff, %.2ff }' % t for t in TREFFER[n])) for n, (A, d) in AKT.items()); open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../Source/WeldenRing/WRAktionen' + wer + '.inc'), 'w', newline='\n').write('// Von Werkzeuge/bau/anim.py erzeugt: Name, Dauer, Schrittweite je Doppelschritt, Trefferfenster\n' + z + '\n')

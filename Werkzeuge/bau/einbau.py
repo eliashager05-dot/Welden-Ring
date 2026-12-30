@@ -1,0 +1,185 @@
+"""Bringt Netze, Bilder, Materialien und Bewegungen nach Unreal. Umgebung WR_TEIL: bilder,material,netze,anim,ton (Vorgabe alles)"""
+import unreal, os, json, glob, time
+B = 'D:/WeldenRing_Cache/bau/'; W = '/Game/WR/Welt'; AT = unreal.AssetToolsHelpers.get_asset_tools(); EL = unreal.EditorAssetLibrary; ML = unreal.MaterialEditingLibrary
+TEIL = os.environ.get('WR_TEIL', 'bilder,material,netze,anim,ton').split(','); NUR = [x for x in os.environ.get('WR_NUR', '').split(',') if x]; T0 = time.time()
+def sage(*a): print('WRI', int(time.time() - T0), *a, flush=True)
+def lade(datei, ziel, name, opt=None, fab=None):
+    t = unreal.AssetImportTask(); t.filename = datei; t.destination_path = ziel; t.destination_name = name; t.automated = True; t.replace_existing = True; t.save = False
+    if opt: t.options = opt
+    if fab: t.factory = fab
+    AT.import_asset_tasks([t]); return unreal.load_asset(f'{ziel}/{name}')
+unreal.SystemLibrary.execute_console_command(None, 'Interchange.FeatureFlags.Import.FBX 0')
+TC = unreal.TextureCompressionSettings
+if 'bilder' in TEIL:
+    for f in sorted(glob.glob(B + 'tex/*.png')):
+        n = os.path.basename(f)[:-4]
+        if NUR and n not in NUR: continue
+        t = lade(f, W + '/Bilder', n)
+        if not t: sage('FEHLER', n); continue
+        if '_Sym_' in n: w = dict(srgb=True, compression_settings=TC.TC_EDITOR_ICON, lod_group=unreal.TextureGroup.TEXTUREGROUP_UI, never_stream=True)
+        elif n.endswith('_N'): w = dict(srgb=False, compression_settings=TC.TC_NORMALMAP, lod_group=unreal.TextureGroup.TEXTUREGROUP_WORLD_NORMAL_MAP)
+        elif n.endswith('_M'): w = dict(srgb=False, compression_settings=TC.TC_MASKS)
+        else: w = dict(srgb=True, compression_settings=TC.TC_DEFAULT if 'Glas' not in n and 'Rose' not in n else TC.TC_BC7)
+        for k, v in w.items(): t.set_editor_property(k, v)
+        EL.save_loaded_asset(t)
+    sage('Bilder fertig')
+tex = lambda n: unreal.load_asset(f'{W}/Bilder/{n}')
+MP = unreal.MaterialProperty; CO = unreal.CustomMaterialOutputType; ST = unreal.MaterialSamplerType
+class Mat:
+    """Baut ein Material um einen Shader-Text herum"""
+    def __init__(s, name, **eig):
+        p = f'{W}/Mat/{name}'
+        if EL.does_asset_exist(p): s.m = unreal.load_asset(p); ML.delete_all_material_expressions(s.m)
+        else: s.m = AT.create_asset(name, W + '/Mat', unreal.Material, unreal.MaterialFactoryNew())
+        s.n = name; s.y = 0
+        for k, v in eig.items(): s.m.set_editor_property(k, v)
+    def e(s, k, **w):
+        n = ML.create_material_expression(s.m, getattr(unreal, 'MaterialExpression' + k), -900, s.y); s.y += 140
+        for a, b in w.items(): n.set_editor_property(a, b)
+        return n
+    def z(s, name, v): return s.e('ScalarParameter', parameter_name=name, default_value=v)
+    def f(s, name, *v): return (s.e('VectorParameter', parameter_name=name, default_value=unreal.LinearColor(*v)), 'RGBA' if len(v) > 9 else '')
+    def t(s, name, bild, art, uv=None):
+        n = s.e('TextureSampleParameter2D', parameter_name=name, texture=tex(bild), sampler_type=art, sampler_source=unreal.SamplerSourceMode.SSM_WRAP_WORLD_GROUP_SETTINGS)
+        if uv: s.v(uv, n, 'UVs')
+        return n
+    def v(s, a, b, ein):
+        a, aus = a if isinstance(a, tuple) else (a, '')
+        if not ML.connect_material_expressions(a, aus, b, ein): sage('FEHLER Verbindung', s.n, ein)
+    def hlsl(s, code, ein, aus='float', mehr=(), rechne=-400):
+        c = ML.create_material_expression(s.m, unreal.MaterialExpressionCustom, rechne, 0); A = dict(float=CO.CMOT_FLOAT1, float2=CO.CMOT_FLOAT2, float3=CO.CMOT_FLOAT3, float4=CO.CMOT_FLOAT4); c.set_editor_property('code', code); c.set_editor_property('output_type', A[aus]); L = []
+        for k in ein: i = unreal.CustomInput(); i.set_editor_property('input_name', k); L.append(i)
+        c.set_editor_property('inputs', L); M = []
+        for k, t in mehr: o = unreal.CustomOutput(); o.set_editor_property('output_name', k); o.set_editor_property('output_type', A[t]); M.append(o)
+        c.set_editor_property('additional_outputs', M)
+        for k, n in ein.items(): s.v(n, c, k)
+        return c
+    def an(s, a, p):
+        a, aus = a if isinstance(a, tuple) else (a, '')
+        if not ML.connect_material_property(a, aus, getattr(MP, 'MP_' + p)): sage('FEHLER Ausgang', s.n, p)
+    def fertig(s, *nutz):
+        for u in nutz: ML.set_material_usage(s.m, getattr(unreal.MaterialUsage, 'MATUSAGE_' + u))
+        ML.recompile_material(s.m); EL.save_loaded_asset(s.m); sage('Material', s.n); return s.m
+def abl(name, mutter, bilder=None, **w):
+    p = f'{W}/Mat/{name}'; m = unreal.load_asset(p) if EL.does_asset_exist(p) else AT.create_asset(name, W + '/Mat', unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew()); ML.set_material_instance_parent(m, unreal.load_asset(f'{W}/Mat/{mutter}')); ML.clear_all_material_instance_parameters(m)
+    for k, v in (bilder or {}).items(): ML.set_material_instance_texture_parameter_value(m, k, tex(v))
+    for k, v in w.items():
+        if isinstance(v, tuple): ML.set_material_instance_vector_parameter_value(m, k, unreal.LinearColor(*v))
+        else: ML.set_material_instance_scalar_parameter_value(m, k, v)
+    ML.update_material_instance(m); EL.save_loaded_asset(m)
+RAUSCH = '''struct FR { float h(float2 p){ uint2 q=uint2(int2(floor(p))); uint k=q.x*1597334677u^q.y*3812015801u; k=(k^(k>>15))*2246822519u; k^=k>>13; return float(k&0xffffffu)/16777215.; }
+ float n(float2 p){ float2 i=floor(p),f=p-i; f=f*f*(3-2*f); return lerp(lerp(h(i),h(i+float2(1,0)),f.x),lerp(h(i+float2(0,1)),h(i+1),f.x),f.y); }
+ float f(float2 p,int o){ float s=0,a=.5,g=0; [loop] for(int k=0;k<o;k++){ s+=a*n(p); g+=a; p=mul(float2x2(1.62,1.18,-1.18,1.62),p)+17.3; a*=.5; } return s/g; } } R;
+'''
+NM = [x for x in os.environ.get('WR_MAT', '').split(',') if x]
+if 'material' in TEIL:
+    OF = '''float3 B=D*Ton.rgb*2; float tief=1-saturate(VC.r); float v=lerp(1,.80+.40*VC.b,Streu);
+B*=v*lerp(1,.35,tief*Ritze); float gr=lerp(1,lerp(.62,1.18,G.b)*lerp(.85,1.1,G.r),Gross); B*=gr;
+float kt=saturate(VC.g*Kante*(.6+.8*G.g)); B=lerp(B,KFarbe.rgb,kt*.8);
+Rau=saturate(M.g*RauMal+(1-gr)*.12-kt*.15); Met=saturate(lerp(M.b*MetMal,1,kt*KMet)); Ao=M.r*lerp(1,.55,tief);
+float3 Nn=N; Nn.xy*=NMal; float w=0;
+if(Nass>0){ w=smoothstep(.62-.25*Nass,.70-.10*Nass,G.b+(.5-M.r)*.35+(G.g-.5)*.08)*smoothstep(.9,.97,PN.z); float feucht=smoothstep(.35,.7,G.b+(1-M.r)*.3); B*=lerp(1,.62,max(w,feucht*.7)); Rau=lerp(lerp(Rau,Rau*.62,feucht),.045,w); Nn.xy*=1-w*.94; Met*=1-w; }
+Nor=normalize(Nn); float gl=.55+.45*sin(T*2.1+G.r*9+VC.b*6); Emi=GFarbe.rgb*Glut*(.45+.9*G.g*gl); return B;'''
+    m = Mat('M_Flaeche'); uv0 = m.e('TextureCoordinate'); K = m.z('Kacheln', 1); uv = m.e('Multiply'); m.v(uv0, uv, 'A'); m.v(K, uv, 'B'); wp = m.e('WorldPosition'); pn = m.e('PixelNormalWS') if False else m.e('VertexNormalWS')
+    gz = m.z('Grosskachel', .0011); tri = m.hlsl('float3 n=abs(PN); float2 p=n.z>max(n.x,n.y)?P.xy:(n.x>n.y?P.yz:P.xz); return Fest>0?UV*.37:p*S;', dict(P=wp, PN=pn, S=gz, UV=uv0, Fest=m.z('Bewegt', 0)), 'float2', rechne=-650)
+    SC, SN, SM = ST.SAMPLERTYPE_COLOR, ST.SAMPLERTYPE_NORMAL, ST.SAMPLERTYPE_MASKS; d = m.t('Farbe', 'T_Stein_D', SC, uv); n = m.t('Normale', 'T_Stein_N', SN, uv); mm = m.t('Maske', 'T_Stein_M', SM, uv); g = m.t('Rauschen', 'T_Rausch_M', SM, tri); vc = m.e('VertexColor')
+    c = m.hlsl(OF, dict(D=(d, 'RGB'), N=(n, 'RGB'), M=(mm, 'RGB'), G=(g, 'RGB'), VC=(vc, ''), PN=pn, T=m.e('Time'), Ton=m.f('Ton', .5, .5, .5, 1), KFarbe=m.f('Kantenfarbe', .5, .48, .44, 1), GFarbe=m.f('Glutfarbe', 1, .22, .03, 1), Streu=m.z('Streuung', 1), Ritze=m.z('Ritze', 1), Gross=m.z('Grossraum', 1), Kante=m.z('Kante', .5), KMet=m.z('Kantenmetall', 0), RauMal=m.z('Rauheit', 1), MetMal=m.z('Metall', 1), NMal=m.z('Normalkraft', 1), Nass=m.z('Nass', 0), Glut=m.z('Glut', 0)), 'float3', (('Rau', 'float'), ('Met', 'float'), ('Ao', 'float'), ('Nor', 'float3'), ('Emi', 'float3')))
+    m.an((c, 'return'), 'BASE_COLOR'); m.an((c, 'Rau'), 'ROUGHNESS'); m.an((c, 'Met'), 'METALLIC'); m.an((c, 'Ao'), 'AMBIENT_OCCLUSION'); m.an((c, 'Nor'), 'NORMAL'); m.an((c, 'Emi'), 'EMISSIVE_COLOR'); m.fertig('NANITE', 'INSTANCED_STATIC_MESHES', 'SKELETAL_MESH')
+    S3 = lambda n: dict(Farbe=f'T_{n}_D', Normale=f'T_{n}_N', Maske=f'T_{n}_M'); F = 'M_Flaeche'; bew = dict(Bewegt=1, Streuung=.4, Grossraum=.6)
+    abl('MI_Stein', F, S3('Stein')); abl('MI_Boden', F, S3('Stein'), Nass=.75, Ton=(.42, .42, .44, 1)); abl('MI_Prunk', F, S3('Stein'), Ton=(.36, .35, .36, 1), Kante=.9)
+    abl('MI_Metall', F, S3('Metall'), Ton=(.22, .21, .21, 1), Rauheit=1.15, Kantenmetall=1); abl('MI_Gold', F, S3('Metall'), Ton=(.62, .42, .17, 1), Kantenfarbe=(.85, .62, .28, 1), Kantenmetall=1, Kante=.8)
+    abl('MI_Glut', F, S3('Stein'), Ton=(.12, .08, .07, 1), Glut=.7); abl('MI_Asche', F, S3('Stein'), Ton=(.12, .10, .09, 1), Glut=5.)
+    abl('MI_Wachs', F, S3('Stoff'), Ton=(1.6, 1.35, .95, 1), Normalkraft=.15, Rauheit=.55, Glut=.05, Glutfarbe=(1, .55, .2, 1)); abl('MI_Knochen', F, S3('Stein'), Ton=(.95, .84, .62, 1), Normalkraft=.5, Kacheln=2.); abl('MI_Holz', F, S3('Leder'), Ton=(.45, .40, .36, 1), Rauheit=1.2); abl('MI_Erde', F, S3('Boden'), Kacheln=.4)
+    for p, ton, gold in (('R', (.50, .52, .56, 1), (.72, .52, .24, 1)), ('K', (.085, .08, .085, 1), (.55, .36, .13, 1))):
+        abl(f'MI_{p}_Metall', F, S3('Metall'), Ton=ton, Kantenfarbe=(.62, .63, .66, 1) if p == 'R' else (.30, .27, .25, 1), Kantenmetall=1, Kante=.7, Rauheit=1.0 if p == 'R' else .85, **bew); abl(f'MI_{p}_Gold', F, S3('Metall'), Ton=gold, Kantenfarbe=(.9, .68, .32, 1), Kantenmetall=1, Kante=.8, **bew)
+        abl(f'MI_{p}_Leder', F, S3('Leder'), Ton=(.45, .42, .40, 1), **bew); abl(f'MI_{p}_Kette', F, S3('Kette'), Ton=(.45, .45, .48, 1) if p == 'R' else (.16, .15, .15, 1), Kacheln=1., **bew); abl(f'MI_{p}_Koerper', F, S3('Kette'), Ton=(.36, .36, .39, 1) if p == 'R' else (.13, .12, .12, 1), Kacheln=9., Ritze=0., Kante=0., Bewegt=1., Streuung=0., Grossraum=.5)
+        abl(f'MI_{p}_Stoff', F, S3('Stoff'), Ton=(.55, .06, .05, 1) if p == 'R' else (.05, .045, .05, 1), **bew)
+    abl('MI_K_Glut', F, S3('Metall'), Ton=(.10, .06, .05, 1), Glut=6., **bew); abl('MI_K_Klinge', F, S3('Metall'), Ton=(.16, .15, .16, 1), Kantenfarbe=(.5, .48, .46, 1), Kantenmetall=1, Kante=.9, **bew); abl('MI_R_Klinge', F, S3('Metall'), Ton=(.62, .64, .70, 1), Kantenfarbe=(.8, .82, .86, 1), Kantenmetall=1, Kante=1., Rauheit=.62, **bew)
+    BU, BA, BT, BM, BP = (getattr(unreal.BlendMode, 'BLEND_' + x) for x in ('OPAQUE', 'ADDITIVE', 'TRANSLUCENT', 'MASKED', 'ALPHA_COMPOSITE')); UN = unreal.MaterialShadingModel.MSM_UNLIT
+    # Stoff: Banner (UV 0..1), Umhang, Gras, Spinnweben
+    m = Mat('M_Stoffbahn', two_sided=True, blend_mode=BM); uv = m.e('TextureCoordinate'); wp = m.e('WorldPosition'); vc = m.e('VertexColor'); T = m.e('Time'); K = m.z('Kacheln', 2); u2 = m.e('Multiply'); m.v(uv, u2, 'A'); m.v(K, u2, 'B'); d = m.t('Farbe', 'T_Stoff_D', SC, u2); n = m.t('Normale', 'T_Stoff_N', SN, u2)
+    c = m.hlsl(RAUSCH + '''float2 q=UV; float3 B=D*Ton.rgb*2; float g=R.f(q*float2(6,9)+3,4); B*=lerp(.45,1.15,g);
+if(Wappen>0){ float2 p=(q-float2(.5,.36))*float2(1.5,4.2); float r=length(p),a=atan2(p.y,p.x); float ri=smoothstep(.055,.045,abs(r-.42))*(1-smoothstep(.20,.16,abs(a-1.2))); float sw=smoothstep(.035,.025,abs(p.x))*step(abs(p.y+.02),.72)+smoothstep(.16,.15,abs(p.x))*step(abs(p.y+.38),.03); float rand=smoothstep(.060,.052,abs(abs(q.x-.5)-.43)*1.5); float z=saturate(ri+sw+rand*.8)*smoothstep(.25,.5,R.f(q*float2(17,40),3)); B=lerp(B,Gold.rgb*(.5+D.r),z); }
+float loch=1; if(Risse>0){ float k=saturate((q.y-(1-Risse))/Risse); loch=step(k*1.05,R.f(q*float2(9,3.2)+7,4)+.28)*step(k*.92,R.n(float2(q.x*23,3))*.35+.62); } Deck=loch; Rau=.93; return B;''', dict(UV=uv, D=(d, 'RGB'), Ton=m.f('Ton', .30, .03, .03, 1), Gold=m.f('Goldfarbe', .42, .27, .09, 1), Wappen=m.z('Wappen', 0), Risse=m.z('Risse', 0)), 'float3', (('Deck', 'float'), ('Rau', 'float')))
+    m.an((c, 'return'), 'BASE_COLOR'); m.an((c, 'Deck'), 'OPACITY_MASK'); m.an((c, 'Rau'), 'ROUGHNESS'); m.an((n, 'RGB'), 'NORMAL')
+    we = m.hlsl('float s=T*1.3+P.x*.004+P.y*.003; return float3(sin(s)+.4*sin(s*2.3+P.z*.01),cos(s*.83)+.4*sin(s*1.9+P.z*.012),0)*Wind*VC.g*VC.g;', dict(P=(wp, ''), T=T, VC=(vc, ''), Wind=m.z('Wind', 0)), 'float3'); m.an(we, 'WORLD_POSITION_OFFSET'); m.fertig('INSTANCED_STATIC_MESHES', 'NANITE', 'SKELETAL_MESH')
+    abl('MI_Banner', 'M_Stoffbahn', None, Wappen=1., Wind=7.); abl('MI_Banner_Schwarz', 'M_Stoffbahn', None, Ton=(.05, .05, .06, 1), Wappen=1., Wind=7.); abl('MI_Umhang_R', 'M_Stoffbahn', None, Ton=(.34, .025, .025, 1), Risse=.42, Kacheln=3.); abl('MI_Umhang_K', 'M_Stoffbahn', None, Ton=(.04, .035, .04, 1), Risse=.55, Kacheln=3.); abl('MI_Web', 'M_Stoffbahn', None, Ton=(1.2, 1.2, 1.25, 1))
+    m = Mat('M_Gras', two_sided=True, shading_model=unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE); vc = m.e('VertexColor'); wp = m.e('WorldPosition'); c = m.hlsl('float3 a=lerp(float3(.09,.06,.02),float3(.55,.33,.09),VC.r); a*=.6+.8*VC.b; Sub=a*.7; return a;', dict(VC=(vc, '')), 'float3', (('Sub', 'float3'),)); m.an((c, 'return'), 'BASE_COLOR'); m.an((c, 'Sub'), 'SUBSURFACE_COLOR'); m.an(m.z('Rauheit', .8), 'ROUGHNESS'); m.an(m.hlsl('float s=T*1.6+P.x*.006+P.y*.004; return float3(6+5*sin(s)+2*sin(s*3.1),3*sin(s*1.3),-1)*VC.r*VC.r;', dict(P=(wp, ''), T=m.e('Time'), VC=(vc, '')), 'float3'), 'WORLD_POSITION_OFFSET'); m.fertig('INSTANCED_STATIC_MESHES', 'NANITE')
+    m = Mat('M_Glas', two_sided=True); uv = m.e('TextureCoordinate'); d = m.t('Bild', 'T_Glas_Saal_D', SC, uv); c = m.hlsl('float3 q=D*D; q=lerp(dot(q,float3(.3,.5,.2)).xxx,q,.62); return q*Hell*Farbe.rgb;', dict(D=(d, 'RGB'), Hell=m.z('Hell', 1.), Farbe=m.f('Farbe', 1, 1, 1, 1)), 'float3'); m.an(c, 'EMISSIVE_COLOR'); m.an(m.hlsl('return D*.25;', dict(D=(d, 'RGB')), 'float3'), 'BASE_COLOR'); m.an(m.z('Rauheit', .25), 'ROUGHNESS'); m.fertig('INSTANCED_STATIC_MESHES', 'NANITE'); abl('MI_Glas_Saal', 'M_Glas'); abl('MI_Glas_Gruft', 'M_Glas', dict(Bild='T_Glas_Gruft_D'), Hell=1.6); abl('MI_Glas_Rose', 'M_Glas', dict(Bild='T_Rose_D'), Hell=1.)
+    # Flammen: Karten drehen sich im Shader zur Kamera
+    def inst(m): a = m.e('Constant3Vector', constant=unreal.LinearColor(0, 0, 0, 0)); t = m.e('TransformPosition', transform_source_type=unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_INSTANCE, transform_type=unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_WORLD); m.v(a, t, 'Input') ; return t
+    m = Mat('M_Flamme', two_sided=True, blend_mode=BP, shading_model=UN, disable_depth_test=False); uv = m.e('TextureCoordinate'); wp = m.e('WorldPosition'); ip = inst(m); T = m.e('Time'); zz = m.e('PerInstanceRandom')
+    m.an(m.hlsl('float3 k=GetTranslatedWorldCameraPosFromView_WR; return 0;' if False else 'float3 v=Kam-P; v.z=0; v=normalize(v+1e-4); float3 r=float3(-v.y,v.x,0); float3 l=W-P; float x=dot(l,float3(1,0,0)),z=l.z; float wz=sin(T*5+Z*40)*.05+sin(T*11.3+Z*17)*.03; return P+r*(x+wz*z)+float3(0,0,z)-W;', dict(Kam=m.e('CameraPositionWS'), P=(ip, ''), W=(wp, ''), T=T, Z=zz), 'float3'), 'WORLD_POSITION_OFFSET')
+    c = m.hlsl(RAUSCH + '''float2 p=float2(UV.x*2-1,1-UV.y); float t=T*(1.5+Klein*.4)+Z*57; float s=(R.f(float2(p.x*2.2+Z*9,p.y*2.4-t*1.5),4)-.5); float s2=(R.f(float2(p.x*4.5+Z*31,p.y*4-t*2.4),3)-.5); p.x+=(s*.9+s2*.35)*p.y*(1-Klein*.75); float b=lerp(.50,.05,pow(p.y,lerp(.75,1.1,Klein)))*smoothstep(-.02,.13,p.y)*lerp(1,.9,Klein); float f=saturate(1-abs(p.x)/max(b,.01)); f*=smoothstep(1.0,.55,p.y+s*.5*(1-Klein)); float k=smoothstep(.0,.75,f); float ausd=lerp(smoothstep(.0,.5,f+s*1.1-p.y*.22),k,Klein); float3 col=lerp(Aussen.rgb,Innen.rgb,saturate(k*1.25-p.y*.35)); col=lerp(col,float3(.10,.18,.9)*.6,smoothstep(.16,.02,p.y)*.55); Deck=ausd*Deckung; return col*ausd*Hell*(.85+.3*sin(T*9+Z*50)*sin(T*5.3+Z*20));''', dict(UV=uv, T=T, Z=zz, Klein=m.z('Klein', 0), Aussen=m.f('Aussen', 1, .16, .01, 1), Innen=m.f('Innen', 1, .62, .20, 1), Hell=m.z('Hell', 9), Deckung=m.z('Deckung', .15)), 'float3', (('Deck', 'float'),))
+    m.an((c, 'return'), 'EMISSIVE_COLOR'); m.an((c, 'Deck'), 'OPACITY'); m.fertig('INSTANCED_STATIC_MESHES'); abl('MI_Flamme', 'M_Flamme'); abl('MI_Kerze', 'M_Flamme', None, Klein=1., Hell=16.); abl('MI_Flamme_Dunkel', 'M_Flamme', None, Aussen=(.42, .02, .0, 1), Innen=(1, .20, .02, 1), Hell=5., Deckung=.75)
+    # Teilchen: Karten vom Programm gedreht; eigene Werte je Teilchen: Farbe 0-2, Deckung 3, Dichte 4, Art 5 (0 Rauch, 1 Funke, 2 Flocke)
+    m = Mat('M_Teilchen', two_sided=True, blend_mode=BP, shading_model=UN); uv = m.e('TextureCoordinate'); D_ = [m.e('PerInstanceCustomData', data_index=i, const_default_value=1. if i < 4 else 0.) for i in range(6)]; tf = m.e('DepthFade'); 
+    c = m.hlsl(RAUSCH + 'float2 p=UV*2-1; float r=length(p); float a; if(Art<.5){ float n=R.f(UV*2.6+Z*37,4); a=smoothstep(1,.1,r+(n-.5)*.9)*n*1.3; } else if(Art<1.5) a=pow(saturate(1-abs(p.y)),2)*smoothstep(1,.55,abs(p.x)); else a=step(r+R.n(UV*4+Z*19)*.6,.85); a*=A*F; Deck=saturate(a*Dichte); return float3(C0,C1,C2)*a;', dict(UV=uv, C0=D_[0], C1=D_[1], C2=D_[2], A=D_[3], Dichte=D_[4], Art=D_[5], Z=m.e('PerInstanceRandom'), F=tf), 'float3', (('Deck', 'float'),)); m.an((c, 'return'), 'EMISSIVE_COLOR'); m.an((c, 'Deck'), 'OPACITY'); m.fertig('INSTANCED_STATIC_MESHES')
+    # Nebelwand
+    m = Mat('M_Nebelwand', two_sided=True, blend_mode=BP, shading_model=UN); uv = m.e('TextureCoordinate'); c = m.hlsl(RAUSCH + '''float2 p=(UV-.5)*float2(5,8.1); float t=T*.22; float2 h=p-float2(HandX,HandY); float d=length(h); float w=Stoss*exp(-d*1.1); p+=normalize(h+1e-3)*w*.55*sin(d*7-T*9); float2 q=float2(p.x*.55,p.y*.32+t); float2 v=float2(R.f(q*1.4+float2(0,t),4),R.f(q*1.4+float2(5.2,-t*.7),4))-.5; float a=R.f(q+v*2.2,5); float b=R.f(q*2.6+v*3.1+float2(9,-t*2.2),4); float s=smoothstep(.30,.74,a*.68+b*.42); float fa=pow(saturate(1-abs(a-.5)*6.5),3); float3 c=lerp(float3(.20,.23,.30),float3(.92,.90,.84),s); c+=float3(1.,.66,.24)*fa*(.5+b)*1.2; c+=float3(1,.70,.30)*w*1.6; float rand=smoothstep(0,.5,min(UV.x,1-UV.x)*5+(b-.5)*.6)*smoothstep(0,.6,(1-UV.y)*8+(a-.4)); float loch=smoothstep(Auf*4.2-.6,Auf*4.2+.5,d+(b-.5)*1.4+.01); loch=lerp(1,loch,step(.001,Auf)); float al=saturate(.62+.5*s)*max(rand,.55)*loch*Da; Deck=al*.96; return c*al*Hell;''', dict(UV=uv, T=m.e('Time'), HandX=m.z('HandX', 0), HandY=m.z('HandY', 2.6), Stoss=m.z('Stoss', 0), Auf=m.z('Auf', 0), Da=m.z('Da', 1), Hell=m.z('Hell', 1.1)), 'float3', (('Deck', 'float'),)); m.an((c, 'return'), 'EMISSIVE_COLOR'); m.an((c, 'Deck'), 'OPACITY'); m.fertig('INSTANCED_STATIC_MESHES')
+    # Klingenspur
+    m = Mat('M_Spur', two_sided=True, blend_mode=BP, shading_model=UN); uv = m.e('TextureCoordinate'); vc = m.e('VertexColor'); c = m.hlsl(RAUSCH + 'float a=VC*pow(saturate(UV.y),1.6)*(.35+.9*R.f(float2(UV.x*7,UV.y*3)+T*.7,3)); a*=smoothstep(1.,.86,UV.y)*.6+.4; Deck=a*Dichte; return Farbe.rgb*a;', dict(UV=uv, VC=(vc, 'A'), T=m.e('Time'), Farbe=m.f('Farbe', .55, .62, .75, 1), Dichte=m.z('Dichte', .1)), 'float3', (('Deck', 'float'),)); m.an((c, 'return'), 'EMISSIVE_COLOR'); m.an((c, 'Deck'), 'OPACITY'); m.fertig()
+    # Gefahrenzone am Boden: Fuell 0..1 Vorwarnung, Blitz = Ausbruch
+    m = Mat('M_Zone', two_sided=True, blend_mode=BP, shading_model=UN, disable_depth_test=False); uv = m.e('TextureCoordinate'); c = m.hlsl(RAUSCH + '''float2 p=UV*2-1; float r=length(p),a=atan2(p.y,p.x); float n=R.f(p*6+T*.4,4); float ra=smoothstep(.035,.0,abs(r-.96+(n-.5)*.03)); float fu=smoothstep(.02,.0,abs(r-Fuell*.96))*.9; float ri=pow(saturate(1-abs(R.f(p*5+3,4)-.5)*9),3); float in_=step(r,.96)*(.10+.45*ri*Fuell+.12*smoothstep(Fuell,Fuell-.25,r)); float al=(ra+fu+in_)*Da; float bl=smoothstep(1,.0,r)*Blitz; Deck=saturate(al*.35); return Farbe.rgb*(al*2.4+bl*8);''', dict(UV=uv, T=m.e('Time'), Fuell=m.z('Fuell', 0), Da=m.z('Da', 1), Blitz=m.z('Blitz', 0), Farbe=m.f('Farbe', 1, .17, .02, 1)), 'float3', (('Deck', 'float'),)); m.an((c, 'return'), 'EMISSIVE_COLOR'); m.an((c, 'Deck'), 'OPACITY'); m.fertig('INSTANCED_STATIC_MESHES')
+    # Druckwelle / Flammenwelle: Zylinder- oder Wandflaeche mit UV
+    m = Mat('M_Welle', two_sided=True, blend_mode=BP, shading_model=UN); uv = m.e('TextureCoordinate'); c = m.hlsl(RAUSCH + 'float h=1-UV.y; float2 q=float2(UV.x*Kach,h*1.6-T*2.3); float n=R.f(q+R.f(q*2+T,3)*.8,5); float a=smoothstep(h*1.05-.12,h*1.05+.32,n*1.05)*smoothstep(0,.04,h)*Da; a*=smoothstep(0,.06,UV.x)*smoothstep(1,.94,UV.x)*(1-Ring)+Ring; float3 c=lerp(Farbe.rgb,float3(1,.72,.30),saturate(n*1.7-h*1.6)); Deck=a*.45; return c*a*Hell;', dict(UV=uv, T=m.e('Time'), Kach=m.z('Kacheln', 6), Da=m.z('Da', 1), Ring=m.z('Ring', 0), Hell=m.z('Hell', 7), Farbe=m.f('Farbe', 1, .13, .01, 1)), 'float3', (('Deck', 'float'),)); m.an((c, 'return'), 'EMISSIVE_COLOR'); m.an((c, 'Deck'), 'OPACITY'); m.fertig('INSTANCED_STATIC_MESHES')
+    # Himmel: Nacht mit Mond, am Ende goldener Morgen
+    m = Mat('M_Himmel', two_sided=True, shading_model=UN, is_sky=True); wp = m.e('WorldPosition'); k = m.e('CameraPositionWS'); c = m.hlsl(RAUSCH + '''float3 d=normalize(P-K); float h=saturate(d.z); float2 q=d.xy/(d.z+.18); float w=R.f(q*1.3+float2(T*.006,0),6); float w2=R.f(q*3.1+w*2-T*.01,5); float wo=smoothstep(.42,.75,w*.7+w2*.35); float3 M=normalize(Mond.xyz); float c=dot(d,M); float mo=smoothstep(.99930,.99945,c); float2 mq=(d-M*c).xy*90; float mf=.65+.5*R.f(mq+4,4); float hof=pow(saturate(c),420)*.35+pow(saturate(c),30)*.07;
+float3 n=lerp(float3(.020,.030,.055),float3(.004,.007,.018),pow(h,.6)); float st=pow(R.h(floor(d.xy/(abs(d.z)+.4)*260)),420)*1.4*(1-wo)*step(.05,d.z); n+=st; n+=float3(.62,.74,1)*(mo*mf*9*(1-wo*.85)+hof*(.5+w)); n=lerp(n,float3(.028,.038,.060)+float3(.30,.38,.52)*hof*1.4,wo*.8);
+float3 S=normalize(Sonne.xyz); float s=saturate(dot(d,S)); float3 t=lerp(float3(.95,.50,.17),float3(.20,.22,.27),pow(h,.42)); t+=float3(1,.55,.18)*(pow(s,8)*.9+pow(s,220)*6); t=lerp(t,lerp(float3(.34,.24,.18),float3(1.05,.66,.32),pow(s,2)),wo*.75); return lerp(n,t*1.1,Tag)*Hell;''', dict(P=(wp, ''), K=k, T=m.e('Time'), Mond=m.f('Mond', .5, -.6, .55, 0), Sonne=m.f('Sonne', 1, .1, .12, 0), Tag=m.z('Tag', 0), Hell=m.z('Hell', 1)), 'float3'); m.an(c, 'EMISSIVE_COLOR'); m.fertig()
+    for nm, code in (('M_Blut', 'float2 p=UV*2-1; float n=R.f(UV*5+Z*31,5); float a=smoothstep(.75,.35,length(p)+(n-.5)*1.5); a*=.92; Deck=a; Rau=lerp(.55,.16,smoothstep(.4,.8,n)); return float3(.060,.004,.003)*(.6+n);'), ('M_Brand', 'float2 p=UV*2-1; float n=R.f(UV*6+Z*31,5); float a=smoothstep(1.,.25,length(p)+(n-.5)*.9); Deck=a*.85; Rau=.95; return float3(.010,.009,.008);')):
+        m = Mat(nm, material_domain=unreal.MaterialDomain.MD_DEFERRED_DECAL, blend_mode=BT); c = m.hlsl(RAUSCH + code, dict(UV=m.e('TextureCoordinate'), Z=m.z('Zufall', 0)), 'float3', (('Deck', 'float'), ('Rau', 'float'))); m.an((c, 'return'), 'BASE_COLOR'); m.an((c, 'Deck'), 'OPACITY'); m.an((c, 'Rau'), 'ROUGHNESS'); m.fertig()
+    sage('Materialien fertig')
+SLOT = dict(Stein='MI_Stein', Metall='MI_Metall', Gold='MI_Gold', Glut='MI_Glut', Wachs='MI_Wachs', Knochen='MI_Knochen', Stoff='MI_Banner', Holz='MI_Holz', Leder='MI_R_Leder', Kette='MI_R_Kette')
+SONDER = {'Glas_Saal': 'MI_Glas_Saal', 'Glas_Gruft': 'MI_Glas_Gruft', 'Glas_Rose': 'MI_Glas_Rose', 'Nebelwand': 'M_Nebelwand', 'Gelaende': 'MI_Erde', 'Grasbueschel': 'M_Gras', 'Spinnweb': 'MI_Web'}
+if 'netze' in TEIL:
+    op = unreal.FbxImportUI(); op.import_mesh = True; op.import_as_skeletal = False; op.import_materials = False; op.import_textures = False; op.import_animations = False; op.automated_import_should_detect_type = False; op.mesh_type_to_import = unreal.FBXImportType.FBXIT_STATIC_MESH; d = op.static_mesh_import_data
+    for k, v in dict(combine_meshes=True, convert_scene=True, force_front_x_axis=False, import_uniform_scale=100., auto_generate_collision=False, generate_lightmap_u_vs=False, build_nanite=True, vertex_color_import_option=unreal.VertexColorImportOption.REPLACE, normal_import_method=unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS, remove_degenerates=False).items():
+        try: d.set_editor_property(k, v)
+        except Exception as x: sage('Hinweis', k, str(x)[:80])
+    fehlt = []
+    for f in sorted(glob.glob(B + 'fbx/*.fbx')):
+        n = os.path.basename(f)[:-4]; k = n[3:]
+        if NUR and k not in NUR: continue
+        a = lade(f, W + '/Netze', n, op, unreal.FbxFactory())
+        if not a: sage('FEHLER', n); fehlt.append(n); continue
+        fig = k[:2] in ('R_', 'K_') or k.endswith('_frei') or k in ('Bruchschwert', 'Krone'); p = 'K' if k[:2] == 'K_' or k in ('Grossschwert_frei', 'Krone') else 'R'; L = a.get_editor_property('static_materials'); neu = []
+        for s in L:
+            o = str(s.get_editor_property('material_slot_name')).split('.')[0]; mi = SONDER.get(k) or SLOT.get(o, 'MI_Stein')
+            if o == 'Stein' and k.startswith('Boden_'): mi = 'MI_Boden'
+            if o == 'Stein' and k in ('Ornament', 'Torrahmen', 'Thron', 'Altar', 'Sarkophag'): mi = 'MI_Prunk'
+            if fig: mi = f'MI_{p}_{o}' if o in ('Metall', 'Gold', 'Leder', 'Kette', 'Stoff') else 'MI_K_Glut' if o == 'Glut' else mi
+            if o == 'Metall' and 'chwert' in k: mi = f'MI_{p}_Klinge'
+            if o == 'Glut' and k in ('Feuerschale', 'Wandfackel', 'Aschealtar'): mi = 'MI_Asche'
+            s.set_editor_property('material_interface', unreal.load_asset(f'{W}/Mat/{mi}')); neu.append(s)
+        a.set_editor_property('static_materials', neu); ns = a.get_editor_property('nanite_settings'); ns.set_editor_property('enabled', k not in ('Nebelwand', 'Banner', 'Flasche') and not k.startswith('Glas_')); a.set_editor_property('nanite_settings', ns); EL.save_loaded_asset(a); b = a.get_bounding_box(); sage(n, [str(x.get_editor_property('material_slot_name')) for x in neu], [round(x) for x in (b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z)])
+    sage('Netze fertig, Fehler:', fehlt)
+if 'anim' in TEIL:
+    sk = unreal.load_asset('/Game/Characters/Mannequins/Meshes/SK_Mannequin'); me = unreal.load_asset('/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple'); REF = json.load(open(B + 'skelett.json'))['ref']
+    for wer in 'RK':
+        D = json.load(open(B + f'anim_{wer}.json')); NA = D['namen']
+        for n, c in D['clips'].items():
+            if NUR and n not in NUR: continue
+            p = f'{W}/Anim/A_{n}'; 
+            if EL.does_asset_exist(p): EL.delete_asset(p)
+            fa = unreal.AnimSequenceFactory(); fa.set_editor_property('target_skeleton', sk); fa.set_editor_property('preview_skeletal_mesh', me); a = AT.create_asset(f'A_{n}', W + '/Anim', unreal.AnimSequence, fa); q = c['bilder']; z = len(q); k = a.get_editor_property('controller') if hasattr(a, 'controller') else a.controller; k.open_bracket(unreal.Text('WR'), False); k.set_frame_rate(unreal.FrameRate(30, 1), False); k.set_number_of_frames(unreal.FrameNumber(z - 1), False); V = unreal.Vector; Q = unreal.Quat; eins = [V(1, 1, 1)] * z
+            for i, b in enumerate(NA):
+                if i and max(abs(q[t][i][j] - REF[i][j]) for t in range(0, z, max(1, z // 12)) for j in range(7)) < 1e-4: continue
+                k.add_bone_curve(b, False); k.set_bone_track_keys(b, [V(*q[t][i][:3]) for t in range(z)], [Q(*q[t][i][3:]) for t in range(z)], eins, False)
+            k.close_bracket(False); a.set_editor_property('retarget_source_asset', None) if False else None; EL.save_loaded_asset(a); sage(n, z, round(a.get_play_length(), 3))
+    sage('Bewegungen fertig')
+if 'ton' in TEIL:
+    for f in sorted(glob.glob(B + 'ton/*.wav')):
+        n = os.path.basename(f)[:-4]
+        if NUR and n not in NUR: continue
+        s = lade(f, W + '/Ton', n)
+        if not s: sage('FEHLER', n); continue
+        s.set_editor_property('looping', '_L_' in n); s.set_editor_property('compression_quality', 60); EL.save_loaded_asset(s)
+    sage('Ton fertig')
+if 'koerper' in TEIL:
+    p = W + '/SKM_Koerper'
+    if EL.does_asset_exist(p): EL.delete_asset(p)
+    a = EL.duplicate_asset('/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple', p); a.set_editor_property('post_process_anim_blueprint', None); L = a.get_editor_property('materials'); neu = []
+    for s in L: s.set_editor_property('material_interface', unreal.load_asset(f'{W}/Mat/MI_R_Koerper')); neu.append(s)
+    a.set_editor_property('materials', neu); EL.save_loaded_asset(a); sage('Koerper', len(neu))
+if 'spur' in TEIL: pass

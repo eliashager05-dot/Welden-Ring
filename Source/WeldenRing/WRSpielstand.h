@@ -3,7 +3,7 @@
 #include "GameFramework/SaveGame.h"
 #include "WRSpielstand.generated.h"
 
-/** Ein gespeichertes Spiel. Neue Felder (Ort, Werte, Ausruestung) kommen hier dazu. */
+/** Ein gespeichertes Spiel. Neue Felder kommen hier dazu. */
 UCLASS()
 class UWRSpielstand : public USaveGame
 {
@@ -12,6 +12,14 @@ public:
 	UPROPERTY() FString Name;
 	UPROPERTY() FDateTime Erstellt;
 	UPROPERTY() FDateTime Zuletzt;
+	UPROPERTY() bool bKoenigBesiegt = false;
+	UPROPERTY() bool bKrone = false;
+	UPROPERTY() bool bGrossschwert = false;
+	UPROPERTY() int32 Aschenseelen = 0;
+	UPROPERTY() int32 Versuche = 0;
+	UPROPERTY() int32 Tode = 0;
+	UPROPERTY() int32 Siege = 0;
+	UPROPERTY() int32 Rasten = 0;
 
 	/** Legt einen neuen Spielstand an und gibt seinen Slot zurueck, leer bei einem Schreibfehler. */
 	static FString Neu(const FString& Name);
@@ -32,6 +40,11 @@ class UWREinstellungen : public USaveGame
 	GENERATED_BODY()
 public:
 	UPROPERTY() float Musik = .8f;
+	UPROPERTY() float Klang = .8f;
+	UPROPERTY() float Maus = 1;
+	UPROPERTY() float Sichtfeld = 72;
+	UPROPERTY() float Wackeln = 1;
+	UPROPERTY() int32 Grafik = 2; // 0 niedrig bis 3 ultra
 	static UWREinstellungen* Lade();
 	void Speichere();
 };
