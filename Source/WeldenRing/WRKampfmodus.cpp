@@ -41,6 +41,15 @@ static const FAngriff Angriffe[AZahl] = {
 	{ EAkt::K_Aschensturm, TEXT("Aschensturm"),   0, 700, .55f, 26, 2, 300, { 300 },                { 70 },             0, 1 },
 	{ EAkt::K_Hinrichtung, TEXT("Hinrichtung"),   0, 420, .8f,  14, 2, 235, { 110, 120, 150, 230 }, { 24, 26, 32, 60 }, 7, .5f } };
 static constexpr float RadS = 32, RadK = 66;
+// ---- Ausweichen und Nachsetzen ----
+static constexpr float RolleAb = .05f, RolleBis = .42f; // unverwundbar in der Rolle
+static constexpr float RolleWeiter = .46f;              // ab hier darf die naechste Rolle oder ein Hieb folgen
+static constexpr float RolleKosten = 20, SchrittKosten = 12;
+static constexpr float RollePuffer = .35f;              // so frueh darf waehrend der Rolle schon gedrueckt werden
+static constexpr float RolleNah = .70f;                 // Rollweg nah am anvisierten Koenig
+static constexpr float SatzZiel = 185;                  // Abstand, aus dem ein Hieb sicher trifft
+static constexpr float SatzNormal = 90, SatzNachRolle = 310; // Schritt zum anvisierten Koenig beim leichten Angriff
+static constexpr float KomboAbstand = .72f;             // mindestens so viele Sekunden zwischen zwei Schlaegen einer Kombo
 
 AWRKampfmodus::AWRKampfmodus() { PrimaryActorTick.bCanEverTick = true; DefaultPawnClass = nullptr; }
 
@@ -244,7 +253,7 @@ void AWRKampfmodus::LadeSchritt(float D)
 	if ((LadeUhr > 3.6f && LadeRuhe > 1.f) || Echt > 40)
 	{
 		UE_LOG(LogWRK, Display, TEXT("Vorbereitet nach %.1f s"), LadeUhr); if (!TestOrdner.IsEmpty()) Protokoll(FString::Printf(TEXT("GELADEN nach %.1f s, offen %u"), Echt, PipelineStateCache::NumActivePrecacheRequests())); bGeladen = true;
-		if (Stand->bKoenigBesiegt || BotArt == TEXT("tal")) NachSiegBeginn(); else NeuerVersuch(false);
+		if (Stand->bKoenigBesiegt || BotArt == TEXT("tal")) NachSiegBeginn(); else NeuerVersuch(BotArt == TEXT("rolle"));
 	}
 }
 
@@ -275,7 +284,7 @@ void AWRKampfmodus::Sim(float H_)
 // ---------------------------------------------------------------- Spieler
 bool AWRKampfmodus::Unverwundbar() const
 {
-	if (SZ == ESp::Rolle) return S.T >= .10f && S.T <= .38f; if (SZ == ESp::Schritt) return S.T >= .04f && S.T <= .24f;
+	if (SZ == ESp::Rolle) return S.T >= RolleAb && S.T <= RolleBis; if (SZ == ESp::Schritt) return S.T >= .03f && S.T <= .30f;
 	return SZ == ESp::Kritisch || SZ == ESp::Tod || SZ == ESp::Nebel || SZ == ESp::Film;
 }
 bool AWRKampfmodus::Kritbar() const { return KZ == EKo::Bruch && K.T > .5f && K.T < 4.25f && SZ == ESp::Frei && FVector::Dist2D(S.P, K.P) < 270 && FMath::Abs(Diff(S.Gier, Winkel(K.P - S.P))) < 80; }
@@ -283,17 +292,18 @@ bool AWRKampfmodus::Kritbar() const { return KZ == EKo::Bruch && K.T > .5f && K.
 void AWRKampfmodus::SpielerSchritt(float H_)
 {
 	const bool bLock = bZiel && KZ != EKo::Fort && KZ != EKo::Tod; const float Zum = Winkel(K.P - S.P); const float Rn = LaufWelt.Size(); const float LW = Rn > .1f ? Winkel(FVector(LaufWelt, 0)) : S.Gier;
-	AusPause -= H_; if (AusPause <= 0 && Ausdauer < 120 && !bRennt && SZ != ESp::Tod) Ausdauer = FMath::Min(120.f, Ausdauer + 28 * (bBlock ? .4f : 1) * H_);
+	SeitRolle += H_; AusPause -= H_; if (AusPause <= 0 && Ausdauer < 120 && !bRennt && SZ != ESp::Tod) Ausdauer = FMath::Min(120.f, Ausdauer + 28 * (bBlock ? .4f : 1) * H_);
 	S.HaltungRuhe += H_; if (S.HaltungRuhe > 4) S.Haltung = FMath::Min(100.f, S.Haltung + 40 * H_);
 	if (HeilRest > 0) { const float h = FMath::Min(HeilRest, 450 / .55f * H_); HeilRest -= h; S.Leben = FMath::Min(S.LebenMax, S.Leben + h); }
-	auto Will = [this](EWunsch W, float Frist = .15f) { return Wunsch == W && WunschAlter <= Frist; };
-	auto Schlage = [&](int32 Nr) { Wunsch = EWunsch::Nichts; if (!Nimm(Leicht[Nr].Kosten)) return false; SZ = ESp::Leicht; Laden = Nr; Spiele(S, Leicht[Nr].A, 1, .07f); return true; };
+	auto Will = [this](EWunsch W, float Frist = .15f) { return Wunsch == W && WunschAlter <= (W == EWunsch::Ausweich ? FMath::Max(Frist, .25f) : Frist); };
+	auto Schlage = [&](int32 Nr) { Wunsch = EWunsch::Nichts; if (!Nimm(Leicht[Nr].Kosten)) return false; const bool bNach = SeitRolle < 1.1f; SeitRolle = 9; SZ = ESp::Leicht; Laden = Nr; Spiele(S, Leicht[Nr].A, 1, .07f); SatzRest = bLock ? (bNach ? SatzNachRolle : SatzNormal) : 0; bNachRolle = bNach && bLock; if (bNachRolle) { S.Rate = .8f; NachAb = FVector::Dist2D(S.P, K.P); } return true; };
 	auto Schwer = [&] { Wunsch = EWunsch::Nichts; if (!Nimm(32)) return false; SZ = ESp::Schwer; bAufgeladen = false; Laden = 0; Spiele(S, EAkt::R_Schwer, 1, .1f); return true; };
+	auto Rest_ = [this](float K_) { return Nimm(Ausdauer >= 4 ? FMath::Min(K_, Ausdauer) : K_); }; // ausweichen geht, solange noch etwas Ausdauer da ist
 	auto Weiche = [&]
 	{
-		Wunsch = EWunsch::Nichts; if (Rn > .25f) { if (!Nimm(25)) return false; SZ = ESp::Rolle; S.Gier = LW; Spiele(S, EAkt::R_Rolle, 1, .06f); Ton->Klang(TEXT("Rolle"), .7f); Fx->Staub(S.P, 5, 50, 26); }
-		else { if (!Nimm(15)) return false; SZ = ESp::Schritt; if (bLock) S.Gier = Zum; Spiele(S, EAkt::R_Schritt, 1, .06f); Ton->Klang(TEXT("Schritt1"), .5f); }
-		++TestRolle; return true;
+		Wunsch = EWunsch::Nichts; if (Rn > .25f) { if (!Rest_(RolleKosten)) return false; SZ = ESp::Rolle; S.Gier = LW; Spiele(S, EAkt::R_Rolle, 1, .08f); if (bLock && FVector::Dist2D(S.P, K.P) < 450) S.WegMal = RolleNah; Ton->Klang(TEXT("Rolle"), .7f); Fx->Staub(S.P, 5, 50, 26); }
+		else { if (!Rest_(SchrittKosten)) return false; SZ = ESp::Schritt; if (bLock) S.Gier = Zum; Spiele(S, EAkt::R_Schritt, 1, .06f); Ton->Klang(TEXT("Schritt1"), .5f); }
+		SeitRolle = 0; ++TestRolle; return true;
 	};
 	auto Pariere = [&] { Wunsch = EWunsch::Nichts; if (!Nimm(15)) return false; SZ = ESp::Parade; Spiele(S, EAkt::R_Parade, 1, .05f); Ton->Eins(TEXT("Schwung"), 3, .35f); return true; };
 	auto Trinke = [&] { Wunsch = EWunsch::Nichts; if (Flaschen <= 0) { Meldung = TEXT("Die Flaschen sind leer."); MeldungUhr = 0; return false; } SZ = ESp::Trank; bGeheilt = false; Spiele(S, EAkt::R_Trank, 1, .12f); if (Ritter->Flasche) { Ritter->Flasche->SetVisibility(true); Ritter->Schwert->SetVisibility(false); } return true; };
@@ -328,7 +338,15 @@ void AWRKampfmodus::SpielerSchritt(float H_)
 	}
 	case ESp::Leicht:
 	{
-		const int32 N = int32(Laden); const FHieb& L = Leicht[N]; if (T < .16f) Drehe(S, bLock ? Zum : LW, 560 * H_);
+		const int32 N = int32(Laden); const FHieb& L = Leicht[N]; const float Ab = AWRFigur::Clip(L.A).Fenster[0].X; if (T < (bNachRolle ? Ab : .16f)) Drehe(S, bLock ? Zum : LW, (bNachRolle ? 1200 : 560) * H_);
+		// Mit Zielerfassung ein Schritt zum Koenig, nach dem Ausweichen ein weiter: so trifft der Gegenschlag ohne Nachlaufen
+		if (bLock && SatzRest > 0 && T < Ab)
+		{
+			const FWRClip& C = AWRFigur::Clip(L.A); const float Fehlt = FVector::Dist2D(S.P, K.P) - SatzZiel - (C.WegBei(Ab).X - C.WegBei(T).X) * Ritter->Mass; const float Zeit = FMath::Max((Ab - T) / S.Rate, H_);
+			if (Fehlt > 0) { const float W = FMath::Min(FMath::Min(Fehlt, SatzRest) * H_ / Zeit, 1300 * H_); SatzRest -= W; S.P += Vorn(Zum) * W; }
+		}
+		if (T >= Ab) S.Rate = 1;
+		if (bNachRolle && T >= AWRFigur::Clip(L.A).Fenster[0].Y) { bNachRolle = false; if (KZ != EKo::Phase && KZ != EKo::Erwacht) { ++TestNach; TestNachTreffer += S.Getroffen & 1; if (!TestOrdner.IsEmpty()) Protokoll(FString::Printf(TEXT("  GEGENSCHLAG %s: Abstand vorher %.0f, beim Schlag %.0f"), S.Getroffen & 1 ? TEXT("trifft") : TEXT("DANEBEN"), NachAb, FVector::Dist2D(S.P, K.P))); } }
 		if (T - H_ < AWRFigur::Clip(L.A).Fenster[0].X && T >= AWRFigur::Clip(L.A).Fenster[0].X) Ton->Eins(TEXT("Schwung"), 3, .6f);
 		if (T >= L.Weg && Will(EWunsch::Ausweich) && Weiche()) return; if (T >= L.Weg && Will(EWunsch::Parade) && Pariere()) return;
 		if (T >= L.Weiter) { if (Will(EWunsch::Leicht) && N < 2 && Schlage(N + 1)) return; if (Will(EWunsch::Schwer) && Schwer()) return; if (N == 2 && T > .66f && Will(EWunsch::Leicht) && Schlage(0)) return; if (E.bBlock && T > L.Weiter + .08f) { Frei(); return; } }
@@ -338,8 +356,8 @@ void AWRKampfmodus::SpielerSchritt(float H_)
 		if (T < .44f) Drehe(S, bLock ? Zum : LW, 420 * H_); if (T - H_ < .5f && T >= .5f) Ton->Klang(TEXT("SchwungK1"), .55f, 1.35f);
 		if (T >= .86f && Will(EWunsch::Ausweich) && Weiche()) return; if (T >= .98f && Will(EWunsch::Leicht) && Schlage(0)) return; if (T >= Ende) Frei(); break;
 	case ESp::Kritisch: if (T - H_ < .5f && T >= .5f) { Halt(.09f); TriffKoenig(550, 0, Ritter->KlingenPunkt(.8f), true); } if (T >= 2.05f) Frei(.25f); break;
-	case ESp::Rolle: if (T > .5f) { if (Will(EWunsch::Leicht) && Schlage(0)) return; if (Will(EWunsch::Ausweich) && T > .56f && Weiche()) return; } if (T >= .67f) Frei(.12f); break;
-	case ESp::Schritt: if (T > .36f && Will(EWunsch::Leicht) && Schlage(0)) return; if (T >= .48f) Frei(.12f); break;
+	case ESp::Rolle: if (T >= RolleWeiter) { if (Will(EWunsch::Ausweich, RollePuffer) && Weiche()) return; if (Will(EWunsch::Leicht, RollePuffer) && Schlage(0)) return; if (Will(EWunsch::Schwer, RollePuffer) && Schwer()) return; } if (T >= .67f) Frei(.12f); break;
+	case ESp::Schritt: if (T > .34f) { if (Will(EWunsch::Ausweich, RollePuffer) && Weiche()) return; if (Will(EWunsch::Leicht, RollePuffer) && Schlage(0)) return; } if (T >= .48f) Frei(.12f); break;
 	case ESp::Parade: if (T < .1f && bLock) Drehe(S, Zum, 700 * H_); if (T > .52f && Will(EWunsch::Ausweich) && Weiche()) return; if (T > .56f && Will(EWunsch::Leicht) && Schlage(0)) return; if (T >= Ende) Frei(); break;
 	case ESp::Trank:
 	{
@@ -375,7 +393,7 @@ AWRKampfmodus::EErgebnis AWRKampfmodus::TriffSpieler(float Sch, float Feuer, flo
 	}
 	else
 	{
-		S.Leben -= Sch; ++TestTreffer; HeilRest = 0; Ton->Eins(TEXT("Treffer"), 3, 1); Fx->Blut(Hier, -R, 16, 1); if (Feuer > 0) { Fx->Glut(Hier, 30, 24, 120); Fx->Blitz(Hier, FLinearColor(1, .3f, .06f), 160, .3f); } Halt(FMath::Clamp(.04f + Sch * .00015f, .04f, .09f)); Wackel(.25f + Sch * .0012f); TrefferRot = 1; S.Stoss = FVector(0, 0, 0);
+		if (BotArt == TEXT("rolle")) Protokoll(FString::Printf(TEXT("  GETROFFEN von Angriff %d bei %.2f: Zustand %d, Zeit %.2f, Ausdauer %.0f, Abstand %.0f"), Angriff, K.T, int32(SZ), S.T, Ausdauer, FVector::Dist2D(S.P, K.P))); S.Leben -= Sch; ++TestTreffer; HeilRest = 0; Ton->Eins(TEXT("Treffer"), 3, 1); Fx->Blut(Hier, -R, 16, 1); if (Feuer > 0) { Fx->Glut(Hier, 30, 24, 120); Fx->Blitz(Hier, FLinearColor(1, .3f, .06f), 160, .3f); } Halt(FMath::Clamp(.04f + Sch * .00015f, .04f, .09f)); Wackel(.25f + Sch * .0012f); TrefferRot = 1; S.Stoss = FVector(0, 0, 0);
 		if (S.Leben > 0) { S.Gier = FMath::Abs(Diff(S.Gier, Winkel(R))) < 100 ? Winkel(R) : S.Gier; S.Haltung = 100; const bool bHart = Sch >= 300; SZ = bHart ? ESp::Taumel : ESp::Treffer; Spiele(S, bHart ? EAkt::R_Taumeln : EAkt::R_Treffer, bHart ? 1.35f : bKurz ? 1.4f : 1, .05f); }
 	}
 	if (S.Leben <= 0)
@@ -430,13 +448,24 @@ void AWRKampfmodus::KoenigDenkt(float H_)
 		if (i == ATritt) g *= 1 + BlockZeit * 1.3f + (WenigNah > 2.5f ? 1.5f : 0); if (i == AVernichtung && BlockZeit > 2) g *= 1.7f; if (bTrinkt && (i == AStoss || i == ASturm || i == ASprung)) g *= 2.2f; if (bHinten) g *= i == AHieb || i == AAsche ? 1.3f : .1f; if (i == AAsche && (K.Leben / K.LebenMax > .42f)) g *= .4f;
 		if ((i == ASturm || i == ASprung) && Welt->Sicht(K.P + FVector(0, 0, 150), S.P + FVector(0, 0, 150), WR::EOrt::Saal) < .97f) g = 0; G[i] = g; Sum += g;
 	}
+	if (BotArt == TEXT("rolle") && TestNur >= 0 && Phase >= Angriffe[TestNur].Phase) { if (d >= Angriffe[TestNur].Nah && d <= Angriffe[TestNur].Fern && Wi < 40) Greife(TestNur); return; }
 	if (TestNur >= 0) { if (Phase == 1) K.Leben = FMath::Min(K.Leben, K.LebenMax * .5f + 1); else if (d > 500 && Wi < 40) { Greife(TestNur); return; } } // Selbsttest: nur dieser Angriff
 	if (Sum <= 0 || (Wi > 60 && !bHinten)) { Geduld = .15f; return; }
 	float r = FMath::FRand() * Sum; for (int32 i = 0; i < AZahl; ++i) if (G[i] > 0 && (r -= G[i]) <= 0) { if (i == ASturm) { KZ = EKo::Anlauf; Anlauf = 0; Spiele(K, EAkt::Keine, 1, .25f); Ton->Eins(TEXT("Knurren"), 3, .7f, &K.P); } else Greife(i); return; }
 }
 
+/** Tempo des Koenigs an einer Stelle seines Angriffs. In Kombos holt er zwischen zwei Schlaegen so langsam aus, dass jeder einzeln mit der Rolle zu schaffen ist. */
+float AWRKampfmodus::KoenigRate(float T) const
+{
+	const float R = Phase == 2 ? 1.15f : 1; if (Angriff == AAsche) return 1; if (Angriff != ADreifach && Angriff != AHinrichtung) return R;
+	const TArray<FVector2f>& F = AWRFigur::Clip(Angriffe[Angriff].A).Fenster;
+	for (int32 i = 1; i < F.Num(); ++i) { const float Von = F[i - 1].Y, Bis = F[i].X - .04f; if (T >= Von && T < Bis) return FMath::Min(R, (Bis - Von) / (KomboAbstand - (F[i].X - F[i - 1].X - Bis + Von) / R)); }
+	return R;
+}
+
 void AWRKampfmodus::KoenigSchritt(float H_)
 {
+	if (KZ == EKo::Angriff && Angriff >= 0) K.Rate = KoenigRate(K.T);
 	for (float& A : Abkling) A = FMath::Max(0.f, A - H_); K.HaltungRuhe += H_; if (K.HaltungRuhe > 6) K.Haltung = FMath::Min(K.HaltungMax, K.Haltung + 30 * H_);
 	const float Zum = Winkel(S.P - K.P); const float Ta = K.T; if (K.Akt != EAkt::Keine) { if (Angriff == ASprung) { K.T += H_ * K.Rate; } else Vor(K, H_, Koenig->Mass); } const float T = K.T, Ende = K.Akt == EAkt::Keine ? 0 : AWRFigur::Clip(K.Akt).Dauer;
 	auto Bei = [&](float X) { return Ta < X && T >= X; }; auto Frei = [&](float G) { KZ = EKo::Frei; Angriff = -1; K.P.Z = 0; Spiele(K, EAkt::Keine, 1, .3f); Geduld = G; KoenigTempo = 0; };

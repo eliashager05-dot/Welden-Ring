@@ -5,6 +5,7 @@
 #include "HAL/PlatformMemory.h"
 #include "Misc/FileHelper.h"
 #include "UnrealClient.h"
+#include "Misc/App.h"
 
 static float Winkel(const FVector& V) { return FMath::RadiansToDegrees(FMath::Atan2(V.Y, V.X)); }
 void AWRKampfmodus::Protokoll(const FString& T) { FFileHelper::SaveStringToFile(FString::Printf(TEXT("%6.1f "), TestUhr) + T + LINE_TERMINATOR, *(TestOrdner / TEXT("protokoll.txt")), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM, &IFileManager::Get(), FILEWRITE_Append); }
@@ -15,14 +16,15 @@ void AWRKampfmodus::TestSchritt(float D)
 	if (BotArt == TEXT("reich")) { Reichweiten(); BotArt = TEXT("sieg"); FPlatformMisc::RequestExit(false); return; }
 	if (!bGeladen) return;
 	Ritter->PruefeGriff(); Koenig->PruefeGriff(); // hier, weil Knochen und Teile des letzten Bildes jetzt beide fertig sind
+	if (BotArt == TEXT("rolle")) { FApp::SetBenchmarking(true); FApp::SetUseFixedTimeStep(true); FApp::SetFixedDeltaTime(1 / 60.); if (S.Leben < 400 && S.Leben > 0) S.Leben = S.LebenMax; if (TestNur >= 0 && Phase >= (TestNur >= 6 ? 2 : 1)) K.Leben = FMath::Max(K.Leben, K.LebenMax * (Phase == 1 ? .9f : .4f)); } // rechnet schneller als echt, niemand stirbt
 	TestUhr += D; FotoUhr += D; const double J = FPlatformTime::Seconds(); if (TestBild > 0 && !bPause && FotoUhr > .35f) BildZeiten.Add(float(J - TestBild)); TestBild = J;
 	static const TCHAR* AN[] = { TEXT("Einblenden"), TEXT("Gruft"), TEXT("Nebel"), TEXT("Auftritt"), TEXT("Kampf"), TEXT("Verloren"), TEXT("Sieg"), TEXT("Nachher") }; static const TCHAR* KN[] = { TEXT("Schlaf"), TEXT("Erwacht"), TEXT("Frei"), TEXT("Anlauf"), TEXT("Angriff"), TEXT("Zurueck"), TEXT("Bruch"), TEXT("Kritisch"), TEXT("Phase"), TEXT("Tod"), TEXT("Fort") };
 	auto Bilder = [this](const TCHAR* Wo) { if (BildZeiten.Num() < 20) return; TArray<float> Z = BildZeiten; Z.Sort(); float Su = 0; for (float z : Z) Su += z; const FPlatformMemoryStats Sp = FPlatformMemory::GetStats(); Protokoll(FString::Printf(TEXT("BILDRATE %s: Mittel %.0f, langsamstes Prozent %.0f, laengstes %.0f ms, Speicher %.0f MB"), Wo, Z.Num() / Su, 1 / Z[Z.Num() * 99 / 100], Z.Last() * 1000, Sp.UsedPhysical / 1048576.)); BildZeiten.Reset(); };
 	if (Ablauf != TestAlt) { Bilder(AN[int32(TestAlt)]); Protokoll(FString::Printf(TEXT("ABLAUF %s | Leben %.0f Koenig %.0f Phase %d Versuch %d"), AN[int32(Ablauf)], S.Leben, K.Leben, Phase, Versuche)); TestAlt = Ablauf; }
 	if (KZ != TestKo) { if (KZ == EKo::Bruch || KZ == EKo::Kritisch || KZ == EKo::Phase || KZ == EKo::Tod || KZ == EKo::Zurueck) Protokoll(FString::Printf(TEXT("KOENIG %s | Leben %.0f"), KN[int32(KZ)], K.Leben)); TestKo = KZ; }
 	const float Takt = Ablauf == EAblauf::Kampf ? (TestNur >= 0 && Phase == 2 ? .45f : 2.7f) : Ablauf == EAblauf::Gruft ? 2.f : 1.05f; if (FotoUhr > Takt && FotoNr < 95) { FotoUhr = 0; Foto(FString(AN[int32(Ablauf)]) + (Ablauf == EAblauf::Kampf ? TEXT("_") + FString(KN[int32(KZ)]) + (Angriff >= 0 ? FString::FromInt(Angriff) : FString()) : FString())); }
-	const bool bEnde = (Ablauf == EAblauf::Nachher && AblaufUhr > 16) || TestUhr > (BotArt == TEXT("tod") ? 100 : TestNur >= 0 ? 75 : 260) || (BotArt == TEXT("tod") && TestTode >= 2 && Ablauf == EAblauf::Kampf && AblaufUhr > 3);
-	if (bEnde && BotLauf < 100) { BotLauf = 100; Protokoll(FString::Printf(TEXT("GRIFF Abstand zur Hand hoechstens: Ritter %.1f cm, Koenig %.1f cm"), Ritter->GriffWeit, Koenig->GriffWeit)); Bilder(AN[int32(Ablauf)]); FString T = FString::Printf(TEXT("ENDE Tode %d, Treffer erhalten %d, geblockt %d, pariert %d, ausgewichen %d, besiegt %d | Angriffe (Zahl/Treffer):"), TestTode, TestTreffer, TestSchlag, TestParade, TestRolle, Stand->bKoenigBesiegt); for (const auto& P : TestAngriffe) T += FString::Printf(TEXT(" %d:%d/%d"), P.Key, P.Value.X, P.Value.Y); Protokoll(T); FPlatformMisc::RequestExit(false); }
+	const bool bEnde = (Ablauf == EAblauf::Nachher && AblaufUhr > 16) || TestUhr > (BotArt == TEXT("rolle") ? 150 : BotArt == TEXT("tod") ? 100 : TestNur >= 0 ? 75 : 260) || (BotArt == TEXT("tod") && TestTode >= 2 && Ablauf == EAblauf::Kampf && AblaufUhr > 3);
+	if (bEnde && BotLauf < 100) { BotLauf = 100; Protokoll(FString::Printf(TEXT("GRIFF Abstand zur Hand hoechstens: Ritter %.1f cm, Koenig %.1f cm"), Ritter->GriffWeit, Koenig->GriffWeit)); Bilder(AN[int32(Ablauf)]); FString T = FString::Printf(TEXT("ENDE Tode %d, Treffer erhalten %d, geblockt %d, pariert %d, ausgewichen %d, Gegenschlaege nach Rolle %d/%d, besiegt %d | Angriffe (Zahl/Treffer):"), TestTode, TestTreffer, TestSchlag, TestParade, TestRolle, TestNachTreffer, TestNach, Stand->bKoenigBesiegt); for (const auto& P : TestAngriffe) T += FString::Printf(TEXT(" %d:%d/%d"), P.Key, P.Value.X, P.Value.Y); Protokoll(T); FPlatformMisc::RequestExit(false); }
 }
 
 FWREingabe AWRKampfmodus::Bot(float D)
@@ -43,6 +45,7 @@ FWREingabe AWRKampfmodus::Bot(float D)
 	case EAblauf::Verloren: if (AblaufUhr > 5.6f && Warte < 0) { X.bOk = true; Warte = 1; } break;
 	case EAblauf::Kampf:
 	{
+		if (BotArt == TEXT("rolle")) return RollBot(D);
 		const float d = FVector::Dist2D(S.P, K.P); if (!bZiel && Warte < 0) { X.bZiel = true; Warte = .5f; } if (TestNur >= 0 && Phase == 2) { if (d < 750 && KZ != EKo::Angriff) { X.Lauf = FVector2D(.35, -1); X.bSprint = true; } break; } if (bTod) { if (d > 260) Hin(K.P); X.bBlock = Versuche == 2; break; }
 		// Gefahr erkennen wie ein geuebter Spieler: kurz vor dem Schlag ausweichen, parieren oder blocken
 		float Bis = 9; bool bPar = false; static const uint8 Par[10] = { 1, 0, 3, 1, 1, 0, 0, 0, 0, 7 }; if (KZ == EKo::Angriff && Angriff >= 0) { const TArray<FVector2f>& F = AWRFigur::Clip(K.Akt).Fenster; for (int32 i = 0; i < F.Num(); ++i) if (K.T < F[i].X) { Bis = (F[i].X - K.T) / K.Rate; bPar = (Par[Angriff] >> i) & 1; break; } }
@@ -58,6 +61,25 @@ FWREingabe AWRKampfmodus::Bot(float D)
 	default: break;
 	}
 	return X;
+}
+
+/** Verteidigt sich nur mit der Rolle, mit menschlich ungenauem Zeitpunkt und wechselnder Richtung, und schlaegt nach dem letzten Schlag sofort zurueck. */
+FWREingabe AWRKampfmodus::RollBot(float D)
+{
+	FWREingabe X; static float Warte = 0, Vorlauf = .14f; static int32 Richtung = 0, Gerollt = -1, LetzterGang = -1; static bool bGegen = false; Warte -= D;
+	const float d = FVector::Dist2D(S.P, K.P); if (!bZiel) { if (Warte < 0) { X.bZiel = true; Warte = .5f; } return X; }
+	auto Rolle = [&] { static const FVector2D R[4] = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { -.7, .7 } }; X.Lauf = R[Richtung++ % 4]; X.bAusweich = true; };
+	if (Welle.bAn && FVector::Dist2D(Welle.P, S.P) < 300 && Warte < 0) { Rolle(); Warte = .5f; return X; }
+	if (Ring.bAn && FVector::Dist2D(S.P, Ring.P) > Ring.R && FVector::Dist2D(S.P, Ring.P) - Ring.R < Ring.Tempo * .16f && Warte < 0) { Rolle(); Warte = .5f; return X; }
+	if (KZ == EKo::Angriff && Angriff >= 0)
+	{
+		if (K.Schnitt != LetzterGang) { LetzterGang = K.Schnitt; Gerollt = -1; }
+		const TArray<FVector2f>& F = AWRFigur::Clip(K.Akt).Fenster; int32 i = 0; while (i < F.Num() && (K.T >= F[i].X || Gerollt >= i)) ++i;
+		if (i < F.Num()) { float Bis = 0; for (float t = K.T; t < F[i].X && Bis < 1; Bis += 1 / 120.f) t += KoenigRate(t) / 120; if (Bis <= Vorlauf && d < 700) { Rolle(); Gerollt = i; Vorlauf = FMath::FRandRange(.08f, .20f); bGegen = i == F.Num() - 1; } else if (d > 300 && Bis > .5f) X.Lauf = FVector2D(0, 1); return X; }
+		if (bGegen && Gerollt == F.Num() - 1 && K.T > F.Last().Y - .1f) { X.bLeicht = true; bGegen = false; }
+		return X;
+	}
+	if (d > 230) X.Lauf = FVector2D(0, 1); else if (TestNur >= 6 && Phase == 1 && Warte < 0) { X.bLeicht = true; Warte = .3f; } return X;
 }
 
 /** Misst, bei welchem Abstand jeder Schlag des Koenigs einen stehenden Spieler trifft: kleinster Abstand Klinge zu Koerperachse in cm, dazu Hoehe der Spitze. */

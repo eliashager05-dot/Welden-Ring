@@ -80,6 +80,7 @@ private:
 	void Vor(FKoerper& X, float H, float Mass);
 	void Drehe(FKoerper& X, float Ziel, float Grad);
 	bool Nimm(float Kosten);
+	float KoenigRate(float T) const;
 	void Greife(int32 Nr); // Angriff des Koenigs beginnen
 	enum class EErgebnis : uint8 { Verfehlt, Block, Parade, Treffer };
 	EErgebnis TriffSpieler(float Schaden, float Feuer, float Kraft, bool bParierbar, const FVector& Von, const FVector& Punkt, bool bKurz = false);
@@ -101,6 +102,7 @@ private:
 	FString Slot; float Rest = 0, Stopp = 0, Zeitlupe = 1, Beben = 0;
 	// Spieler
 	FWREingabe E; EWunsch Wunsch = EWunsch::Nichts; float WunschAlter = 9, AusPause = 0, Laden = 0, LeerDruck = 0, BlockZeit = 0, BlockGewicht = 0, SchrittWeg = 0, HeilRest = 0, LaufTempo = 0; bool bBlock = false, bLeerGehalten = false, bGeheilt = false, bRennt = false, bAngriffFrei = true, bAufgeladen = false; FVector2D LaufWelt = FVector2D::ZeroVector; float LaufWinkel = 0;
+	float SeitRolle = 9, SatzRest = 0, NachAb = 0; bool bNachRolle = false; // Nachsetzen nach dem Ausweichen
 	// Koenig
 	int32 Angriff = -1, Letzter = -1, Vorletzter = -1; float Geduld = 1, Seite = 1, SeiteUhr = 0, Anlauf = 0, KoenigTempo = 0, Glut = 5, KSchritt = 0, WenigNah = 0; TArray<float> Abkling; FVector SprungZiel = FVector::ZeroVector; bool bWellen = false, bLandung = false; FVector2D KLauf = FVector2D::ZeroVector;
 	struct FWelle { bool bAn = false, bGetroffen = false; FVector P, R; float Weg = 0; } Welle;
@@ -109,7 +111,8 @@ private:
 	float KGier = 0, KNick = -8, KWeite = 420, KWeiteSoll = 420, KFov = 72; FVector KFokus = FVector::ZeroVector, KOrt = FVector::ZeroVector; FRotator KDreh = FRotator::ZeroRotator; float Film = 0; FVector FilmOrt = FVector::ZeroVector, FilmBlick = FVector::ZeroVector;
 	bool bVersuchGesehen = false, bUebersprungen = false, bSiegLohn = false; float LebtAscheUhr = 0;
 	// Test
-	FString TestOrdner, BotArt; float TestUhr = 0, FotoUhr = 0; int32 FotoNr = 0, TestTreffer = 0, TestSchlag = 0, TestParade = 0, TestRolle = 0, TestTode = 0, BotLauf = 0; double TestBild = 0; TArray<float> BildZeiten; EAblauf TestAlt = EAblauf::Einblenden; EKo TestKo = EKo::Schlaf; TMap<int32, FIntPoint> TestAngriffe;
+	FString TestOrdner, BotArt; float TestUhr = 0, FotoUhr = 0; int32 FotoNr = 0, TestTreffer = 0, TestSchlag = 0, TestParade = 0, TestRolle = 0, TestTode = 0, TestNach = 0, TestNachTreffer = 0, BotLauf = 0; double TestBild = 0; TArray<float> BildZeiten; EAblauf TestAlt = EAblauf::Einblenden; EKo TestKo = EKo::Schlaf; TMap<int32, FIntPoint> TestAngriffe;
+	FWREingabe RollBot(float D);
 	void Reichweiten();
 	void Protokoll(const FString& T); void Foto(const FString& N);
 };

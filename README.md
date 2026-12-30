@@ -56,6 +56,12 @@ Kniet der König nach gebrochener Haltung, löst ein leichter Angriff von vorn d
 
 `Werkzeuge/bau/anim.py R|K` rechnet alle Bewegungen, `gelenke.py R|K` misst jedes Gelenk gegen die Bereiche eines Menschen (Quellen stehen oben in der Datei). Armlöser, Beine und Wirbelsäule weichen aus, bevor ein Gelenk über seinen Bereich müsste. Die Lage des Griffs steht in der Knochenspur `weapon_r` (der Knochen fehlt im Körpernetz, `WRAnim.cpp` blendet ihn deshalb selbst), damit der Griff schräg in der Faust liegen kann. Ins Spiel: `WR_TEIL=anim sh ue.sh einbau.py`.
 
+## Ausweichen und Kombos
+
+Die Werte stehen in `WRKampfmodus.cpp` unter „Ausweichen und Nachsetzen“: Unverwundbarkeit der Rolle, ab wann weitergerollt oder zugeschlagen werden darf, der Schritt zum anvisierten König beim leichten Angriff (nach einer Rolle weiter als sonst) und `KomboAbstand`, der Mindestabstand zwischen zwei Schlägen in Dreifach und Hinrichtung. `KoenigRate` verlangsamt dafür nur das Ausholen, nicht den Schlag.
+
+`Werkzeuge/rolltest.ps1 -Exe <Spiel>/WeldenRing.exe` prüft das ohne Fenster und schneller als in Echtzeit: Ein Testspieler rollt nur und schlägt nach dem letzten Schlag zurück. Im Protokoll steht, wie viele Schläge trafen und ob der Gegenschlag ankam.
+
 ## Stimme des Königs
 
 Vladek sagt im Kampf alle 10 Sekunden eine Zeile, erst alle sechs der Reihe nach, danach zufällig (`AWRKampfmodus::Rede`). Rohfassung: Windows-Stimme Stefan über `Werkzeuge/bau/stimme_roh.ps1`; `stimme.py` macht sie tief. Ins Spiel: `WR_TEIL=ton WR_NUR=S_Vladek1,… sh ue.sh einbau.py`.
