@@ -1,4 +1,4 @@
-// Selbsttest: -WRKampf=Ordner -WRBot=sieg|tod|bilder spielt ohne Eingaben, macht Bilder und schreibt ein Protokoll.
+// Selbsttest: -WRKampf=Ordner -WRBot=sieg|tod|anzeige spielt ohne Eingaben, macht Bilder und schreibt ein Protokoll.
 #include "WRKampfmodus.h"
 #include "WRSpielstand.h"
 #include "HAL/FileManager.h"
@@ -15,6 +15,12 @@ void AWRKampfmodus::TestSchritt(float D)
 {
 	if (BotArt == TEXT("reich")) { Reichweiten(); BotArt = TEXT("sieg"); FPlatformMisc::RequestExit(false); return; }
 	if (!bGeladen) return;
+	if (BotArt == TEXT("anzeige")) // zeigt jeden Zustand der Anzeige einmal
+	{
+		const float Vorher = TestUhr; TestUhr += D; auto Bei = [&](float T) { return TestUhr >= T && Vorher < T; }; if (TestUhr > 8) { S.Leben = 620; SpurLeben = 760; Mana = 45; Ausdauer = 50; } if (TestUhr > 13) { S.Leben = SpurLeben = 180; Mana = 0; Ausdauer = 8; }
+		if (Bei(10)) bTestZweihand = true; if (Bei(13)) { bTestZweihand = false; Ritter->SetzeHandAb(true); Flaschen = 0; }
+		if (Bei(7.5f)) Foto(TEXT("voll")); if (Bei(9.5f)) Foto(TEXT("halb")); if (Bei(12)) Foto(TEXT("zweihand")); if (Bei(15)) Foto(TEXT("ohneHand")); if (Bei(17)) { Protokoll(TEXT("ENDE Anzeige")); FPlatformMisc::RequestExit(false); } return;
+	}
 	Ritter->PruefeGriff(); Koenig->PruefeGriff(); // hier, weil Knochen und Teile des letzten Bildes jetzt beide fertig sind
 	if (BotArt == TEXT("rolle")) { FApp::SetBenchmarking(true); FApp::SetUseFixedTimeStep(true); FApp::SetFixedDeltaTime(1 / 60.); if (S.Leben < 400 && S.Leben > 0) S.Leben = S.LebenMax; if (TestNur >= 0 && Phase >= (TestNur >= 6 ? 2 : 1)) K.Leben = FMath::Max(K.Leben, K.LebenMax * (Phase == 1 ? .9f : .4f)); } // rechnet schneller als echt, niemand stirbt
 	TestUhr += D; FotoUhr += D; const double J = FPlatformTime::Seconds(); if (TestBild > 0 && !bPause && FotoUhr > .35f) BildZeiten.Add(float(J - TestBild)); TestBild = J;
@@ -29,7 +35,7 @@ void AWRKampfmodus::TestSchritt(float D)
 
 FWREingabe AWRKampfmodus::Bot(float D)
 {
-	FWREingabe X; static float Warte = 0; Warte -= D;
+	FWREingabe X; static float Warte = 0; Warte -= D; if (BotArt == TEXT("anzeige")) return X; // steht still
 	if (BotArt == TEXT("titel")) { X.bPause = TestUhr >= 2 && TestUhr - D < 2; X.bHoch = TestUhr >= 3 && TestUhr - D < 3; X.bOk = TestUhr >= 4 && TestUhr - D < 4; return X; } // zurueck zum Titelbild
 	if (BotArt == TEXT("pause") && TestUhr < 9.5f) // zuerst das Pausenmenue durchgehen
 	{
