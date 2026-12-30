@@ -1,4 +1,4 @@
-"""Bringt Netze, Bilder, Materialien und Bewegungen nach Unreal. Umgebung WR_TEIL: bilder,material,netze,anim,ton (Vorgabe alles)"""
+"""Bringt Netze, Bilder, Materialien und Bewegungen nach Unreal. Umgebung WR_TEIL: bilder,material,hub,netze,drache,anim,ton (hub und drache nur auf Wunsch)"""
 import unreal, os, json, glob, time
 B = 'D:/WeldenRing_Cache/bau/'; W = '/Game/WR/Welt'; AT = unreal.AssetToolsHelpers.get_asset_tools(); EL = unreal.EditorAssetLibrary; ML = unreal.MaterialEditingLibrary
 TEIL = os.environ.get('WR_TEIL', 'bilder,material,netze,anim,ton').split(','); NUR = [x for x in os.environ.get('WR_NUR', '').split(',') if x]; T0 = time.time()
@@ -132,13 +132,27 @@ float3 S=normalize(Sonne.xyz); float s=saturate(dot(d,S)); float3 t=lerp(float3(
     sage('Materialien fertig')
 SLOT = dict(Stein='MI_Stein', Metall='MI_Metall', Gold='MI_Gold', Glut='MI_Glut', Wachs='MI_Wachs', Knochen='MI_Knochen', Stoff='MI_Banner', Holz='MI_Holz', Leder='MI_R_Leder', Kette='MI_R_Kette')
 SONDER = {'Glas_Saal': 'MI_Glas_Saal', 'Glas_Gruft': 'MI_Glas_Gruft', 'Glas_Rose': 'MI_Glas_Rose', 'Nebelwand': 'M_Nebelwand', 'Gelaende': 'MI_Erde', 'Grasbueschel': 'M_Gras', 'Spinnweb': 'MI_Web'}
+if 'hub' in TEIL: # Ringhort, Vorderhof und Drache; einzeln, damit die uebrigen Materialien unberuehrt bleiben
+    S3 = lambda n: dict(Farbe=f'T_{n}_D', Normale=f'T_{n}_N', Maske=f'T_{n}_M'); F = 'M_Flaeche'; bew = dict(Bewegt=1, Streuung=.5, Grossraum=.7)
+    abl('MI_Hub', F, S3('Stein'), Ton=(.27, .28, .29, 1), Kante=.8, Kantenfarbe=(.36, .36, .34, 1)); abl('MI_HubBoden', F, S3('Stein'), Ton=(.24, .25, .27, 1), Nass=.95, Kante=.6); abl('MI_HubGold', F, S3('Metall'), Ton=(.50, .32, .11, 1), Kantenfarbe=(.95, .66, .26, 1), Kantenmetall=1, Kante=1., Rauheit=.9); abl('MI_HubGlut', F, S3('Stein'), Ton=(.12, .08, .07, 1), Glut=7., Glutfarbe=(1, .36, .06, 1)); abl('MI_Pfeiler', F, S3('Stein'), Ton=(.055, .055, .06, 1), Kante=.9, Kantenfarbe=(.22, .21, .2, 1), Rauheit=.75)
+    abl('MI_Wasser', F, S3('Stein'), Ton=(.008, .010, .012, 1), Rauheit=.05, Normalkraft=.02, Streuung=0., Ritze=0., Grossraum=0., Kante=0.); abl('MI_Verband', F, S3('Stoff'), Ton=(.42, .20, .15, 1), **bew)
+    abl('MI_D_Haut', F, S3('Leder'), Ton=(.13, .12, .13, 1), Kante=.8, Kantenfarbe=(.24, .20, .18, 1), Rauheit=.8, Kacheln=1.5, Normalkraft=1.5, **bew); abl('MI_D_Flughaut', F, S3('Leder'), Ton=(.26, .075, .05, 1), Kante=.6, Kantenfarbe=(.10, .05, .045, 1), **bew); abl('MI_D_Horn', F, S3('Stein'), Ton=(.42, .37, .29, 1), Kacheln=2., **bew); abl('MI_D_Glut', F, S3('Stein'), Ton=(.1, .06, .04, 1), Glut=16., Glutfarbe=(1, .34, .05, 1), **bew)
+    # Schwebende Zeichenkreise. Werte je Karte: 0 Samen, 1 Helligkeit
+    m = Mat('M_Zeichen', two_sided=True, blend_mode=unreal.BlendMode.BLEND_ADDITIVE, shading_model=unreal.MaterialShadingModel.MSM_UNLIT); uv = m.e('TextureCoordinate')
+    c = m.hlsl(RAUSCH + '''float2 p=UV*2-1; float r=length(p); float z=Samen; float h0=R.h(float2(z,1)),h1=R.h(float2(z,2)),h2=R.h(float2(z,3)); float a=atan2(p.y,p.x)+T*(h0-.5)*.12+z*2.4; p=r*float2(cos(a),sin(a)); float v=0; float w=max(fwidth(r)*1.2,.0045);
+#define LI(d) (smoothstep(w,0,abs(d))+.0016/(abs(d)+.012))
+float luecke=smoothstep(.16,.20,abs(frac(a/6.2832+h1)-.5)*6.2832); v+=LI(r-.95)*luecke+.7*LI(r-.915); v+=.8*LI(r-.77);
+float n=26+floor(h2*22); float u=(frac(a/6.2832)*n); float i=floor(u); float2 q=float2(frac(u)-.5,(r-.843)/.06); float s=0; if(abs(q.y)<1.&&abs(q.x)<.40){ float k1=R.h(float2(i,z+7)),k2=R.h(float2(i,z+13)),k3=R.h(float2(i,z+19)); float b=.09; s+=smoothstep(b,0,abs(q.x-(k1-.5)*.4))*step(k3,.85); s+=smoothstep(b*1.6,0,abs(q.y-(k2-.5)*1.5)); if(k3>.4) s+=smoothstep(b*1.4,0,abs(q.y-q.x*3.2*(k1>.5?1:-1))); if(k2>.6) s+=smoothstep(b*1.4,0,abs(length(q*float2(2.,.8))-.5)); } v+=s*.9;
+float m=3+floor(h0*4); float se=6.2832/m; float an=(frac(a/se)-.5)*se; float2 o=r*float2(cos(an),sin(an)); float d=length(o-float2(.60,0)); v+=LI(d-.155)+.6*LI(d-.115); v+=.7*LI(o.x-.60*cos(se*.5))*step(r,.60)*step(.155,d); if(h1>.45) v+=.8*LI(r-.36)*luecke; if(h2>.5) v+=.6*(LI(o.y)*step(r,.445)); v*=step(r,.985);
+v*=.55+.45*R.f(p*3+z,3)+.15*sin(T*.9+z*5); return Farbe.rgb*max(v,0)*Hell*Da;''', dict(UV=uv, T=m.e('Time'), Samen=m.e('PerInstanceCustomData', data_index=0, const_default_value=1.), Hell=m.e('PerInstanceCustomData', data_index=1, const_default_value=1.), Da=m.z('Da', 1), Farbe=m.f('Farbe', 1, .50, .12, 1)), 'float3'); m.an(c, 'EMISSIVE_COLOR'); m.fertig('INSTANCED_STATIC_MESHES')
+SLOT_HUB = dict(Stein='MI_Hub', Gold='MI_HubGold', Glut='MI_HubGlut')
 if 'netze' in TEIL:
     op = unreal.FbxImportUI(); op.import_mesh = True; op.import_as_skeletal = False; op.import_materials = False; op.import_textures = False; op.import_animations = False; op.automated_import_should_detect_type = False; op.mesh_type_to_import = unreal.FBXImportType.FBXIT_STATIC_MESH; d = op.static_mesh_import_data
     for k, v in dict(combine_meshes=True, convert_scene=True, force_front_x_axis=False, import_uniform_scale=100., auto_generate_collision=False, generate_lightmap_u_vs=False, build_nanite=True, vertex_color_import_option=unreal.VertexColorImportOption.REPLACE, normal_import_method=unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS, remove_degenerates=False).items():
         try: d.set_editor_property(k, v)
         except Exception as x: sage('Hinweis', k, str(x)[:80])
     fehlt = []
-    for f in sorted(glob.glob(B + 'fbx/*.fbx')):
+    for f in sorted(glob.glob(B + 'fbx/SM_*.fbx')):
         n = os.path.basename(f)[:-4]; k = n[3:]
         if NUR and k not in NUR: continue
         a = lade(f, W + '/Netze', n, op, unreal.FbxFactory())
@@ -149,11 +163,19 @@ if 'netze' in TEIL:
             if o == 'Stein' and k.startswith('Boden_'): mi = 'MI_Boden'
             if o == 'Stein' and k in ('Ornament', 'Torrahmen', 'Thron', 'Altar', 'Sarkophag'): mi = 'MI_Prunk'
             if fig: mi = f'MI_{p}_{o}' if o in ('Metall', 'Gold', 'Leder', 'Kette', 'Stoff') else 'MI_K_Glut' if o == 'Glut' else mi
+            if k[:4] == 'Hub_': mi = 'MI_Wasser' if k == 'Hub_Wasser' else 'MI_HubBoden' if o == 'Stein' and k in ('Hub_Boden', 'Hub_Becken') else 'MI_Pfeiler' if o == 'Stein' and k == 'Hub_Pfeiler' else SLOT_HUB.get(o, mi)
+            if k in ('Stumpf', 'Handschuh'): mi = dict(Stoff='MI_Verband', Metall='MI_R_Metall', Glut='MI_HubGlut')[o]
             if o == 'Metall' and 'chwert' in k: mi = f'MI_{p}_Klinge'
             if o == 'Glut' and k in ('Feuerschale', 'Wandfackel', 'Aschealtar'): mi = 'MI_Asche'
             s.set_editor_property('material_interface', unreal.load_asset(f'{W}/Mat/{mi}')); neu.append(s)
         a.set_editor_property('static_materials', neu); ns = a.get_editor_property('nanite_settings'); ns.set_editor_property('enabled', k not in ('Nebelwand', 'Banner', 'Flasche') and not k.startswith('Glas_')); a.set_editor_property('nanite_settings', ns); EL.save_loaded_asset(a); b = a.get_bounding_box(); sage(n, [str(x.get_editor_property('material_slot_name')) for x in neu], [round(x) for x in (b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z)])
     sage('Netze fertig, Fehler:', fehlt)
+if 'drache' in TEIL:
+    op = unreal.FbxImportUI(); op.import_mesh = True; op.import_as_skeletal = True; op.import_materials = False; op.import_textures = False; op.import_animations = False; op.create_physics_asset = False; op.automated_import_should_detect_type = False; op.mesh_type_to_import = unreal.FBXImportType.FBXIT_SKELETAL_MESH; d = op.skeletal_mesh_import_data
+    for k, v in dict(convert_scene=True, force_front_x_axis=False, import_uniform_scale=1., vertex_color_import_option=unreal.VertexColorImportOption.REPLACE, normal_import_method=unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS).items(): d.set_editor_property(k, v)
+    a = lade(B + 'fbx/SKM_Drache.fbx', W + '/Drache', 'SKM_Drache', op, unreal.FbxFactory()); neu = []
+    for s in a.get_editor_property('materials'): o = str(s.get_editor_property('material_slot_name')).split('.')[0]; s.set_editor_property('material_interface', unreal.load_asset(f'{W}/Mat/MI_D_{o}')); neu.append(s); sage('Drache', o)
+    a.set_editor_property('materials', neu); EL.save_loaded_asset(a); EL.save_loaded_asset(a.get_editor_property('skeleton')); b = a.get_bounds(); sage('Drache Mitte', b.origin, 'halbe Groesse', b.box_extent, a.get_editor_property('skeleton').get_name())
 if 'anim' in TEIL:
     sk = unreal.load_asset('/Game/Characters/Mannequins/Meshes/SK_Mannequin'); me = unreal.load_asset('/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple'); REF = json.load(open(B + 'skelett.json'))['ref']
     for wer in 'RK':

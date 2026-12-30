@@ -31,7 +31,8 @@ Kniet der König nach gebrochener Haltung, löst ein leichter Angriff von vorn d
 | `Source/WeldenRing/WRSpielmodus.cpp` | Musik mit Überblendung vom Ende in den Anfang, Testlauf |
 | `Source/WeldenRing/WRSpielstand.*` | Spielstände und Einstellungen |
 | `Source/WeldenRing/WRKampfmodus.*` | Spielablauf, Spieler, König, Treffer, Kamera. Alle Kampfwerte stehen oben in der cpp |
-| `Source/WeldenRing/WRWelt.*` | Gruft, Kathedrale, Tal, Licht, Nebel, feste Hindernisse |
+| `Source/WeldenRing/WRWelt.*` | Gruft, Kathedrale, Vorderhof, Ringhort (Hub), Licht, Nebel, feste Hindernisse |
+| `Source/WeldenRing/WRDrache.*` | der Drache: Flügel, Hals, Schwanz und Krallen bewegt das Programm |
 | `Source/WeldenRing/WRFigur.*`, `WRAnim.*` | Ritter und König mit Rüstung, Umhang, Klinge |
 | `Source/WeldenRing/WREffekte.*`, `WRTon.*` | Teilchen, Lichtblitze, Klänge, Musik |
 | `Source/WeldenRing/WRAnzeige.*` | Balken, Hinweise, Tod, Sieg, Pause |
@@ -62,13 +63,19 @@ Die Werte stehen in `WRKampfmodus.cpp` unter „Ausweichen und Nachsetzen“: Un
 
 `Werkzeuge/rolltest.ps1 -Exe <Spiel>/WeldenRing.exe` prüft das ohne Fenster und schneller als in Echtzeit: Ein Testspieler rollt nur und schlägt nach dem letzten Schlag zurück. Im Protokoll steht, wie viele Schläge trafen und ob der Gegenschlag ankam.
 
+## Nach dem Kampf: Vorderhof, Drache, Ringhort
+
+Ob Sieg oder Niederlage, danach läuft dieselbe Zwischenszene (`AWRKampfmodus::RegieSchritt`, alle Zeiten stehen in `namespace RG`): Vladek schlägt dem Ritter die linke Hand ab und schleudert ihn durch das Tor in den Vorderhof. Als er zum letzten Hieb ausholt, greift der Drache den Ritter und trägt ihn in den Ringhort. Nach einem Sieg steht Vladek wieder auf, weil ihn der gebrochene Eid nicht sterben lässt. Der Spielstand merkt sich das (`bHandVerloren`) und beginnt fortan im Ringhort. Am Schrein links vor dem Startpunkt lässt sich der Kampf in der Erinnerung wiederholen, dort noch mit beiden Händen. Wer die Szene schon kennt, überspringt sie mit E.
+
+`Werkzeuge/bau/ringhort.py` baut Halle, Hofmauer und Hand, `drache.py` den Drachen samt Knochen. Ins Spiel: `WR_TEIL=hub,netze,drache sh ue.sh einbau.py`. Die Maße der Halle stehen in `ringhort.py` und gleich noch einmal in `namespace RH` in `WRWelt.cpp`.
+
 ## Stimme des Königs
 
 Vladek sagt im Kampf alle 10 Sekunden eine Zeile, erst alle sechs der Reihe nach, danach zufällig (`AWRKampfmodus::Rede`). Rohfassung: Windows-Stimme Stefan über `Werkzeuge/bau/stimme_roh.ps1`; `stimme.py` macht sie tief. Ins Spiel: `WR_TEIL=ton WR_NUR=S_Vladek1,… sh ue.sh einbau.py`.
 
 ## Selbsttest des Kampfes
 
-`WeldenRing-Win64-Shipping.exe -WRTest=D:/Ordner/m -WRWeiter -WRKampf=D:/Ordner -WRBot=sieg` (die fertige Fassung ignoriert Kartenangaben, der Test geht deshalb durch das Menü) spielt ohne Eingaben, macht Bilder und schreibt `protokoll.txt`. `-WRBot=tod` prüft Niederlage und Neustart, `-WRBot=reich` misst die Reichweite jedes Schlags. `-WRMal=3` verdreifacht den Schaden, damit der Sieg schneller kommt. `-WRNur=7` lässt den König in Phase 2 nur einen Angriff zeigen (6 Flammenwelle, 7 Sprung), `-WRBot=tal` beginnt nach dem Sieg und geht das Pausenmenü durch, `-WRBot=titel` kehrt zum Titelbild zurück, `-WROhneBild` misst die Bildrate ohne Aufnahmen.
+`WeldenRing-Win64-Shipping.exe -WRTest=D:/Ordner/m -WRWeiter -WRKampf=D:/Ordner -WRBot=sieg` (die fertige Fassung ignoriert Kartenangaben, der Test geht deshalb durch das Menü) spielt ohne Eingaben, macht Bilder und schreibt `protokoll.txt`. `-WRBot=tod` prüft Niederlage, Zwischenszene und den Neustart aus dem Ringhort, `-WRBot=reich` misst die Reichweite jedes Schlags. `-WRMal=3` verdreifacht den Schaden, damit der Sieg schneller kommt. `-WRNur=7` lässt den König in Phase 2 nur einen Angriff zeigen (6 Flammenwelle, 7 Sprung), `-WRBot=hub` beginnt im Ringhort und läuft ihn einmal ab, `-WRBot=pause` geht das Pausenmenü durch, `-WRBot=titel` kehrt zum Titelbild zurück, `-WROhneBild` misst die Bildrate ohne Aufnahmen.
 
 ## Offen
 

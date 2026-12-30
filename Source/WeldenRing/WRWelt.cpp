@@ -5,6 +5,7 @@
 #include "Components/PointLightComponent.h"
 #include "Components/PostProcessComponent.h"
 #include "Components/SkyLightComponent.h"
+#include "Components/SpotLightComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/ConstructorHelpers.h"
@@ -161,12 +162,14 @@ void AWRWelt::Baue()
 	for (const FVector& O : { FVector(5355, 1400, 90), FVector(6155, 1400, 90), FVector(6955, 1400, 90), FVector(7755, 1400, 90), FVector(5355, -1400, 90), FVector(6955, -1400, 90) }) Licht(O, Kerze, 14, 700, false, 40);
 	for (int32 s = -1; s <= 1; s += 2) Fluegel.Add(Einzeln(TEXT("Torfluegel"), FVector(SaalEnde + 26, s * 252, 0), 0, FVector(1, -s, 1)));
 
-	// ---- Tal hinter dem Thron ----
+	// ---- Landschaft hinter dem Thron ----
 	S(TEXT("Boden_A"), FVector(8540, 0, -1)); S(TEXT("Gelaende"), FVector(8900, 0, -8));
-	{ UStaticMeshComponent* Ri = Einzeln(TEXT("Riesenring"), FVector(44000, 600, 2900), 88, FVector(1.15f)); Ri->AddLocalRotation(FRotator(150, 0, 0)); for (int32 i = 0; i < Ri->GetNumMaterials(); ++i) if (Ri->GetMaterialSlotNames()[i].ToString().StartsWith(TEXT("Glut"))) Ri->CreateDynamicMaterialInstance(i)->SetScalarParameterValue(TEXT("Glut"), 45); } S(TEXT("Ruinenbogen"), FVector(10350, -560, -120), 90, FVector(1.4f)); Hindernis(FVector(10350, -480, 0), 95, 900); Hindernis(FVector(10350, 480, 0), 95, 900); S(TEXT("Ruinenbogen"), FVector(13600, 1500, -300), 105, FVector(1.4f)); S(TEXT("Ruinenbogen"), FVector(17000, -2600, -500), 60, FVector(1.8f));
-	for (int32 i = 0; i < 16; ++i) S(TEXT("Baum"), FVector(R(9800, 21000), (i % 2 ? 1 : -1) * R(600, 4200), -60 - i * 12), R(0, 360), FVector(R(.9f, 1.8f)));
+	{ UStaticMeshComponent* Ri = Einzeln(TEXT("Riesenring"), FVector(44000, 600, 2900), 88, FVector(1.15f)); Ri->AddLocalRotation(FRotator(150, 0, 0)); for (int32 i = 0; i < Ri->GetNumMaterials(); ++i) if (Ri->GetMaterialSlotNames()[i].ToString().StartsWith(TEXT("Glut"))) Ri->CreateDynamicMaterialInstance(i)->SetScalarParameterValue(TEXT("Glut"), 45); } S(TEXT("Ruinenbogen"), FVector(12050, -560, -120), 90, FVector(1.4f)); S(TEXT("Ruinenbogen"), FVector(13600, 1500, -300), 105, FVector(1.4f)); S(TEXT("Ruinenbogen"), FVector(17000, -2600, -500), 60, FVector(1.8f));
+	for (int32 i = 0; i < 16; ++i) S(TEXT("Baum"), FVector(R(12800, 21000), (i % 2 ? 1 : -1) * R(600, 4200), -60 - i * 12), R(0, 360), FVector(R(.9f, 1.8f)));
 	for (int32 i = 0; i < 9; ++i) S(TEXT("Fels"), FVector(R(12000, 25000), (i % 2 ? 1 : -1) * R(2600, 7600), -500), R(0, 360), FVector(R(.8f, 2.2f)));
-	for (int32 i = 0; i < 1500; ++i) { const float X = R(9000, 13500), Y = R(-1500, 1500); S(TEXT("Grasbueschel"), FVector(X, Y, Bodenhoehe(FVector(X, Y, 0), EOrt::Tal) - 4), R(0, 360), FVector(R(.9f, 1.7f))); }
+	for (int32 i = 0; i < 1500; ++i) { const float X = R(8950, 13500), Y = R(-1500, 1500); if (X < 11000 && FMath::Abs(Y) < 1000 && Z.FRand() < .82f) continue; S(TEXT("Grasbueschel"), FVector(X, Y, -4), R(0, 360), FVector(R(.9f, 1.7f))); }
+
+	BaueHof(); BaueHub();
 
 	// ---- Licht und Luft ----
 	Himmel = NewObject<UStaticMeshComponent>(this); Himmel->SetStaticMesh(Kugel); Himmel->SetCollisionEnabled(ECollisionEnabled::NoCollision); Himmel->SetCastShadow(false); Himmel->bAffectDistanceFieldLighting = false; Himmel->SetupAttachment(RootComponent); Himmel->SetRelativeScale3D(FVector(3000)); Himmel->SetRelativeLocation(FVector(6000, 0, 0)); Himmel->RegisterComponent(); Himmel->SetMaterial(0, Mat(TEXT("M_Himmel"))); HimmelMat = Himmel->CreateDynamicMaterialInstance(0);
@@ -196,6 +199,12 @@ void AWRWelt::Schritt(float D, const FVector& Kamera)
 		Fluegel[0]->SetRelativeRotation(FRotator(0, FMath::Lerp(-84.f, 90.f, TorZu), 0)); Fluegel[1]->SetRelativeRotation(FRotator(0, FMath::Lerp(84.f, -90.f, TorZu), 0));
 		Fluegel[2]->SetRelativeRotation(FRotator(0, FMath::Lerp(90.f, 6.f, AusgangAuf), 0)); Fluegel[3]->SetRelativeRotation(FRotator(0, FMath::Lerp(-90.f, -6.f, AusgangAuf), 0));
 	}
+	for (USpotLightComponent* L : Strahlen) L->SetVisibility(bHub);
+	if (bHub) // geschlossene Halle: kuehle Lichtschaechte von oben, warmes Kerzenlicht unten
+	{
+		HimmelMat->SetScalarParameterValue(TEXT("Tag"), 0); HimmelMat->SetScalarParameterValue(TEXT("Hell"), .30f); Himmelslicht->SetIntensity(.25f); Mond->SetIntensity(0); Mond->SetVolumetricScatteringIntensity(0);
+		Dunst->SetFogDensity(.012f); Dunst->SetSecondFogDensity(.10f); Dunst->SetFogInscatteringColor(FLinearColor(.003f, .009f, .010f)); return;
+	}
 	HimmelMat->SetScalarParameterValue(TEXT("Tag"), Tag); HimmelMat->SetScalarParameterValue(TEXT("Hell"), FMath::Lerp(.30f, .42f, Tag)); Himmelslicht->SetIntensity(FMath::Lerp(3.f, 1.f, Tag));
 	Dunst->SetFogDensity(FMath::Lerp(.018f, .0024f, Tag)); Dunst->SetSecondFogDensity(FMath::Lerp(.09f, .03f, Tag));
 	// Nach dem Sieg versinkt der Thron und gibt den Weg zum Tor frei
@@ -206,12 +215,97 @@ void AWRWelt::Schritt(float D, const FVector& Kamera)
 }
 void AWRWelt::Nebel(float St, float Auf, float Da, float HY, float HZ) { NebelMat->SetScalarParameterValue(TEXT("Hell"), .27f); NebelMat->SetScalarParameterValue(TEXT("Stoss"), St); NebelMat->SetScalarParameterValue(TEXT("Auf"), Auf); NebelMat->SetScalarParameterValue(TEXT("Da"), Da); NebelMat->SetScalarParameterValue(TEXT("HandX"), HY / 100); NebelMat->SetScalarParameterValue(TEXT("HandY"), 4.05f - HZ / 100); Wand->SetVisibility(Da > .01f); }
 
+// ---------------------------------------------------------------- Vorderhof
+/** Hof vor der Kathedrale: Mauern, Platten und Statuen im Gras. Nur Kulisse der Zwischenszene. */
+void AWRWelt::BaueHof()
+{
+	FRandomStream Z(5);
+	for (int32 i = 0; i < 4; ++i) for (int32 s = -1; s <= 1; ++s) if (s == 0 || Z.FRand() < .6f) S(i % 2 ? TEXT("Boden_B") : TEXT("Boden_A"), FVector(9040 + i * 500, s * 702, -3 - FMath::Abs(s) * 2));
+	for (int32 i = 0; i < 4; ++i) { S(TEXT("Hof_Mauer"), FVector(8650 + i * 800, 1800, -40)); S(TEXT("Hof_Mauer"), FVector(9450 + i * 800, -1800, -40), 180); }
+	for (const float Y : { -1800.f, 1000.f }) S(TEXT("Hof_Mauer"), FVector(11850, Y, -40), 90);
+	for (int32 s = -1; s <= 1; s += 2)
+	{
+		S(TEXT("Statue_Trauernde"), FVector(9000, s * 640, 0), s > 0 ? 150 : 30, FVector(1.9f)); const FVector F(8950, s * 380, 0); S(TEXT("Feuerschale"), F, 0, FVector(1.2f)); Flamme(F + FVector(0, 0, 200), 135, false);
+		UPointLightComponent* L = Licht(F + FVector(0, 0, 270), FLinearColor(1, .42f, .13f), 200, 2200, true, 12); Fackeln.Add({ L, 200, Z.FRand() * 40, false, F }); Feuer.Add(F + FVector(0, 0, 200));
+		S(TEXT("Saeule_Bruch"), FVector(10900, s * 1150, -20), 40 * s, FVector(.7f)); S(TEXT("Schutt"), FVector(10250 + s * 300, s * 1480, 0), 70 * s, FVector(1.8f)); S(TEXT("Truemmer_2"), FVector(9500, s * 1350, 0), 110 * s, FVector(1.5f)); S(TEXT("Grabplatte"), FVector(10400, s * 900, 1), 90 + 6 * s);
+	}
+	for (int32 i = 0; i < 2; ++i) { UStaticMeshComponent* C = Einzeln(i ? TEXT("Schild_frei") : TEXT("Handschuh"), FVector::ZeroVector, 0); C->SetVisibility(false); Wuerfe.Add(C); }
+}
+void AWRWelt::Wurfteil(int32 Nr, const FTransform& T, bool bDa) { if (!Wuerfe.IsValidIndex(Nr)) return; Wuerfe[Nr]->SetVisibility(bDa); Wuerfe[Nr]->SetWorldTransform(T); }
+
+// ---------------------------------------------------------------- Ringhort
+/** Masse wie in Werkzeuge/bau/ringhort.py, in cm und Grad */
+namespace RH { constexpr float RB = 700, RS = 1300, RT = 1900, Tief = 150, Hoch = 600, W0 = 25, W1 = 100, BX = 990, BH = 300, BE = 1860; static float Treppe(float W) { return Hoch * FMath::Clamp((W1 - W) / (W1 - W0), 0.f, 1.f); } static float Steg(float Y) { return BH + 22 * (1 - FMath::Square(Y / BE)); } static float Unter(float Y) { return -20 + 275 * FMath::Pow(FMath::Max(0.f, 1 - FMath::Square(Y / 1550)), .425f); } }
+void AWRWelt::BaueHub()
+{
+	FRandomStream Z(11); auto R = [&Z](float A, float B) { return Z.FRandRange(A, B); }; const FLinearColor Kerze(1, .50f, .18f);
+	auto Pol = [](float r, float w, float z) { const float a = FMath::DegreesToRadians(w); return Hub + FVector(FMath::Cos(a) * r, FMath::Sin(a) * r, z); };
+	for (int32 i = 0; i < 24; ++i) S(TEXT("Hub_Wand"), Hub, i * 15 + 7.5f); for (int32 i = 0; i < 12; ++i) S(TEXT("Hub_Boden"), Hub, i * 30);
+	for (const TCHAR* N : { TEXT("Hub_Becken"), TEXT("Hub_Wasser"), TEXT("Hub_Treppe_a"), TEXT("Hub_Treppe_b"), TEXT("Hub_Empore"), TEXT("Hub_Bruecke") }) S(N, Hub);
+	for (const TCHAR* N : { TEXT("Hub_Wand"), TEXT("Hub_Treppe_a"), TEXT("Hub_Treppe_b"), TEXT("Hub_Empore") }) if (TObjectPtr<UInstancedStaticMeshComponent>* C = Haufen.Find(N)) if (*C) { (*C)->bCastShadowAsTwoSided = true; (*C)->MarkRenderStateDirty(); }
+	{ UInstancedStaticMeshComponent* C = NewObject<UInstancedStaticMeshComponent>(this); C->SetMobility(EComponentMobility::Static); C->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"))); C->SetMaterial(0, Mat(TEXT("MI_Hub"))); C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetupAttachment(RootComponent); C->RegisterComponent(); Halten.Add(C); C->AddInstance(FTransform(FQuat::Identity, Hub + FVector(0, 0, -260), FVector(54, 54, 1)), true); }
+
+	// Schreine: geneigte Ringsteine mit Kerzen davor
+	struct FP { float W, r, z, G; }; for (const FP& Q : { FP{ 122, 1860, 0, 1 }, FP{ 153, 1860, 0, 1 }, FP{ -122, 1860, 0, 1 }, FP{ -153, 1860, 0, 1 }, FP{ 0, 2235, RH::Hoch, .68f } })
+	{
+		const FVector O = Pol(Q.r, Q.W, Q.z); S(TEXT("Hub_Pfeiler"), O, Q.W + 180, FVector(Q.G)); Hindernis(O, 235 * Q.G, 1900); const FVector V = Pol(Q.r - 260 * Q.G, Q.W, Q.z + .5f); for (int32 j = 0; j < 6; ++j) { const FVector K = V + FVector(R(-150, 150), R(-150, 150), 0) * Q.G; if (Q.z > 0 && FVector::Dist2D(K, Hub) < 1960) continue; Kerzen(K, R(0, 360), j % 2 == 0); }
+		Licht(Pol(Q.r - 330 * Q.G, Q.W, Q.z + 130), Kerze, 62, 1100, Q.W == 122 || Q.W == -122, 30); Feuer.Add(V);
+	}
+	// Nische mit der Traeuernden und Kerzenbaenken
+	S(TEXT("Statue_Trauernde"), Pol(2235, 0, 0), -90, FVector(.95f)); Hindernis(Pol(2235, 0, 0), 120, 300); Licht(Hub + FVector(1960, 0, 170), Kerze, 62, 1500, true, 30); Licht(Hub + FVector(2120, 0, 40), Kerze, 9, 500, false, 30);
+	for (int32 s = -1; s <= 1; s += 2) { const FVector O = Hub + FVector(2080, s * 235, 0); S(TEXT("Hub_Kerzenbank"), O, 90); Hindernis(O, 85, 70); for (int32 j = 0; j < 5; ++j) Kerzen(O + FVector(R(-26, 20), R(-90, 90), 35), R(0, 360), j % 2 == 0, .9f); }
+	for (int32 i = 0; i < 26; ++i) { const float W = R(-180, 180), r = i % 2 ? R(1780, 1860) : R(1310, 1370); if (FMath::Abs(W) < 28 && r > 1700) continue; const FVector O = Pol(r, W, 0); if (FMath::Abs(O.X - Hub.X - RH::BX) < 200 || FVector::Dist2D(O, HubTor) < 260) continue; Kerzen(O, R(0, 360), i % 3 != 0); if (i % 3 == 0) Licht(O + FVector(0, 0, 60), Kerze, 14, 500, false, 25); }
+	for (int32 i = 0; i < 10; ++i) for (int32 s = -1; s <= 1; s += 2) if (i % 2 == 0) { const float W = 32 + i * 6.5f; Kerzen(Pol(2310, s * W, RH::Treppe(W) - 4), R(0, 360), false, .9f); if (i % 4 == 0) Licht(Pol(2240, s * W, RH::Treppe(W) + 90), Kerze, 34, 800, false, 25); }
+	// Laternen und der grosse Verhuellte ueber dem Becken
+	for (int32 i = 0; i < 9; ++i) { const float W = i * 40 + 20; const FVector O = Pol(1560, W, 1240 + 160 * (i % 3)); S(TEXT("Hub_Ampel"), O, W); Licht(O - FVector(0, 0, 380), Kerze, 42, 1500, false, 20); S(TEXT("Kette"), O + FVector(0, 0, 900), W, FVector(1, 1, 2)); }
+	S(TEXT("Hub_Schmied"), Hub + FVector(330, 0, 1080), -90); Licht(Hub + FVector(60, 0, 1000), FLinearColor(1, .42f, .12f), 260, 1900, false, 60);
+	// Rastpunkt
+	S(TEXT("Aschealtar"), HubAltar, 140); Hindernis(HubAltar, 62, 100); Licht(HubAltar + FVector(0, 0, 120), FLinearColor(1, .36f, .10f), 50, 900, true, 14); Flamme(HubAltar + FVector(0, 0, 78), 34, false); Feuer.Add(HubAltar);
+
+	// Leuchtende Zeichenkreise: ueber dem Becken, an den Waenden und Schreinen
+	UInstancedStaticMeshComponent* C = NewObject<UInstancedStaticMeshComponent>(this); C->SetStaticMesh(Platte); C->SetMaterial(0, Mat(TEXT("M_Zeichen"))); C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetCastShadow(false); C->bAffectDistanceFieldLighting = false; C->bAffectDynamicIndirectLighting = false; C->NumCustomDataFloats = 2; C->SetupAttachment(RootComponent); C->RegisterComponent(); Halten.Add(C); int32 Nr = 0;
+	auto Kreis = [&](const FVector& O, const FQuat& Q, float r, float Hell) { const int32 i = C->AddInstance(FTransform(Q, O, FVector(r / 50, r / 50, 1)), true); C->SetCustomDataValue(i, 0, ++Nr * 1.37f, false); C->SetCustomDataValue(i, 1, Hell, true); };
+	Kreis(Hub + FVector(0, 0, -138), FQuat::Identity, 640, .62f); for (int32 i = 0; i < 9; ++i) { const float a = i * 40 + R(-12, 12), r = R(180, 420); Kreis(Pol(r, a, -134 + i * 3.f), FQuat(FRotator(0, R(0, 360), 0)), R(170, 330), R(.22f, .55f)); }
+	auto AnWand = [&](float r, float w, float z, float g, float h) { const FVector N = -FRotator(0, w, 0).Vector(); Kreis(Pol(r, w, z), FRotationMatrix::MakeFromZX(N, FVector::UpVector).ToQuat(), g, h); };
+	for (int32 i = 0; i < 24; ++i) if (i % 2 == 0 || Z.FRand() < .35f) AnWand(2290, i * 15 + 7.5f + R(-3, 3), R(820, 1500), R(130, 300), R(.18f, .55f)); for (int32 i = 0; i < 12; ++i) AnWand(R(1500, 2200), R(-180, 180), R(1500, 2500), R(120, 260), R(.14f, .4f));
+	for (const float W : { 122.f, 153.f, -122.f, -153.f }) AnWand(1660, W + 6, 620, 150, .42f); AnWand(1850, 0, 880, 330, .5f); AnWand(1870, 18, 760, 170, .4f); AnWand(1870, -19, 800, 200, .35f); Licht(Hub + FVector(0, 0, -40), FLinearColor(1, .48f, .14f), 55, 1100, false, 200); Licht(Hub + FVector(0, 0, 2100), FLinearColor(.36f, .80f, .90f), 420, 4600, false, 300);
+
+	// Kuehles Licht faellt durch das Auge der Kuppel und die Fenster
+	auto Strahl = [&](const FVector& O, const FVector& Hin, float Cd, float Winkel, bool bSch) { USpotLightComponent* L = NewObject<USpotLightComponent>(this); L->SetMobility(EComponentMobility::Movable); L->SetupAttachment(RootComponent); L->SetRelativeLocationAndRotation(O, (Hin - O).Rotation()); L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(Cd); L->SetLightColor(FLinearColor(.38f, .86f, .92f)); L->SetAttenuationRadius(7000); L->SetInnerConeAngle(Winkel * .55f); L->SetOuterConeAngle(Winkel); L->SetSourceRadius(60); L->SetCastShadows(bSch); L->SetVolumetricScatteringIntensity(7); L->RegisterComponent(); Strahlen.Add(L); };
+	Strahl(Hub + FVector(-150, 60, 4600), Hub + FVector(120, 0, 0), 9500, 13, true); Strahl(Hub + FVector(-1500, -1100, 3000), Hub + FVector(900, 500, 0), 3000, 8, false); Strahl(Hub + FVector(-900, 1700, 3000), Hub + FVector(700, -900, 100), 2600, 7, false); Strahl(Hub + FVector(-300, -1900, 2900), Hub + FVector(1500, 500, 300), 2400, 7, false);
+}
 float AWRWelt::Bodenhoehe(const FVector& P, EOrt Ort) const
 {
-	return 0;
+	if (Ort != EOrt::Hub) return 0;
+	const FVector2D L(P.X - Hub.X, P.Y - Hub.Y); const float r = L.Size(), W = FMath::Abs(FMath::RadiansToDegrees(FMath::Atan2(L.Y, L.X)));
+	if (P.Z > 170 && FMath::Abs(L.X - RH::BX) < 135 && r < RH::RT + 20) return RH::Steg(L.Y); // Bruecke
+	if (r > RH::RT && W < RH::W1) return W < RH::W0 && P.Z < 250 ? 0 : RH::Treppe(W);            // Nische unter der Empore, sonst Treppe
+	return r < RH::RB ? -RH::Tief + 2 : r < RH::RS ? -RH::Tief + (FMath::FloorToFloat((r - RH::RB) / 100) + 1) * 25 : 0;
+}
+/** P.Z ist die Hoehe des Bodens unter den Fuessen und entscheidet, auf welcher Ebene jemand steht. */
+FVector AWRWelt::RausHub(FVector P, float R, bool* bT) const
+{
+	const FVector A = P;
+	for (int32 k = 0; k < 3; ++k)
+	{
+		for (const FKreis& K : Kreise) { const FVector2D d = FVector2D(P) - K.M; const double l = d.Size(), m = K.R + R; if (l < m && !(P.Z > 300 && K.H < 400)) { const FVector2D n = l > .1 ? d / l : FVector2D(-1, 0); P.X = K.M.X + n.X * m; P.Y = K.M.Y + n.Y * m; } }
+		double x = P.X - Hub.X, y = P.Y - Hub.Y; double r = FMath::Sqrt(x * x + y * y); const float W = FMath::Abs(FMath::RadiansToDegrees(FMath::Atan2(y, x)));
+		auto Auf = [&](double n) { if (r > 1) { x *= n / r; y *= n / r; r = n; } }; const bool bSteg = P.Z > 170 && FMath::Abs(x - RH::BX) < 140 && FMath::Abs(P.Z - RH::BH) < 60;
+		if (r > 2360 - R) Auf(2360 - R);
+		if (bSteg && r < RH::RT + 14 + R) { if (r < RH::RT - 20) x = FMath::Clamp(x, RH::BX - 84., RH::BX + 84.); }
+		else if (P.Z > 45 || (A.Z > -10 && r > RH::RT + 5 && W < RH::W1 && !(W < RH::W0 && P.Z < 250))) { if (r < RH::RT + 12 + R) Auf(RH::RT + 12 + R); } // auf Treppe und Empore
+		else if (W < 100.5f && RH::Treppe(W) > 28)
+		{
+			if (x > 0 && FMath::Abs(y) < 420 - R) { if (x > 1840) y = FMath::Clamp(y, -(x > 2130 ? 335. : 385.) + R, (x > 2130 ? 335. : 385.) - R); x = FMath::Min(x, 2330. - R); } else if (r > RH::RT - 18 - R) Auf(RH::RT - 18 - R);
+			if (FMath::Abs(x - RH::BX) < 145 + R && FMath::Abs(y) > 1210 - R) { const double dx = 145 + R - FMath::Abs(x - RH::BX), dy = FMath::Abs(y) - (1210 - R); if (dy < dx) y = (y > 0 ? 1 : -1) * (1210 - R); else x = RH::BX + (x > RH::BX ? 1 : -1) * (145 + R); } // Widerlager der Bruecke
+		}
+		P.X = Hub.X + x; P.Y = Hub.Y + y;
+	}
+	if (bT) *bT = FVector::DistSquared2D(A, P) > .01; return P;
 }
 FVector AWRWelt::Raus(FVector P, float R, EOrt Ort, bool* bT) const
 {
+	if (Ort == EOrt::Hub) return RausHub(P, R, bT); if (Ort == EOrt::Hof) return P;
 	const FVector2D V = Ort == EOrt::Gruft ? FVector2D(130, -GruftY + 18) : Ort == EOrt::Saal ? FVector2D(SaalX + 20, -SaalY + 40) : FVector2D(SaalX + 20, -SaalY + 40), B = Ort == EOrt::Gruft ? FVector2D(GruftX - 20, GruftY - 18) : FVector2D(SaalEnde - 20, SaalY - 40);
 	const FVector A = P;
 	for (int32 k = 0; k < 3; ++k)
@@ -223,7 +317,6 @@ FVector AWRWelt::Raus(FVector P, float R, EOrt Ort, bool* bT) const
 			if (l > .01) { if (l < R) { P.X = N.X + d.X / l * R; P.Y = N.Y + d.Y / l * R; } }
 			else { const double a[4] = { P.X - K.Von.X, K.Bis.X - P.X, P.Y - K.Von.Y, K.Bis.Y - P.Y }; int32 m = 0; for (int32 i = 1; i < 4; ++i) if (a[i] < a[m]) m = i; if (m == 0) P.X = K.Von.X - R; else if (m == 1) P.X = K.Bis.X + R; else if (m == 2) P.Y = K.Von.Y - R; else P.Y = K.Bis.Y + R; }
 		}
-		if (Ort == EOrt::Tal && P.X > SaalEnde - 60) { P.X = FMath::Min(P.X, 11800.); P.Y = P.X < SaalEnde + 70 ? FMath::Clamp(P.Y, -230. + R, 230. - R) : FMath::Clamp(P.Y, -900., 900.); continue; }
 		P.X = FMath::Clamp(P.X, V.X + R, B.X - R); P.Y = FMath::Clamp(P.Y, V.Y + R, B.Y - R);
 	}
 	if (bT) *bT = FVector::DistSquared2D(A, P) > .01;
@@ -234,9 +327,18 @@ float AWRWelt::Sicht(const FVector& A, const FVector& B, EOrt Ort) const
 	float T = 1; const FVector D = B - A; constexpr float Rand = 22;
 	auto Ebene = [&](double a, double d, double Grenze, bool bMax) { const double z = a + d; if (bMax ? z > Grenze : z < Grenze) if (FMath::Abs(d) > 1e-3) T = FMath::Min(T, float(FMath::Clamp((Grenze - a) / d, 0., 1.))); };
 	if (Ort == EOrt::Gruft) { Ebene(A.X, D.X, 40, false); Ebene(A.X, D.X, GruftX - 30, true); Ebene(A.Y, D.Y, -GruftY + Rand + 14, false); Ebene(A.Y, D.Y, GruftY - Rand - 14, true); Ebene(A.Z, D.Z, 560, true); }
+	else if (Ort == EOrt::Hub)
+	{
+		for (int32 i = 1; i <= 28; ++i) // in Schritten, weil hier Treppen, Bruecke und Empore uebereinander liegen
+		{
+			const float t = i / 28.f; const FVector Q = A + D * t; const FVector2D q(Q.X - Hub.X, Q.Y - Hub.Y); const float r = q.Size(), W = FMath::Abs(FMath::RadiansToDegrees(FMath::Atan2(q.Y, q.X))); const bool bNi = q.X > 0 && FMath::Abs(q.Y) < 370 && Q.Z < 400;
+			bool bZu = r > 2330 || Q.Z < (r < RH::RB ? -132 : r < RH::RS ? -110 + (r - RH::RB) * .25f : 16) || (r > RH::RT - 25 && W < RH::W1 && !bNi && Q.Z < RH::Treppe(W) + 50); if (FMath::Abs(q.X - RH::BX) < 155 && FMath::Abs(q.Y) < RH::BE && Q.Z < RH::Steg(q.Y) + 28 && Q.Z > RH::Unter(q.Y) - 12) bZu = true;
+			if (bZu) { T = FMath::Min(T, FMath::Max(0.f, (i - 1.4f) / 28)); break; }
+		}
+	}
 	else if (A.X < SaalEnde - 30) { Ebene(A.X, D.X, SaalX + Rand + 16, false); if (Ort == EOrt::Saal) Ebene(A.X, D.X, SaalEnde - Rand - 16, true); Ebene(A.Y, D.Y, -SaalY + 50, false); Ebene(A.Y, D.Y, SaalY - 50, true); Ebene(A.Z, D.Z, 1250, true); }
 	else if (B.X < SaalEnde + 90) { Ebene(A.Y, D.Y, -215, false); Ebene(A.Y, D.Y, 215, true); }
-	Ebene(A.Z, D.Z, 14, false);
+	if (Ort != EOrt::Hub) Ebene(A.Z, D.Z, 14, false);
 	const FVector2D a(A), d(D); const double dd = d.SizeSquared();
 	if (dd > 1) for (const FKreis& K : Kreise)
 	{

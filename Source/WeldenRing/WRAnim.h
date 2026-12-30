@@ -19,6 +19,7 @@ struct FWRHaltung
 	float Uebergang = .12f;      // Dauer der Ueberblendung nach einem Schnitt
 	FVector Stoss = FVector::ZeroVector; // Drehvektor (Grad, Figurenraum) auf die Brust, aus Treffern
 	float KopfGroesse = 1;
+	bool bHandAb = false;        // linke Hand fehlt
 	float Zeitschritt = 0;       // vergangene Spielzeit, 0 im Trefferhalt
 };
 
@@ -35,7 +36,7 @@ private:
 	FWRHaltung H;
 	TArray<FTransform> Alt, Zuletzt;
 	TArray<float> Maske;
-	int32 AltSchnitt = -1, Kopf = -1, Kette[5] = { -1, -1, -1, -1, -1 };
+	int32 AltSchnitt = -1, Kopf = -1, HandL = -1, Kette[5] = { -1, -1, -1, -1, -1 };
 	float Rest = 0;
 };
 

@@ -53,7 +53,7 @@ int32 SWRAnzeige::OnPaint(const FPaintArgs&, const FGeometry& G, const FSlateRec
 		if (Rand > 0) Kasten(X - 4, Y - 4, w + 8, h + 8, FLinearColor(.8f, .1f, .04f, Rand * .35f * A)); Raute(X - 6, Y + h / 2, h * .62f + 3, FLinearColor(.03f, .026f, .022f, A)); Raute(X - 6, Y + h / 2, h * .62f, FLinearColor(.40f, .31f, .17f, A)); Raute(X + w + 6, Y + h / 2, h * .62f + 3, FLinearColor(.03f, .026f, .022f, A)); Raute(X + w + 6, Y + h / 2, h * .62f, FLinearColor(.40f, .31f, .17f, A));
 	};
 
-	const EAblauf Ab = M->Ablauf; const bool bSpiel = Ab == EAblauf::Gruft || Ab == EAblauf::Kampf || Ab == EAblauf::Nachher || (Ab == EAblauf::Auftritt && M->SZ != ESp::Film); static float An = 0; An = FMath::FInterpTo(An, bSpiel ? 1.f : 0.f, FMath::Min(float(FSlateApplication::Get().GetDeltaTime()), .1f), 5); const float A = An; ++E;
+	const EAblauf Ab = M->Ablauf; const bool bSpiel = Ab == EAblauf::Gruft || Ab == EAblauf::Kampf || (Ab == EAblauf::Hub && M->SZ != ESp::Auf) || (Ab == EAblauf::Auftritt && M->SZ != ESp::Film); static float An = 0; An = FMath::FInterpTo(An, bSpiel ? 1.f : 0.f, FMath::Min(float(FSlateApplication::Get().GetDeltaTime()), .1f), 5); const float A = An; ++E;
 	if (M->TrefferRot > 0) for (int32 i = 0; i < 14; ++i) // weicher roter Rand
 	{
 		const float d = 12, r = M->TrefferRot * .30f * FMath::Square(1 - i / 14.f), o = i * d; const FLinearColor F(.35f, 0, 0, r); Kasten(o, o, B - 2 * o, d, F); Kasten(o, 1080 - o - d, B - 2 * o, d, F); Kasten(o, o + d, d, 1080 - 2 * (o + d), F); Kasten(B - o - d, o + d, d, 1080 - 2 * (o + d), F);
@@ -62,8 +62,8 @@ int32 SWRAnzeige::OnPaint(const FPaintArgs&, const FGeometry& G, const FSlateRec
 	{
 		Balken(64, 52, 470, 19, M->S.Leben / M->S.LebenMax, M->SpurLeben / M->S.LebenMax, FLinearColor(.36f, .018f, .014f), A); Balken(64, 86, 340, 12, M->Ausdauer / 120, 0, FLinearColor(.055f, .23f, .060f), A, M->AusdauerFehlt);
 		// Ausruestung unten links
-		auto Feld = [&](float X, float Y, float g, int32 Bild) { Kasten(X, Y, g, g, FLinearColor(.012f, .011f, .012f, .72f * A)); for (const FVector4f& r : { FVector4f(X, Y, g, 2), FVector4f(X, Y + g - 2, g, 2), FVector4f(X, Y, 2, g), FVector4f(X + g - 2, Y, 2, g) }) Kasten(r.X, r.Y, r.Z, r.W, FLinearColor(.32f, .26f, .17f, .85f * A)); Raute(X + g / 2, Y, 8, FLinearColor(.42f, .32f, .17f, A)); Kasten(X + 7, Y + 7, g - 14, g - 14, FLinearColor(1, 1, 1, A), &Bilder[Bild]); };
-		Feld(64, 908, 96, 1); Feld(172, 908, 96, 0); Feld(280, 908, 96, 2); if (M->Flaschen == 0) Kasten(282, 910, 92, 92, FLinearColor(0, 0, 0, .6f * A)); Schreib(FString::FromInt(M->Flaschen), 366, 968, Schrift(false, 20), FLinearColor(.95f, .86f, .66f, A), 1); Schreib(M->bController ? TEXT("X") : TEXT("R"), 328, 1008, Schrift(false, 13), FLinearColor(.6f, .56f, .48f, A), .5f);
+		auto Feld = [&](float X, float Y, float g, int32 Bild, float Ton = 1) { Kasten(X, Y, g, g, FLinearColor(.012f, .011f, .012f, .72f * A)); for (const FVector4f& r : { FVector4f(X, Y, g, 2), FVector4f(X, Y + g - 2, g, 2), FVector4f(X, Y, 2, g), FVector4f(X + g - 2, Y, 2, g) }) Kasten(r.X, r.Y, r.Z, r.W, FLinearColor(.32f, .26f, .17f, .85f * A)); Raute(X + g / 2, Y, 8, FLinearColor(.42f, .32f, .17f, A)); Kasten(X + 7, Y + 7, g - 14, g - 14, FLinearColor(Ton, Ton, Ton, A * FMath::Lerp(.35f, 1.f, Ton)), &Bilder[Bild]); };
+		Feld(64, 908, 96, 1, M->OhneHand() ? .12f : 1); Feld(172, 908, 96, 0); Feld(280, 908, 96, 2); if (M->Flaschen == 0) Kasten(282, 910, 92, 92, FLinearColor(0, 0, 0, .6f * A)); Schreib(FString::FromInt(M->Flaschen), 366, 968, Schrift(false, 20), FLinearColor(.95f, .86f, .66f, A), 1); Schreib(M->bController ? TEXT("X") : TEXT("R"), 328, 1008, Schrift(false, 13), FLinearColor(.6f, .56f, .48f, A), .5f);
 		if (M->Stand && M->Stand->Aschenseelen > 0) { Schreib(Tausend(M->Stand->Aschenseelen), B - 70, 985, Schrift(false, 21), FLinearColor(.86f, .80f, .66f, A), 1); Schreib(TEXT("ASCHENSEELEN"), B - 70, 962, Schrift(true, 10, 120), FLinearColor(Gold.R, Gold.G, Gold.B, A), 1); }
 	}
 	if (M->KoenigBalken > 0 && (Ab == EAblauf::Kampf || Ab == EAblauf::Auftritt || Ab == EAblauf::Verloren))
@@ -86,15 +86,14 @@ int32 SWRAnzeige::OnPaint(const FPaintArgs&, const FGeometry& G, const FSlateRec
 	++E;
 	if (Ab == EAblauf::Verloren)
 	{
-		const float T = M->AblaufUhr, a = Weich(1.0f, 2.2f, T); Kasten(0, 440, B, 190, FLinearColor(0, 0, 0, .55f * a)); Schreib(TEXT("DEIN LICHT ERLISCHT"), B / 2, 482, Schrift(true, 66 + T * 1.2f, 150), FLinearColor(.42f, .012f, .010f, a), .5f);
-		if (T > 4.4f) { const float b = Weich(4.4f, 5, T); static const TCHAR* W2[] = { TEXT("Erneut vor dem Nebeltor"), TEXT("Zurück zum Aschealtar") }; const int32 Von = M->Versuche > 0 ? 0 : 1; for (int32 i = Von; i < 2; ++i) { const bool bW = Von == 1 || M->Auswahl == i; const float y = 720 + (i - Von) * 54; if (bW) { Raute(B / 2 - 190, y + 17, 9, FLinearColor(Glut.R, Glut.G, Glut.B, b)); Raute(B / 2 + 190, y + 17, 9, FLinearColor(Glut.R, Glut.G, Glut.B, b)); } Schreib(W2[i], B / 2, y, Schrift(false, 23), bW ? FLinearColor(.95f, .84f, .64f, b) : FLinearColor(.42f, .40f, .37f, b), .5f); } Schreib(M->bController ? TEXT("Steuerkreuz wählt, A bestätigt") : TEXT("Pfeiltasten wählen, Enter bestätigt"), B / 2, 860, Schrift(false, 15), FLinearColor(.36f, .34f, .31f, b), .5f); }
+		const float T = M->AblaufUhr, a = Weich(.7f, 1.7f, T) * (1 - Weich(3.4f, 4.f, T)); Kasten(0, 440, B, 190, FLinearColor(0, 0, 0, .55f * a)); Schreib(TEXT("DEIN LICHT ERLISCHT"), B / 2, 482, Schrift(true, 66 + T * 1.2f, 150), FLinearColor(.42f, .012f, .010f, a), .5f);
 	}
-	if (Ab == EAblauf::Sieg || (Ab == EAblauf::Nachher && M->bSiegAnzeige))
+	if (Ab == EAblauf::Sieg)
 	{
-		const float T = M->AblaufUhr; if (Ab == EAblauf::Sieg && T > 7.6f)
+		const float T = M->AblaufUhr; if (T > 5.2f)
 		{
-			const float a = Weich(7.6f, 9, T) * (1 - Weich(15.8f, 17, T)); Kasten(0, 300, B, 170, FLinearColor(0, 0, 0, .50f * a)); Schreib(TEXT("DER EID IST GEBROCHEN"), B / 2, 334, Schrift(true, 64, 150), FLinearColor(1.0f, .68f, .24f, a), .5f); Kasten(B / 2 - 420 * a, 452, 840 * a, 1.5f, FLinearColor(Gold.R, Gold.G, Gold.B, a));
-			const float b = Weich(10.2f, 11.2f, T) * (1 - Weich(15.8f, 17, T)); if (b > 0) { static const TCHAR* N[] = { TEXT("5.000 Aschenseelen"), TEXT("Vladeks zerbrochene Krone"), TEXT("Das Großschwert des Eidlosen") }; for (int32 i = 0; i < 3; ++i) { const float y = 560 + i * 82, x = B / 2 - 210; Kasten(x - 20, y, 460, 70, FLinearColor(0, 0, 0, .6f * b)); Kasten(x - 20, y, 3, 70, FLinearColor(Gold.R, Gold.G, Gold.B, b)); if (i) Kasten(x, y + 5, 60, 60, FLinearColor(1, 1, 1, b), &Bilder[i + 2]); else { Raute(x + 30, y + 35, 24, FLinearColor(.9f, .45f, .12f, b)); Raute(x + 30, y + 35, 12, FLinearColor(1, .85f, .55f, b)); } Schreib(N[i], x + 84, y + 18, Schrift(false, 21), FLinearColor(.90f, .84f, .70f, b)); } }
+			const float a = Weich(5.2f, 6.4f, T) * (1 - Weich(11.2f, 12, T)); Kasten(0, 300, B, 170, FLinearColor(0, 0, 0, .50f * a)); Schreib(TEXT("DER EID IST GEBROCHEN"), B / 2, 334, Schrift(true, 64, 150), FLinearColor(1.0f, .68f, .24f, a), .5f); Kasten(B / 2 - 420 * a, 452, 840 * a, 1.5f, FLinearColor(Gold.R, Gold.G, Gold.B, a));
+			const float b = Weich(7.4f, 8.4f, T) * (1 - Weich(11.2f, 12, T)); if (b > 0) { static const TCHAR* N[] = { TEXT("5.000 Aschenseelen"), TEXT("Vladeks zerbrochene Krone"), TEXT("Das Großschwert des Eidlosen") }; for (int32 i = 0; i < 3; ++i) { const float y = 560 + i * 82, x = B / 2 - 210; Kasten(x - 20, y, 460, 70, FLinearColor(0, 0, 0, .6f * b)); Kasten(x - 20, y, 3, 70, FLinearColor(Gold.R, Gold.G, Gold.B, b)); if (i) Kasten(x, y + 5, 60, 60, FLinearColor(1, 1, 1, b), &Bilder[i + 2]); else { Raute(x + 30, y + 35, 24, FLinearColor(.9f, .45f, .12f, b)); Raute(x + 30, y + 35, 12, FLinearColor(1, .85f, .55f, b)); } Schreib(N[i], x + 84, y + 18, Schrift(false, 21), FLinearColor(.90f, .84f, .70f, b)); } }
 		}
 	}
 	++E;

@@ -5,7 +5,7 @@
 #include "WRWelt.h"
 #include "WRKampfmodus.generated.h"
 
-class AWREffekte; class AWRTon; class ACameraActor; class UWRSpielstand; class UWREinstellungen; class SWRAnzeige;
+class AWRDrache; class AWREffekte; class AWRTon; class ACameraActor; class UWRSpielstand; class UWREinstellungen; class SWRAnzeige;
 
 /** Was der Spieler in diesem Bild will, egal ob von Tastatur, Controller oder Testlauf. */
 struct FWREingabe
@@ -19,14 +19,14 @@ struct FWREingabe
 
 enum class ESp : uint8 { Frei, Leicht, Schwer, Kritisch, Rolle, Schritt, Parade, Trank, Treffer, Taumel, Block, Tod, Rast, Auf, Nebel, Film };
 enum class EKo : uint8 { Schlaf, Erwacht, Frei, Anlauf, Angriff, Zurueck, Bruch, Kritisch, Phase, Tod, Fort };
-enum class EAblauf : uint8 { Einblenden, Gruft, Nebel, Auftritt, Kampf, Verloren, Sieg, Nachher };
+enum class EAblauf : uint8 { Einblenden, Gruft, Nebel, Auftritt, Kampf, Verloren, Sieg, Schlag, Hof, Flug, Hub };
 enum class EWunsch : uint8 { Nichts, Leicht, Schwer, Ausweich, Parade, Trank };
 
 /** Gemeinsame Koerperwerte von Spieler und Koenig. */
 struct FKoerper
 {
 	FVector P = FVector::ZeroVector, Vorher = FVector::ZeroVector, V = FVector::ZeroVector;
-	float Gier = 0, GierVorher = 0, Leben = 1, LebenMax = 1, Haltung = 1, HaltungMax = 1, HaltungRuhe = 0;
+	float Grund = 0 /* Boden unter den Fuessen */, Gier = 0, GierVorher = 0, Leben = 1, LebenMax = 1, Haltung = 1, HaltungMax = 1, HaltungRuhe = 0;
 	EAkt Akt = EAkt::Keine; float T = 0, Rate = 1, WegMal = 1; double Gang = 0; int32 Schnitt = 0; float Uebergang = .12f;
 	int32 Getroffen = 0; // Bits der schon getroffenen Fenster
 	FVector KlingeG = FVector::ZeroVector, KlingeS = FVector::ZeroVector; bool bKlinge = false; FVector Stoss = FVector::ZeroVector;
@@ -46,7 +46,7 @@ public:
 	// ---- von der Anzeige gelesen ----
 	FKoerper S, K; ESp SZ = ESp::Auf; EKo KZ = EKo::Schlaf; EAblauf Ablauf = EAblauf::Einblenden;
 	float Ausdauer = 120, SpurLeben = 1000, SpurKoenig = 4500, KoenigBalken = 0, Schwarz = 1, AblaufUhr = 0, AusdauerFehlt = 0, TrefferRot = 0;
-	int32 Flaschen = 3, Phase = 1, Versuche = 0, Auswahl = 0; bool bZiel = false, bPause = false;
+	int32 Flaschen = 3, Phase = 1, Versuche = 0; bool bZiel = false, bPause = false;
 	FString Hinweis, Ortsname; float OrtUhr = 99; FVector ZielPunkt = FVector::ZeroVector;
 	FString Meldung; float MeldungUhr = 99;
 	/** Was der Koenig sagt: alle 10 Sekunden eine Zeile, erst alle der Reihe nach, danach zufaellig */
@@ -56,14 +56,21 @@ public:
 	UPROPERTY() TObjectPtr<UWRSpielstand> Stand;
 	int32 PausenSeite = 0, PausenWahl = 0; struct FPunkt { FString Text, Wert; TFunction<void(int32)> Tu; bool bSchieb = false; }; TArray<FPunkt> Punkte; TArray<FBox2D> PunktFlaechen;
 	bool Kritbar() const;
-	bool bController = false; float Weissblende_ = 0; bool bSiegAnzeige = false; bool bGeladen = false; int32 TestNur = -1; float LadeUhr = 0, LadeRuhe = 0; double LadeAb = 0;
-	void LadeSchritt(float D); void NachSiegBeginn(); float TestMal = 1; // nur im Selbsttest anders als 1
+	bool OhneHand() const;
+	bool bController = false; float Weissblende_ = 0; bool bGeladen = false; int32 TestNur = -1; float LadeUhr = 0, LadeRuhe = 0; double LadeAb = 0;
+	void LadeSchritt(float D); void HubBeginn(); float TestMal = 1; // nur im Selbsttest anders als 1
 
 private:
 	// Ablauf
 	void NeuerVersuch(bool bVorTor);
 	void Gehe(EAblauf A);
 	void AblaufSchritt(float D);
+	// Zwischenszene nach dem Kampf, egal wie er ausging: Hieb, Wurf in den Vorderhof, Drache, Flug
+	void RegieBeginn(bool bVerloren);
+	void RegieSchritt(float D);
+	void Rasten(const FVector& Altar);
+	bool bRegie = false, bLiegend = false; float RegieUhr = 0; FVector RegieP = FVector::ZeroVector; FVector WurfP[2], WurfV[2]; FRotator WurfR[2]; bool bWurf = false; FVector Haengt = FVector::ZeroVector;
+	UPROPERTY() TObjectPtr<AWRDrache> Drache;
 	void PauseBaue(int32 Seite, int32 Wahl = 0);
 	void PauseSchritt(const FWREingabe& E);
 	void Speichere();

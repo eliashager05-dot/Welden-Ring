@@ -89,7 +89,11 @@ void AWRFigur::Baue(bool bIstKoenig)
 	Schwert = Teil(bKoenig ? TEXT("Grossschwert_frei") : TEXT("Schwert_frei"), TEXT("hand_r")); // die genaue Lage in der Faust setzt NachPose
 	if (!bKoenig)
 	{
-		Schild = Teil(TEXT("R_Schild"), TEXT("hand_l"));
+		for (UStaticMeshComponent* T : Teile) if (T && T->GetStaticMesh() && (T->GetStaticMesh()->GetName().EndsWith(TEXT("Handplatte_l")) || T->GetStaticMesh()->GetName().EndsWith(TEXT("Handgelenk_l")))) HandTeile.Add(T);
+		Schild = Teil(TEXT("R_Schild"), TEXT("hand_l")); HandTeile.Add(Schild);
+		// Der Verband sitzt am Ende des Unterarms, seine x-Achse laeuft vom Ellbogen weg
+		const FReferenceSkeleton& Kn = Koerper->GetSkeletalMeshAsset()->GetRefSkeleton(); const FVector H = Kn.GetRefBonePose()[Kn.FindBoneIndex(TEXT("hand_l"))].GetTranslation();
+		if (UStaticMesh* M = Mesh(TEXT("Stumpf"))) { Stumpf = NewObject<UStaticMeshComponent>(this); Stumpf->SetStaticMesh(M); Stumpf->SetCollisionEnabled(ECollisionEnabled::NoCollision); Stumpf->SetupAttachment(Koerper, TEXT("lowerarm_l")); Stumpf->SetRelativeLocationAndRotation(H, FRotationMatrix::MakeFromX(H).ToQuat()); Stumpf->RegisterComponent(); Stumpf->SetVisibility(false); }
 		Flasche = Teil(TEXT("Flasche"), TEXT("hand_r")); if (Flasche) { Flasche->SetVisibility(false); }
 	}
 	const UStaticMesh* Frei = Mesh(bKoenig ? TEXT("Grossschwert_frei") : TEXT("Schwert_frei"));
@@ -113,7 +117,7 @@ void AWRFigur::Baue(bool bIstKoenig)
 
 void AWRFigur::Zeige(const FVector& Ort, float Gier, float Zeitschritt)
 {
-	SetActorLocationAndRotation(Ort, FRotator(0, Gier, 0)); LetzterSchritt = Zeitschritt; Haltung().Zeitschritt = Zeitschritt;
+	SetActorLocationAndRotation(Ort, FRotator(0, Gier, 0).Quaternion() * Neigung.Quaternion()); LetzterSchritt = Zeitschritt; Haltung().Zeitschritt = Zeitschritt;
 	for (FSpur& S : SpurListe) S.Alter += Zeitschritt;
 	SpurListe.RemoveAll([](const FSpur& S) { return S.Alter > .16f; });
 	Spurbau();
@@ -155,6 +159,8 @@ void AWRFigur::Zerfall(float W)
 	if (Schwert) Schwert->SetVisibility(W < .97f);
 }
 void AWRFigur::Zuruecksetzen() { Zerfallen = -1; for (UStaticMeshComponent* T : Teile) if (T && T != Flasche) T->SetVisibility(true); Koerper->SetVisibility(true); Umhang->SetVisibility(bUmhang); bUmhangNeu = true; SpurListe.Reset(); if (Flasche) Flasche->SetVisibility(false); }
+
+void AWRFigur::SetzeHandAb(bool b) { bHandAb = b; Haltung().bHandAb = b; for (UStaticMeshComponent* T : HandTeile) if (T) T->SetVisibility(!b); if (Stumpf) Stumpf->SetVisibility(b); }
 
 void AWRFigur::PruefeGriff() { if (Schwert && ++Posen > 5) GriffWeit = FMath::Max(GriffWeit, float(FVector::Dist(Schwert->GetComponentLocation(), Koerper->GetBoneLocation(TEXT("hand_r")))) / Mass); }
 FVector AWRFigur::Knochen(FName N) const { return Koerper->GetBoneLocation(N); }

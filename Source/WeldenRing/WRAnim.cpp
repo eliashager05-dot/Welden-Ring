@@ -31,13 +31,13 @@ bool FWRAnimProxy::Evaluate(FPoseContext& Aus)
 	const FBoneContainer& B = Aus.Pose.GetBoneContainer(); const int32 N = Aus.Pose.GetNumBones();
 	if (Maske.Num() != N)
 	{
-		Maske.SetNumZeroed(N); Alt.Reset(); Zuletzt.Reset(); Kopf = -1; for (int32& K : Kette) K = -1;
+		Maske.SetNumZeroed(N); Alt.Reset(); Zuletzt.Reset(); Kopf = HandL = -1; for (int32& K : Kette) K = -1;
 		for (const FCompactPoseBoneIndex I : Aus.Pose.ForEachBoneIndex())
 		{
 			const FName Name = B.GetReferenceSkeleton().GetBoneName(B.MakeMeshPoseIndex(I).GetInt()); const FCompactPoseBoneIndex E = B.GetParentBoneIndex(I);
 			const float Erbe = E.IsValid() ? Maske[E.GetInt()] : 0;
 			Maske[I.GetInt()] = Name == TEXT("spine_02") ? .35f : Name == TEXT("spine_03") ? .7f : Name == TEXT("spine_04") ? 1.f : Erbe;
-			if (Name == TEXT("head")) Kopf = I.GetInt();
+			if (Name == TEXT("head")) Kopf = I.GetInt(); if (Name == TEXT("hand_l")) HandL = I.GetInt();
 			static const TCHAR* Glieder[5] = { TEXT("spine_02"), TEXT("spine_03"), TEXT("spine_04"), TEXT("neck_01"), TEXT("head") }; for (int32 k = 0; k < 5; ++k) if (Name == Glieder[k]) Kette[k] = I.GetInt();
 		}
 	}
@@ -84,5 +84,6 @@ bool FWRAnimProxy::Evaluate(FPoseContext& Aus)
 		Aus.Pose[I].SetRotation((E.Inverse() * S * E * Aus.Pose[I].GetRotation()).GetNormalized());
 	}
 	if (Kopf >= 0) Aus.Pose[FCompactPoseBoneIndex(Kopf)].SetScale3D(FVector(H.KopfGroesse));
+	if (HandL >= 0 && H.bHandAb) Aus.Pose[FCompactPoseBoneIndex(HandL)].SetScale3D(FVector(.01));
 	return true;
 }

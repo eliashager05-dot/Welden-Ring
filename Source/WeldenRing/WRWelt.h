@@ -5,12 +5,15 @@
 
 class UInstancedStaticMeshComponent; class UPointLightComponent; class UStaticMeshComponent; class UMaterialInstanceDynamic; class UDirectionalLightComponent; class USkyLightComponent; class UExponentialHeightFogComponent; class UPostProcessComponent;
 
-/** Masse der Welt in cm. Der Weg laeuft entlang +X: Gruft, Nebeltor, Kathedrale, Ausgang ins Tal. */
+/** Masse der Welt in cm. Der Weg laeuft entlang +X: Gruft, Nebeltor, Kathedrale, Ausgang in den Vorderhof. Der Ringhort liegt abseits. */
 namespace WR
 {
 	constexpr float GruftX = 4500, SaalX = 4555, SaalEnde = 8555, SaalY = 1600, GruftY = 350, MitteX = 6555;
 	const FVector Altar(560, -190, 0), Start(430, 40, 0), VorTor(4250, 0, 0), KoenigStart(7560, 0, 0);
-	enum class EOrt : uint8 { Gruft, Saal, Tal };
+	const FVector Hof(9750, 0, 0);        // hier schlaegt der Ritter im Vorderhof auf
+		const FVector Hub(6000, -200000, 0);  // Mitte der Halle, ausserhalb der Himmelskugel, damit man sie von draussen nie sieht
+		const FVector HubStart = Hub + FVector(-1420, 0, 0), HubAltar = Hub + FVector(-1500, 560, 0), HubTor = Hub + FVector(-986, -1577, 0); // Rastpunkt und Schrein der Erinnerung
+		enum class EOrt : uint8 { Gruft, Saal, Hof, Hub };
 }
 
 /** Baut Gruft und Kathedrale aus den fertigen Netzen und kennt alle Hindernisse. */
@@ -35,6 +38,9 @@ public:
 	float Wut = 0;          // zweite Phase: Fackeln flackern rot, Glut in der Luft
 	float Tag = 0;          // nach dem Sieg: Morgenlicht
 	float Beben = 0;
+	bool bHub = false;      // Licht und Luft des Ringhorts
+	/** Lose Teile der Zwischenszene: 0 Hand, 1 Schild */
+	void Wurfteil(int32 Nr, const FTransform& T, bool bDa);
 	void AltarAn(bool b) { bAltar = b; }
 	void SetzeGuete(int32 Stufe);
 
@@ -68,6 +74,9 @@ private:
 	struct FFackel { UPointLightComponent* L; float Staerke, Phase; bool bSaal; FVector O; }; TArray<FFackel> Fackeln;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> ThronStueck;
 	int32 ThronKasten = 0;
+	void BaueHof(); void BaueHub(); FVector RausHub(FVector P, float R, bool* bT) const;
+	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Wuerfe;
+	UPROPERTY() TArray<TObjectPtr<class USpotLightComponent>> Strahlen; // Lichtschaechte im Ringhort
 	TArray<FKreis> Kreise; TArray<FKasten> Kaesten;
 	UPROPERTY() TObjectPtr<UPointLightComponent> AltarLicht; bool bAltar = true; float AltarGlut = 1;
 };

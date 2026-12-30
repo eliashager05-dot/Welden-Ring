@@ -13,6 +13,7 @@ public:
 	UPROPERTY() FDateTime Erstellt;
 	UPROPERTY() FDateTime Zuletzt;
 	UPROPERTY() bool bKoenigBesiegt = false;
+	UPROPERTY() bool bHandVerloren = false; // der erste Kampf ist vorbei, das Spiel geht im Ringhort weiter
 	UPROPERTY() bool bKrone = false;
 	UPROPERTY() bool bGrossschwert = false;
 	UPROPERTY() int32 Aschenseelen = 0;

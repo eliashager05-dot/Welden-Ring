@@ -41,6 +41,10 @@ public:
 	/** Loest die Figur zu Asche auf: 0 ganz da, 1 fort */
 	void Zerfall(float Wert);
 	void Zuruecksetzen();
+	/** Nimmt oder gibt die linke Hand samt Schild; den Stumpf deckt ein Verband */
+	void SetzeHandAb(bool b);
+	bool bHandAb = false;
+	FRotator Neigung = FRotator::ZeroRotator; // zusaetzliche Lage in Flug und Sturz
 	FVector Knochen(FName Name) const;
 	/** Groesster bisheriger Abstand vom Griff zur Hand in cm, fuer den Selbsttest */
 	float GriffWeit = 0; int32 Posen = 0; void PruefeGriff();
@@ -68,6 +72,8 @@ private:
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Umhang;
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Spur;
 	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> GlutMat;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> Stumpf;
+	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> HandTeile;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> SchulterL;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> SchulterR;
 	TArray<FVector> P, V;       // Umhangpunkte jetzt und davor
