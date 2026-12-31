@@ -1,4 +1,4 @@
-"""Bringt Netze, Bilder, Materialien und Bewegungen nach Unreal. Umgebung WR_TEIL: bilder,material,hub,netze,drache,anim,ton (hub und drache nur auf Wunsch)"""
+"""Bringt Netze, Bilder, Materialien und Bewegungen nach Unreal. Umgebung WR_TEIL: bilder,material,hub,mauer,netze,drache,anim,ton (hub, mauer und drache nur auf Wunsch)"""
 import unreal, os, json, glob, time
 B = 'D:/WeldenRing_Cache/bau/'; W = '/Game/WR/Welt'; AT = unreal.AssetToolsHelpers.get_asset_tools(); EL = unreal.EditorAssetLibrary; ML = unreal.MaterialEditingLibrary
 TEIL = os.environ.get('WR_TEIL', 'bilder,material,netze,anim,ton').split(','); NUR = [x for x in os.environ.get('WR_NUR', '').split(',') if x]; T0 = time.time()
@@ -145,6 +145,19 @@ float luecke=smoothstep(.16,.20,abs(frac(a/6.2832+h1)-.5)*6.2832); v+=LI(r-.95)*
 float n=26+floor(h2*22); float u=(frac(a/6.2832)*n); float i=floor(u); float2 q=float2(frac(u)-.5,(r-.843)/.06); float s=0; if(abs(q.y)<1.&&abs(q.x)<.40){ float k1=R.h(float2(i,z+7)),k2=R.h(float2(i,z+13)),k3=R.h(float2(i,z+19)); float b=.09; s+=smoothstep(b,0,abs(q.x-(k1-.5)*.4))*step(k3,.85); s+=smoothstep(b*1.6,0,abs(q.y-(k2-.5)*1.5)); if(k3>.4) s+=smoothstep(b*1.4,0,abs(q.y-q.x*3.2*(k1>.5?1:-1))); if(k2>.6) s+=smoothstep(b*1.4,0,abs(length(q*float2(2.,.8))-.5)); } v+=s*.9;
 float m=3+floor(h0*4); float se=6.2832/m; float an=(frac(a/se)-.5)*se; float2 o=r*float2(cos(an),sin(an)); float d=length(o-float2(.60,0)); v+=LI(d-.155)+.6*LI(d-.115); v+=.7*LI(o.x-.60*cos(se*.5))*step(r,.60)*step(.155,d); if(h1>.45) v+=.8*LI(r-.36)*luecke; if(h2>.5) v+=.6*(LI(o.y)*step(r,.445)); v*=step(r,.985);
 v*=.55+.45*R.f(p*3+z,3)+.15*sin(T*.9+z*5); return Farbe.rgb*max(v,0)*Hell*Da;''', dict(UV=uv, T=m.e('Time'), Samen=m.e('PerInstanceCustomData', data_index=0, const_default_value=1.), Hell=m.e('PerInstanceCustomData', data_index=1, const_default_value=1.), Da=m.z('Da', 1), Farbe=m.f('Farbe', 1, .50, .12, 1)), 'float3'); m.an(c, 'EMISSIVE_COLOR'); m.fertig('INSTANCED_STATIC_MESHES')
+if 'mauer' in TEIL: # Hohe Mauer: Stein, Dachziegel, Ferne, Himmel und die Ausruestung der Gegner
+    S3 = lambda n: dict(Farbe=f'T_{n}_D', Normale=f'T_{n}_N', Maske=f'T_{n}_M'); F = 'M_Flaeche'; bew = dict(Bewegt=1, Streuung=.5, Grossraum=.8)
+    abl('MI_Mauer', F, S3('Stein'), Ton=(.40, .365, .29, 1), Kante=.7, Kantenfarbe=(.52, .47, .36, 1)); abl('MI_MauerBoden', F, S3('Stein'), Ton=(.36, .33, .27, 1), Kante=.6, Kantenfarbe=(.48, .43, .33, 1), Nass=.25); abl('MI_MauerFern', F, S3('Stein'), Ton=(.36, .33, .27, 1), Kante=.6, Kantenfarbe=(.50, .45, .34, 1), Kacheln=.35, Grosskachel=.00012)
+    abl('MI_MauerGrund', F, S3('Boden'), Ton=(.34, .28, .19, 1), Kacheln=420., Grosskachel=.00006); abl('MI_Dach', F, S3('Stein'), Ton=(.30, .115, .065, 1), Kante=.7, Kantenfarbe=(.42, .20, .12, 1), Rauheit=.95); abl('MI_DachFern', F, S3('Stein'), Ton=(.27, .12, .075, 1), Kante=.4, Kantenfarbe=(.38, .20, .13, 1), Kacheln=.4)
+    abl('MI_MauerAsche', F, S3('Boden'), Ton=(.34, .335, .32, 1), Normalkraft=.18, Kacheln=1., Rauheit=1.3, Kante=.2); abl('MI_Stroh', F, S3('Stoff'), Ton=(.55, .42, .20, 1), Kante=.4, Kantenfarbe=(.72, .56, .28, 1)); abl('MI_Beter', F, S3('Stein'), Ton=(.52, .48, .38, 1), Normalkraft=.8, Kante=.6, Kantenfarbe=(.66, .61, .48, 1)); abl('MI_Leiche', F, S3('Leder'), Ton=(.42, .35, .27, 1), Kacheln=2.)
+    abl('MI_MauerHolz', F, S3('Leder'), Ton=(.46, .37, .27, 1), Rauheit=1.25); abl('MI_Rune', F, S3('Stein'), Ton=(.10, .12, .07, 1), Glut=9., Glutfarbe=(.62, .85, .26, 1)); abl('MI_Scherbe', F, S3('Metall'), Ton=(.30, .33, .36, 1), Kante=1., Kantenfarbe=(.75, .82, .9, 1), Kantenmetall=1, Glut=1.2, Glutfarbe=(.55, .70, 1, 1)); abl('MI_MauerFahne', 'M_Stoffbahn', None, Ton=(.24, .035, .025, 1), Wappen=1., Wind=30., Risse=.35)
+    abl('MI_G_Metall', F, S3('Metall'), Ton=(.27, .235, .205, 1), Kantenfarbe=(.52, .44, .36, 1), Kantenmetall=1, Kante=.6, Rauheit=1.2, **bew); abl('MI_G_Gold', F, S3('Metall'), Ton=(.42, .29, .13, 1), Kantenfarbe=(.72, .52, .26, 1), Kantenmetall=1, Kante=.7, **bew); abl('MI_G_Klinge', F, S3('Metall'), Ton=(.42, .40, .38, 1), Kantenfarbe=(.74, .72, .68, 1), Kantenmetall=1, Kante=1., Rauheit=.8, **bew)
+    abl('MI_G_Leder', F, S3('Leder'), Ton=(.36, .29, .22, 1), **bew); abl('MI_G_Kette', F, S3('Kette'), Ton=(.30, .27, .24, 1), **bew); abl('MI_G_Stoff', F, S3('Stoff'), Ton=(.30, .095, .055, 1), **bew); abl('MI_G_Holz', F, S3('Leder'), Ton=(.40, .30, .20, 1), Rauheit=1.2, **bew); abl('MI_G_Koerper', F, S3('Stoff'), Ton=(.20, .17, .135, 1), Kacheln=5., Ritze=0., Kante=0., Bewegt=1., Streuung=0., Grossraum=.7)
+    # Himmel: gelbgraue Wolkendecke, links bricht die Sonne durch
+    m = Mat('M_HimmelMauer', two_sided=True, shading_model=unreal.MaterialShadingModel.MSM_UNLIT, is_sky=True); c = m.hlsl(RAUSCH + '''float3 d=normalize(P-K); float h=saturate(d.z); float2 q=d.xy/(d.z+.24); float t=T*.004; float w=R.f(q*1.1+float2(t,t*.4),6); float w2=R.f(q*2.7+w*2.2-t*2,6); float w3=R.f(q*7+w2*2+t*3,4); float wo=saturate(w*.62+w2*.40+w3*.10); float3 S=normalize(Sonne.xyz); float s=saturate(dot(d,S));
+float3 hell=lerp(float3(.98,.82,.52),float3(.74,.70,.60),pow(h,.5)), dunkel=lerp(float3(.60,.50,.34),float3(.215,.20,.175),pow(h,.45)); float3 f=lerp(hell,dunkel,smoothstep(.40,.66,wo)); f*=.86+.28*w3; f+=float3(1,.80,.46)*(pow(s,5)*.55+pow(s,40)*1.1*smoothstep(.72,.40,wo)); float saum=pow(saturate(1-abs(wo-.47)*7),2)*pow(s,2); f+=float3(1,.86,.58)*saum*.5; f=lerp(f,float3(.86,.70,.43)+float3(.5,.36,.16)*pow(s,4),pow(1-h,9)*.85); return f*Hell;''', dict(P=(m.e('WorldPosition'), ''), K=m.e('CameraPositionWS'), T=m.e('Time'), Sonne=m.f('Sonne', .6, -.7, .35, 0), Hell=m.z('Hell', .5)), 'float3'); m.an(c, 'EMISSIVE_COLOR'); m.fertig()
+FERN = ('Mauer_Burg', 'Mauer_Dom', 'Mauer_Haus_A', 'Mauer_Haus_B', 'Mauer_Fernturm', 'Mauer_Ringmauer')
+SLOT_MAUER = dict(Stein='MI_Mauer', Gold='MI_Dach', Holz='MI_MauerHolz', Glut='MI_Glut', Stoff='MI_G_Stoff')
 SLOT_HUB = dict(Stein='MI_Hub', Gold='MI_HubGold', Glut='MI_HubGlut')
 if 'netze' in TEIL:
     op = unreal.FbxImportUI(); op.import_mesh = True; op.import_as_skeletal = False; op.import_materials = False; op.import_textures = False; op.import_animations = False; op.automated_import_should_detect_type = False; op.mesh_type_to_import = unreal.FBXImportType.FBXIT_STATIC_MESH; d = op.static_mesh_import_data
@@ -165,10 +178,15 @@ if 'netze' in TEIL:
             if fig: mi = f'MI_{p}_{o}' if o in ('Metall', 'Gold', 'Leder', 'Kette', 'Stoff') else 'MI_K_Glut' if o == 'Glut' else mi
             if k[:4] == 'Hub_': mi = 'MI_Wasser' if k == 'Hub_Wasser' else 'MI_HubBoden' if o == 'Stein' and k in ('Hub_Boden', 'Hub_Becken') else 'MI_Pfeiler' if o == 'Stein' and k == 'Hub_Pfeiler' else SLOT_HUB.get(o, mi)
             if k in ('Stumpf', 'Handschuh'): mi = dict(Stoff='MI_Verband', Metall='MI_R_Metall', Glut='MI_HubGlut')[o]
+            if k[:6] == 'Mauer_':
+                mi = dict(Stein='MI_MauerFern', Gold='MI_DachFern').get(o, mi) if k in FERN else SLOT_MAUER.get(o, mi)
+                mi = {('Mauer_Boden_A', 'Stein'): 'MI_MauerBoden', ('Mauer_Boden_B', 'Stein'): 'MI_MauerBoden', ('Mauer_Plattform', 'Stein'): 'MI_MauerBoden', ('Mauer_Aschebecken', 'Wachs'): 'MI_MauerAsche', ('Mauer_Strauch', 'Wachs'): 'MI_Stroh', ('Mauer_Beter_A', 'Knochen'): 'MI_Beter', ('Mauer_Beter_B', 'Knochen'): 'MI_Beter', ('Mauer_Leichenbaum', 'Knochen'): 'MI_Leiche', ('Mauer_Teleportstein', 'Glut'): 'MI_Rune', ('Mauer_Teleportstein', 'Stein'): 'MI_Hub', ('Mauer_Scherbe', 'Stein'): 'MI_Scherbe', ('Mauer_Scherbe', 'Metall'): 'MI_Scherbe', ('Mauer_Fahne', 'Stoff'): 'MI_MauerFahne'}.get((k, o), mi)
+            if k[:2] == 'G_' or k in ('Speer_frei', 'Hellebarde_frei', 'Pfeil_frei'): mi = 'MI_G_Klinge' if o == 'Metall' and k.endswith('_frei') else f'MI_G_{o}'
+            if k[:9] == 'Prothese_': mi = dict(Metall='MI_K_Metall', Gold='MI_R_Gold', Leder='MI_R_Leder')[o]
             if o == 'Metall' and 'chwert' in k: mi = f'MI_{p}_Klinge'
             if o == 'Glut' and k in ('Feuerschale', 'Wandfackel', 'Aschealtar'): mi = 'MI_Asche'
             s.set_editor_property('material_interface', unreal.load_asset(f'{W}/Mat/{mi}')); neu.append(s)
-        a.set_editor_property('static_materials', neu); ns = a.get_editor_property('nanite_settings'); ns.set_editor_property('enabled', k not in ('Nebelwand', 'Banner', 'Flasche') and not k.startswith('Glas_')); a.set_editor_property('nanite_settings', ns); EL.save_loaded_asset(a); b = a.get_bounding_box(); sage(n, [str(x.get_editor_property('material_slot_name')) for x in neu], [round(x) for x in (b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z)])
+        a.set_editor_property('static_materials', neu); ns = a.get_editor_property('nanite_settings'); ns.set_editor_property('enabled', k not in ('Nebelwand', 'Banner', 'Flasche', 'Mauer_Fahne') and not k.startswith('Glas_')); a.set_editor_property('nanite_settings', ns); EL.save_loaded_asset(a); b = a.get_bounding_box(); sage(n, [str(x.get_editor_property('material_slot_name')) for x in neu], [round(x) for x in (b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z)])
     sage('Netze fertig, Fehler:', fehlt)
 if 'drache' in TEIL:
     op = unreal.FbxImportUI(); op.import_mesh = True; op.import_as_skeletal = True; op.import_materials = False; op.import_textures = False; op.import_animations = False; op.create_physics_asset = False; op.automated_import_should_detect_type = False; op.mesh_type_to_import = unreal.FBXImportType.FBXIT_SKELETAL_MESH; d = op.skeletal_mesh_import_data
@@ -178,7 +196,8 @@ if 'drache' in TEIL:
     a.set_editor_property('materials', neu); EL.save_loaded_asset(a); EL.save_loaded_asset(a.get_editor_property('skeleton')); b = a.get_bounds(); sage('Drache Mitte', b.origin, 'halbe Groesse', b.box_extent, a.get_editor_property('skeleton').get_name())
 if 'anim' in TEIL:
     sk = unreal.load_asset('/Game/Characters/Mannequins/Meshes/SK_Mannequin'); me = unreal.load_asset('/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple'); REF = json.load(open(B + 'skelett.json'))['ref']
-    for wer in 'RK':
+    for wer in 'RKM':
+        if not os.path.exists(B + f'anim_{wer}.json'): continue
         D = json.load(open(B + f'anim_{wer}.json')); NA = D['namen']
         for n, c in D['clips'].items():
             if NUR and n not in NUR: continue

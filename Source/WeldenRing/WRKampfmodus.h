@@ -19,7 +19,8 @@ struct FWREingabe
 
 enum class ESp : uint8 { Frei, Leicht, Schwer, Kritisch, Rolle, Schritt, Parade, Trank, Treffer, Taumel, Block, Tod, Rast, Auf, Nebel, Film };
 enum class EKo : uint8 { Schlaf, Erwacht, Frei, Anlauf, Angriff, Zurueck, Bruch, Kritisch, Phase, Tod, Fort };
-enum class EAblauf : uint8 { Einblenden, Gruft, Nebel, Auftritt, Kampf, Verloren, Sieg, Schlag, Hof, Flug, Hub };
+enum class EAblauf : uint8 { Einblenden, Gruft, Nebel, Auftritt, Kampf, Verloren, Sieg, Schlag, Hof, Flug, Hub, Beten, Reise, Erwachen, Mauer };
+enum class EGe : uint8 { Ruhe, Hin, Heim, Angriff, Treffer, Block, Bruch, Kritisch, Tod, Fort }; // Zustand eines Gegners auf der Hohen Mauer
 enum class EWunsch : uint8 { Nichts, Leicht, Schwer, Ausweich, Parade, Trank };
 
 /** Gemeinsame Koerperwerte von Spieler und Koenig. */
@@ -30,6 +31,12 @@ struct FKoerper
 	EAkt Akt = EAkt::Keine; float T = 0, Rate = 1, WegMal = 1; double Gang = 0; int32 Schnitt = 0; float Uebergang = .12f;
 	int32 Getroffen = 0; // Bits der schon getroffenen Fenster
 	FVector KlingeG = FVector::ZeroVector, KlingeS = FVector::ZeroVector; bool bKlinge = false; FVector Stoss = FVector::ZeroVector;
+};
+
+struct FGegner
+{
+	FKoerper K; int32 Art = 0, Waechter = -1, Nr = -1, Letzter = -1; EGe Z = EGe::Ruhe; FVector Heim = FVector::ZeroVector; float HeimGier = 0, Geduld = 0, Tempo = 0, Uhr = 0, Blind = 0, Spur = 0, Balken = 9; bool bWach = false;
+	bool Lebt() const { return Z != EGe::Tod && Z != EGe::Fort; }
 };
 
 UCLASS()
@@ -60,7 +67,16 @@ public:
 	bool bController = false; float Weissblende_ = 0; bool bGeladen = false; int32 TestNur = -1; float LadeUhr = 0, LadeRuhe = 0; double LadeAb = 0;
 	void LadeSchritt(float D); void HubBeginn(); float TestMal = 1; // nur im Selbsttest anders als 1
 
+	// Hohe Mauer, fuer die Anzeige
+	struct FBalken { FVector P; float L, Spur, A; }; TArray<FBalken> Balkenliste; FString BossName; float BossBalken = 0, BossLeben = 0, BossSpur = 0, BossHaltung = 1, RauchDecke = 0, FundUhr = 99; int32 Fund = 0; bool bHeimreise = false;
+	bool ZielDa() const; int32 KritGegner() const; WR::EOrt WoIst() const { return Ort; }
+
 private:
+	// Hohe Mauer (WRGegner.cpp)
+	TArray<FGegner> Gegner; UPROPERTY() TArray<TObjectPtr<AWRFigur>> Truppe; struct FPfeil { FVector P = FVector::ZeroVector, V = FVector(1, 0, 0); float Alter = 99; bool bSteckt = false; }; TArray<FPfeil> Pfeile; int32 PfeilNr = 0; UPROPERTY() TArray<TObjectPtr<class UStaticMeshComponent>> PfeilNetz;
+	struct FFund { FVector P = FVector::ZeroVector; bool bDa = false; }; TArray<FFund> Funde; UPROPERTY() TArray<TObjectPtr<class UStaticMeshComponent>> FundNetz; UPROPERTY() TArray<TObjectPtr<class UPointLightComponent>> FundLicht;
+	int32 ZielNr = -1, BossNr = -1, KritNr = -1, MauerRast = -1, ReiseSchritt = 0, HiebSchnitt = -1, TestGefallen = 0; uint32 HiebMaske = 0; float ReiseUhr = 0, RauchRest = 0;
+	const FKoerper& ZielK() const; void BetenBeginn(bool bZurueck); void BaueTruppe(); void GegnerNeu(); void MauerOrt(const FVector& P, float Gier, bool bTuerOffen); void MauerWieder(); void GibScherben(int32 Zahl); void MauerAblauf(float D); void SucheZiel(bool bWechsel); void GegnerFrei(FGegner& G, float Geduld); void GegnerSchritt(float H); void TriffGegner(int32 i, float Schaden, float Haltung, const FVector& Punkt, bool bKrit); void KritBeginn(int32 i); void KlingenMauer(float H); void ZeichneMauer(float D, float A); void MauerBilder(); FWREingabe MauerBot(float D);
 	// Ablauf
 	void NeuerVersuch(bool bVorTor);
 	void Gehe(EAblauf A);

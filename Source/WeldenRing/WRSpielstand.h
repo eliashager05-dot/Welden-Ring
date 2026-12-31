@@ -21,6 +21,7 @@ public:
 	UPROPERTY() int32 Tode = 0;
 	UPROPERTY() int32 Siege = 0;
 	UPROPERTY() int32 Rasten = 0;
+	UPROPERTY() int32 MauerStand = 0; // Hohe Mauer: 1 und 2 Waechter besiegt, 4 Fallgitter offen, 8 Fund am toten Ende, 16 und 32 Scherben der Waechter aufgehoben, 64 war schon dort
 
 	/** Legt einen neuen Spielstand an und gibt seinen Slot zurueck, leer bei einem Schreibfehler. */
 	static FString Neu(const FString& Name);

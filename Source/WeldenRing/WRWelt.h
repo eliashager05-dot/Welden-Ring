@@ -13,7 +13,10 @@ namespace WR
 	const FVector Hof(9750, 0, 0);        // hier schlaegt der Ritter im Vorderhof auf
 		const FVector Hub(6000, -200000, 0);  // Mitte der Halle, ausserhalb der Himmelskugel, damit man sie von draussen nie sieht
 		const FVector HubStart = Hub + FVector(-1420, 0, 0), HubAltar = Hub + FVector(-1500, 560, 0), HubTor = Hub + FVector(-986, -1577, 0); // Rastpunkt und Schrein der Erinnerung
-		enum class EOrt : uint8 { Gruft, Saal, Hof, Hub };
+		const FVector HubStein = Hub + FVector(-1790, -335, 0); // Teleportstein zur Hohen Mauer
+		const FVector Mauer(6000, 500000, 0);  // Hohe Mauer, erste Karte: Mitte des Aschebeckens
+		const FVector MauerAltar[2] = { Mauer + FVector(1120, 480, 0), Mauer + FVector(8080, -7440, -400) }; // Rastpunkte
+		enum class EOrt : uint8 { Gruft, Saal, Hof, Hub, Mauer };
 }
 
 /** Baut Gruft und Kathedrale aus den fertigen Netzen und kennt alle Hindernisse. */
@@ -39,6 +42,9 @@ public:
 	float Tag = 0;          // nach dem Sieg: Morgenlicht
 	float Beben = 0;
 	bool bHub = false;      // Licht und Luft des Ringhorts
+	// Hohe Mauer (WRMauer.cpp)
+	bool bMauer = false; void SetzeMauer(bool b);
+	float MauerTuer = 0, MauerGitter = 0, AscheGlimmen = 0; // 0 zu bis 1 offen; Leuchten im Aschebecken beim Erwachen
 	/** Lose Teile der Zwischenszene: 0 Hand, 1 Schild */
 	void Wurfteil(int32 Nr, const FTransform& T, bool bDa);
 	void AltarAn(bool b) { bAltar = b; }
@@ -75,6 +81,10 @@ private:
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> ThronStueck;
 	int32 ThronKasten = 0;
 	void BaueHof(); void BaueHub(); FVector RausHub(FVector P, float R, bool* bT) const;
+	// Hohe Mauer: begehbare Flaechen (Art 0 eben, 1 Rampe entlang y, 2 Kreis mit Bis.X als Radius), Hindernisse und dichte Koerper fuer die Kamera, alles in cm ab WR::Mauer
+	void BaueMauer(); void MauerLuft(); float BodenMauer(const FVector& P) const; FVector RausMauer(FVector P, float R, bool* bT) const; float SichtMauer(const FVector& A, const FVector& B) const;
+	struct FBoden { FVector2D Von, Bis; float Z0, Z1; uint8 Art; }; TArray<FBoden> MBoden; struct FSaeule { FVector2D M; float R, Z0, Z1; }; TArray<FSaeule> MRund; TArray<FBox> MDicht; TArray<FKreis> MKreise; TArray<FKasten> MKasten; int32 MTuerKasten = 0, MGitterKasten = 0;
+	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> MTuer; UPROPERTY() TObjectPtr<UStaticMeshComponent> MGitter; UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> HimmelMauer; UPROPERTY() TObjectPtr<UPointLightComponent> RaumLicht;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Wuerfe;
 	UPROPERTY() TArray<TObjectPtr<class USpotLightComponent>> Strahlen; // Lichtschaechte im Ringhort
 	TArray<FKreis> Kreise; TArray<FKasten> Kaesten;

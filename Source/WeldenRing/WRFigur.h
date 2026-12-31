@@ -32,6 +32,8 @@ class AWRFigur : public AActor
 public:
 	AWRFigur();
 	void Baue(bool bIstKoenig);
+	/** Gegner der Hohen Mauer: 0 Schwert, 1 Schwert und Schild, 2 Speer, 3 Bogen, 4 Mauerwaechter mit Hellebarde, 5 Hallenwaechter mit Grossschwert */
+	void BaueGegner(int32 Art);
 	void Zeige(const FVector& Ort, float Gier, float Zeitschritt);
 	/** Lage der Klinge in der Welt: Griff und Spitze */
 	void Klinge(const FVector& Ort, float Gier, const FTransform& Waffe, FVector& Griff, FVector& Spitze) const;
@@ -44,6 +46,10 @@ public:
 	/** Nimmt oder gibt die linke Hand samt Schild; den Stumpf deckt ein Verband */
 	void SetzeHandAb(bool b);
 	bool bHandAb = false;
+	/** Schlichte eiserne Prothese am linken Arm, Platzhalter bis zur Szene im Ringhort */
+	void SetzeProthese(bool b);
+	bool bProthese = false, bSchwertGurt = false; // Schwert steckt am Guertel, wenn beide Haende gebraucht werden
+	bool bGespannt = false, bPfeilDa = false;     // Schuetze: Sehne in der rechten Hand, Pfeil liegt auf
 	FRotator Neigung = FRotator::ZeroRotator; // zusaetzliche Lage in Flug und Sturz
 	FVector Knochen(FName Name) const;
 	/** Groesster bisheriger Abstand vom Griff zur Hand in cm, fuer den Selbsttest */
@@ -73,6 +79,7 @@ private:
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Spur;
 	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> GlutMat;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Stumpf;
+	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> ProthesenTeile; UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Sehne; UPROPERTY() TObjectPtr<UStaticMeshComponent> Pfeil;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> HandTeile;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> SchulterL;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> SchulterR;

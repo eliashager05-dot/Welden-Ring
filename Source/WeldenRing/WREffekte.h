@@ -21,6 +21,8 @@ public:
 	void Staub(const FVector& Ort, int32 Zahl, float Weite, float Groesse);
 	void Glut(const FVector& Ort, float Weite, int32 Zahl, float Auf = 120);
 	void Asche(const FVector& Ort, float Weite, int32 Zahl);
+	/** Dichter, graugruener bis gelblicher Rauch, der vom Boden aufsteigt */
+	void Rauch(const FVector& Ort, float Weite, int32 Zahl);
 	void Flamme(const FVector& Ort, const FVector& Fahrt, float Groesse);
 	void Blitz(const FVector& Ort, const FLinearColor& Farbe, float Staerke, float Dauer);
 	void Fleck(const FVector& Ort, float Groesse, bool bBrand);
@@ -32,6 +34,7 @@ public:
 	void Welle(int32 Nr, const FVector& Ort, float Gier, const FVector& Groesse, float Da);
 	float AscheDichte = 1;   // schwebende Asche in der Luft
 	float GlutDichte = 0;
+	float Grund = 0;         // Hoehe, auf der Funken und Blut aufschlagen
 private:
 	struct FTeil { FVector P, V; FLinearColor F; float Alter, Leben, Von, Bis, Schwere, Bremse, Dichte, Dreh, Lang; uint8 Art; bool bBoden; };
 	void Neu(const FTeil& T);

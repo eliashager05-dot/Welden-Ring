@@ -34,6 +34,7 @@ void AWRFigur::LadeClips()
 #define WR_AKTION(N, D, S, ...) Neu(EAkt::N, TEXT(#N), D, S, __VA_ARGS__);
 #include "WRAktionenR.inc"
 #include "WRAktionenK.inc"
+#include "WRAktionenM.inc"
 #undef WR_AKTION
 }
 const FWRClip& AWRFigur::Clip(EAkt A) { return GClips[int32(A)]; }
@@ -94,6 +95,7 @@ void AWRFigur::Baue(bool bIstKoenig)
 		// Der Verband sitzt am Ende des Unterarms, seine x-Achse laeuft vom Ellbogen weg
 		const FReferenceSkeleton& Kn = Koerper->GetSkeletalMeshAsset()->GetRefSkeleton(); const FVector H = Kn.GetRefBonePose()[Kn.FindBoneIndex(TEXT("hand_l"))].GetTranslation();
 		if (UStaticMesh* M = Mesh(TEXT("Stumpf"))) { Stumpf = NewObject<UStaticMeshComponent>(this); Stumpf->SetStaticMesh(M); Stumpf->SetCollisionEnabled(ECollisionEnabled::NoCollision); Stumpf->SetupAttachment(Koerper, TEXT("lowerarm_l")); Stumpf->SetRelativeLocationAndRotation(H, FRotationMatrix::MakeFromX(H).ToQuat()); Stumpf->RegisterComponent(); Stumpf->SetVisibility(false); }
+		for (const TCHAR* N : { TEXT("Hand"), TEXT("Arm") }) if (UStaticMesh* M = Mesh(FString(TEXT("Prothese_")) + N)) { UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this); C->SetStaticMesh(M); C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetupAttachment(Koerper, N[0] == 'H' ? TEXT("hand_l") : TEXT("lowerarm_l")); C->SetUsingAbsoluteScale(true); C->SetRelativeScale3D(FVector(Mass)); C->RegisterComponent(); C->SetVisibility(false); ProthesenTeile.Add(C); }
 		Flasche = Teil(TEXT("Flasche"), TEXT("hand_r")); if (Flasche) { Flasche->SetVisibility(false); }
 	}
 	const UStaticMesh* Frei = Mesh(bKoenig ? TEXT("Grossschwert_frei") : TEXT("Schwert_frei"));
@@ -113,6 +115,40 @@ void AWRFigur::Baue(bool bIstKoenig)
 	Koerper->RegisterOnBoneTransformsFinalizedDelegate(FOnBoneTransformsFinalizedMultiCast::FDelegate::CreateUObject(this, &AWRFigur::NachPose));
 	if (bKoenig) { Licht = NewObject<UPointLightComponent>(this); Licht->SetupAttachment(Schwert); Licht->SetIntensityUnits(ELightUnits::Candelas); Licht->SetIntensity(0); Licht->SetLightColor(FLinearColor(1, .20f, .04f)); Licht->SetAttenuationRadius(900); Licht->SetCastShadows(false); Licht->RegisterComponent(); }
 	SetzeGlut(bKoenig ? 5.f : 0.f);
+}
+
+void AWRFigur::BaueGegner(int32 Art)
+{
+	LadeClips(); bKoenig = false; bUmhang = false; Mass = Art == 4 ? 1.42f : Art == 5 ? 1.5f : FMath::FRandRange(.98f, 1.05f);
+	auto Mat = [](const FString& N) { return LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/WR/Welt/Mat/%s.%s"), *N, *N)); };
+	Koerper->SetSkeletalMesh(LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/WR/Welt/SKM_Koerper.SKM_Koerper"))); Koerper->SetRelativeScale3D(FVector(Mass)); Koerper->SetAnimInstanceClass(UWRAnim::StaticClass()); Koerper->InitAnim(true); Koerper->SetForcedLOD(Art >= 4 ? 2 : 3); for (int32 i = 0; i < Koerper->GetNumMaterials(); ++i) Koerper->SetMaterial(i, Mat(Art >= 4 ? TEXT("MI_K_Koerper") : TEXT("MI_G_Koerper")));
+	auto Teil = [&](const FString& N, const FString& Knochen) -> UStaticMeshComponent*
+	{
+		UStaticMesh* M = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/WR/Welt/Netze/SM_%s.SM_%s"), *N, *N)); if (!M) { UE_LOG(LogTemp, Error, TEXT("WR Netz fehlt: %s"), *N); return nullptr; }
+		UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this); C->SetStaticMesh(M); C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetupAttachment(Koerper, *Knochen); C->RegisterComponent(); Teile.Add(C); const bool bRost = N.StartsWith(TEXT("R_")) || N == TEXT("Schwert_frei") || N == TEXT("Grossschwert_frei"); // Ritterteile tragen hier verrostetes Eisen
+		for (int32 i = 0; i < M->GetStaticMaterials().Num(); ++i) { const FString O = M->GetStaticMaterials()[i].MaterialSlotName.ToString(); if (O.StartsWith(TEXT("Glut"))) C->CreateDynamicMaterialInstance(i)->SetScalarParameterValue(TEXT("Glut"), .25f); else if (bRost) C->SetMaterial(i, Mat(O.StartsWith(TEXT("Metall")) && N.EndsWith(TEXT("_frei")) ? FString(TEXT("MI_G_Klinge")) : TEXT("MI_G_") + O.Left(O.Find(TEXT(".")) < 0 ? O.Len() : O.Find(TEXT("."))))); }
+		return C;
+	};
+	Teil(Art == 3 || Art == 5 ? TEXT("G_Kapuze") : Art == 4 ? TEXT("G_Fluegelhelm") : TEXT("G_Eisenhut"), TEXT("head")); Teil(Art >= 4 ? TEXT("K_Brust") : Art < 2 ? TEXT("R_Brust") : TEXT("G_Wams"), TEXT("spine_05")); Teil(Art >= 4 ? TEXT("G_Rock_Gross") : TEXT("G_Rock"), TEXT("pelvis")); if (Art >= 4) Teil(TEXT("K_Schoss"), TEXT("pelvis"));
+	for (const TCHAR* Se : { TEXT("l"), TEXT("r") })
+	{
+		auto Paar = [&](const TCHAR* N, const TCHAR* B) { return Teil(FString::Printf(TEXT("%s_%s_%s"), Art >= 4 ? TEXT("K") : TEXT("R"), N, Se), FString::Printf(TEXT("%s_%s"), B, Se)); };
+		if (Art >= 4) { for (const auto& [N, B] : { TPair<const TCHAR*, const TCHAR*>(TEXT("Oberarm"), TEXT("upperarm")), { TEXT("Handplatte"), TEXT("hand") }, { TEXT("Handgelenk"), TEXT("lowerarm") }, { TEXT("Oberschenkel"), TEXT("thigh") }, { TEXT("Schuhspitze"), TEXT("ball") } }) Paar(N, B); (Se[0] == 'l' ? SchulterL : SchulterR) = Paar(TEXT("Schulter"), TEXT("clavicle")); }
+		if (Art != 3) Paar(TEXT("Unterarm"), TEXT("lowerarm")); if (Art < 2 || Art >= 4) { Paar(TEXT("Unterschenkel"), TEXT("calf")); Paar(TEXT("Schuh"), TEXT("foot")); }
+	}
+	if (Art == 1) Schild = Teil(TEXT("G_Rundschild"), TEXT("hand_l"));
+	if (Art == 3)
+	{
+		Teil(TEXT("G_Bogen"), TEXT("hand_l")); Teil(TEXT("G_Koecher"), TEXT("spine_05")); UStaticMesh* Rohr = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+		for (int32 i = 0; i < 2; ++i) { UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this); C->SetStaticMesh(Rohr); C->SetMaterial(0, Mat(TEXT("MI_G_Leder"))); C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetCastShadow(false); C->SetUsingAbsoluteLocation(true); C->SetUsingAbsoluteRotation(true); C->SetUsingAbsoluteScale(true); C->SetupAttachment(RootComponent); C->RegisterComponent(); Teile.Add(C); Sehne.Add(C); }
+		Pfeil = NewObject<UStaticMeshComponent>(this); Pfeil->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Game/WR/Welt/Netze/SM_Pfeil_frei.SM_Pfeil_frei"))); Pfeil->SetCollisionEnabled(ECollisionEnabled::NoCollision); Pfeil->SetUsingAbsoluteLocation(true); Pfeil->SetUsingAbsoluteRotation(true); Pfeil->SetUsingAbsoluteScale(true); Pfeil->SetupAttachment(RootComponent); Pfeil->RegisterComponent(); Pfeil->SetVisibility(false);
+	}
+	else
+	{
+		Schwert = Teil(Art < 2 ? TEXT("Schwert_frei") : Art == 2 ? TEXT("Speer_frei") : Art == 4 ? TEXT("Hellebarde_frei") : TEXT("Grossschwert_frei"), TEXT("hand_r")); if (Schwert && Schwert->GetStaticMesh()) KlingeBis = Schwert->GetStaticMesh()->GetBoundingBox().Max.X; KlingeVon = Art == 2 ? 60 : Art == 4 ? 55 : KlingeBis * .16f;
+	}
+	const FReferenceSkeleton& R = Koerper->GetSkeletalMeshAsset()->GetRefSkeleton(); for (int32 i = 0; i < 2; ++i) SchulterRuhe[i] = R.GetRefBonePose()[R.FindBoneIndex(i ? TEXT("upperarm_r") : TEXT("upperarm_l"))].GetRotation();
+	Spur->SetMaterial(0, UMaterialInstanceDynamic::Create(Mat(TEXT("M_Spur")), this)); Koerper->RegisterOnBoneTransformsFinalizedDelegate(FOnBoneTransformsFinalizedMultiCast::FDelegate::CreateUObject(this, &AWRFigur::NachPose)); SetzeGlut(0);
 }
 
 void AWRFigur::Zeige(const FVector& Ort, float Gier, float Zeitschritt)
@@ -160,7 +196,8 @@ void AWRFigur::Zerfall(float W)
 }
 void AWRFigur::Zuruecksetzen() { Zerfallen = -1; for (UStaticMeshComponent* T : Teile) if (T && T != Flasche) T->SetVisibility(true); Koerper->SetVisibility(true); Umhang->SetVisibility(bUmhang); bUmhangNeu = true; SpurListe.Reset(); if (Flasche) Flasche->SetVisibility(false); }
 
-void AWRFigur::SetzeHandAb(bool b) { bHandAb = b; Haltung().bHandAb = b; for (UStaticMeshComponent* T : HandTeile) if (T) T->SetVisibility(!b); if (Stumpf) Stumpf->SetVisibility(b); }
+void AWRFigur::SetzeHandAb(bool b) { bHandAb = b; Haltung().bHandAb = b; for (UStaticMeshComponent* T : HandTeile) if (T) T->SetVisibility(!b); if (Stumpf) Stumpf->SetVisibility(b && !bProthese); for (UStaticMeshComponent* T : ProthesenTeile) T->SetVisibility(b && bProthese); }
+void AWRFigur::SetzeProthese(bool b) { bProthese = b; SetzeHandAb(bHandAb); }
 
 void AWRFigur::PruefeGriff() { if (Schwert && ++Posen > 5) GriffWeit = FMath::Max(GriffWeit, float(FVector::Dist(Schwert->GetComponentLocation(), Koerper->GetBoneLocation(TEXT("hand_r")))) / Mass); }
 FVector AWRFigur::Knochen(FName N) const { return Koerper->GetBoneLocation(N); }
@@ -173,13 +210,20 @@ void AWRFigur::NachPose()
 {
 	if (Schwert)
 	{
-		Schwert->SetRelativeTransform(CastChecked<UWRAnim>(Koerper->GetAnimInstance())->Griff());
+		if (bSchwertGurt) Schwert->SetWorldLocationAndRotation(Koerper->GetBoneLocation(TEXT("pelvis")) + GetActorRotation().RotateVector(FVector(9, -21, 5)) * Mass, FRotationMatrix::MakeFromXZ(GetActorRotation().RotateVector(FVector(-.52, -.10, -.85)), GetActorRotation().RotateVector(FVector(0, -1, 0))).ToQuat());
+		else Schwert->SetRelativeTransform(CastChecked<UWRAnim>(Koerper->GetAnimInstance())->Griff());
 	}
 	// Schulterplatten folgen dem Oberarm nur zum Teil, sonst schneiden sie in den Helm
 	for (int32 i = 0; i < 2; ++i) if (UStaticMeshComponent* S = i ? SchulterR : SchulterL)
 	{
 		const FTransform C = Koerper->GetSocketTransform(i ? TEXT("clavicle_r") : TEXT("clavicle_l")), A = Koerper->GetSocketTransform(i ? TEXT("upperarm_r") : TEXT("upperarm_l"));
 		S->SetWorldLocationAndRotation(A.GetLocation(), FQuat::Slerp(C.GetRotation() * SchulterRuhe[i], A.GetRotation(), .5f));
+	}
+	if (Sehne.Num() == 2) // Bogensehne von Spitze zu Spitze, gespannt ueber die Finger der rechten Hand
+	{
+		const FTransform L = Koerper->GetSocketTransform(TEXT("hand_l")); const FVector A = L.TransformPosition(FVector(1.25, 4.55, -78.2)), B = L.TransformPosition(FVector(-27.7, -14.2, 69.8)), Griff = L.TransformPosition(FVector(8.35, -3.05, .2)), F = Koerper->GetBoneLocation(TEXT("index_02_r")), M = bGespannt ? F : (A + B) * .5;
+		for (int32 i = 0; i < 2; ++i) { const FVector E = i ? B : A; Sehne[i]->SetWorldTransform(FTransform(FRotationMatrix::MakeFromZ(M - E).ToQuat(), (E + M) * .5, FVector(.007, .007, FVector::Dist(E, M) / 100))); }
+		if (Pfeil) { Pfeil->SetVisibility(bPfeilDa); const FVector R = (Griff - F).GetSafeNormal(); if (bPfeilDa) Pfeil->SetWorldLocationAndRotation(F + R * 42, R.Rotation()); }
 	}
 	if (bUmhang) Umhangschritt(LetzterSchritt);
 }

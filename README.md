@@ -32,6 +32,8 @@ Kniet der König nach gebrochener Haltung, löst ein leichter Angriff von vorn d
 | `Source/WeldenRing/WRSpielstand.*` | Spielstände und Einstellungen |
 | `Source/WeldenRing/WRKampfmodus.*` | Spielablauf, Spieler, König, Treffer, Kamera. Alle Kampfwerte stehen oben in der cpp |
 | `Source/WeldenRing/WRWelt.*` | Gruft, Kathedrale, Vorderhof, Ringhort (Hub), Licht, Nebel, feste Hindernisse |
+| `Source/WeldenRing/WRMauer.cpp` | die Hohe Mauer: Aufbau der Karte, begehbare Flächen, Hindernisse, Licht |
+| `Source/WeldenRing/WRGegner.cpp` | Reise über den Stein, Gegner, Pfeile, Minibosse, Scherben. Alle Werte stehen oben |
 | `Source/WeldenRing/WRDrache.*` | der Drache: Flügel, Hals, Schwanz und Krallen bewegt das Programm |
 | `Source/WeldenRing/WRFigur.*`, `WRAnim.*` | Ritter und König mit Rüstung, Umhang, Klinge |
 | `Source/WeldenRing/WREffekte.*`, `WRTon.*` | Teilchen, Lichtblitze, Klänge, Musik |
@@ -68,6 +70,14 @@ Die Werte stehen in `WRKampfmodus.cpp` unter „Ausweichen und Nachsetzen“: Un
 Ob Sieg oder Niederlage, danach läuft dieselbe Zwischenszene (`AWRKampfmodus::RegieSchritt`, alle Zeiten stehen in `namespace RG`): Vladek schlägt dem Ritter die linke Hand ab und schleudert ihn durch das Tor in den Vorderhof. Als er zum letzten Hieb ausholt, greift der Drache den Ritter und trägt ihn in den Ringhort. Nach einem Sieg steht Vladek wieder auf, weil ihn der gebrochene Eid nicht sterben lässt. Der Spielstand merkt sich das (`bHandVerloren`) und beginnt fortan im Ringhort. Am Schrein links vor dem Startpunkt lässt sich der Kampf in der Erinnerung wiederholen, dort noch mit beiden Händen. Wer die Szene schon kennt, überspringt sie mit E.
 
 `Werkzeuge/bau/ringhort.py` baut Halle, Hofmauer und Hand, `drache.py` den Drachen samt Knochen. Ins Spiel: `WR_TEIL=hub,netze,drache sh ue.sh einbau.py`. Die Maße der Halle stehen in `ringhort.py` und gleich noch einmal in `namespace RH` in `WRWelt.cpp`.
+
+## Die Hohe Mauer (erste Karte)
+
+Am Reisestein im Ringhort kniet der Ritter nieder und betet, Rauch steigt auf, nach dem Ladebild erwacht er im Aschebecken eines runden Raums. Hinter der Tür liegt die Aussichtsplattform mit dem Blick auf die Burg. Von dort führt der Weg links über die Wehrgänge und zwei Ecktürme hinunter in den Hof und über die rechte Mauer zurück; ein Fallgitter öffnet dort die Abkürzung. Zwei Minibosse stehen abseits, einer auf der Terrasse hinter dem Hof, einer in der Halle. Sie lassen Große Scherben fallen (`AWRKampfmodus::GibScherben`) und kehren nicht zurück. Alle anderen Gegner stehen nach jeder Rast und jedem Tod wieder da. Das Tor zur Burg bleibt vorerst zu.
+
+`WRMauer.cpp` rechnet in Metern ab `WR::Mauer`, +x zeigt zur Burg, +y nach rechts. `Weg`, `Rampe` und `Rund` legen fest, wo man gehen kann, `Dicht` und `Turm`, was der Kamera im Weg steht. Gegner und ihre Plätze stehen in `WRGegner.cpp` unter `Plaetze`, der Fortschritt im Spielstand unter `MauerStand`.
+
+`Werkzeuge/bau/mauer.py` baut Karte und Burg, `feinde.py` die Ausrüstung der Gegner und die Armprothese, `anim.py M` ihre Bewegungen. Ins Spiel: `WR_TEIL=mauer,netze,anim sh ue.sh einbau.py`. Prüfen: `-WRBot=mauer` läuft die Karte ab und kämpft, `-WRBot=mauertod` prüft Tod und Wiederkehr, `-WRBot=mauerbild` macht feste Ansichten.
 
 ## Stimme des Königs
 

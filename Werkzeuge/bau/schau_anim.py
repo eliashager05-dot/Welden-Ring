@@ -8,6 +8,11 @@ for n, b in Rr.ORT.items():
     if n[2:] == 'Schwert': (n[0] in KN) and TE.append((nach_blender(Rr.schwert_frei(n[0] == 'K'), n, Rr.MATS), 'weapon_r', n[0])); continue
     if n[0] in KN: N = Rr.TEILE[n](); N = N if n in Rr.HANDRAUM else Rr.in_knochen(N, b); TE.append((nach_blender(N, n, Rr.MATS), b, n[0]))
 K = Rr.koerper(); ko = nach_blender(K, 'koerper', Rr.MATS); inv = S.RW.copy(); GI = [S.NR.get(g, 0) for g in Rr.MG]; V0 = Rr.MV * [1, -1, 1] * 100
+if 'M' in KN:  # Gegner der Mauer: zweiter Buchstabe des Clips waehlt die Ausruestung, sonst der Ritter
+    import feinde as Fe; ART = {'S': 'Schwert', 'P': 'Speer', 'B': 'Bogen', 'H': 'Gross'}; art = lambda n: ART.get(n[2]) if n[3].isupper() or n in ('M_Bogen',) else None
+    for sa in {art(t.split(':')[0]) for t in a[1:]}:
+        for n in (Fe.SATZ[sa] if sa else [x for x in Rr.ORT if x[:2] == 'R_' and x not in ('R_Schild', 'R_Schwert')]) + (['Schwert_frei'] if sa in (None, 'Schwert') else []):
+            Q = Fe if n in Fe.TEILE else Rr; N = Q.TEILE[n](); b_ = 'weapon_r' if n.endswith('_frei') else Q.ORT[n]; N = N if n.endswith('_frei') or n in Q.HANDRAUM else Rr.in_knochen(N, b_); TE.append((nach_blender(N, n, Fe.MATS), b_, 'M' + (sa or '')))
 b = flaeche(np.array([[[-9, -9, 0], [-9, 9, 0]], [[9, -9, 0], [9, 9, 0]]], float)); nach_blender(b, 'boden', ['Stein'])
 cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); sc.collection.objects.link(cam); sc.camera = cam; cam.data.type = 'ORTHO'; Rei = []
 for t in a[1:]:
@@ -17,7 +22,7 @@ for t in a[1:]:
         for g in G: j = GI[g]; V += Rr.MW[:, g:g + 1] * (S.qv(W[j, 3:], S.qv(S.qk(S.RW[j, 3:]), V0 - S.RW[j, :3])) + W[j, :3])
         ko.data.vertices.foreach_set('co', (V * [1, -1, 1] / 100).astype(np.float32).ravel()); ko.data.update()
         for o, b_, k in TE:
-            o.hide_render = k != q[0][0]; j = S.NR[b_]; x, y, z, ww = W[j, 3:]; M = np.eye(4); M[:3, :3] = np.array([S.qv(W[j, 3:], e) for e in np.eye(3)]).T; F = np.diag([1, -1, 1]); M[:3, :3] = F @ M[:3, :3] @ F; M[:3, 3] = W[j, :3] * [1, -1, 1] / 100; o.matrix_world = Matrix(M.tolist())
+            o.hide_render = k != (q[0][0] if q[0][0] != 'M' else 'M' + (art(q[0]) or '')); j = S.NR[b_]; x, y, z, ww = W[j, 3:]; M = np.eye(4); M[:3, :3] = np.array([S.qv(W[j, 3:], e) for e in np.eye(3)]).T; F = np.diag([1, -1, 1]); M[:3, :3] = F @ M[:3, :3] @ F; M[:3, 3] = W[j, :3] * [1, -1, 1] / 100; o.matrix_world = Matrix(M.tolist())
         z0 = W[S.NR['pelvis'], 2] / 100; e = .18; d = Vector((np.sin(w) * np.cos(e), np.cos(w) * np.cos(e), np.sin(e))); cam.location = Vector((0, 0, max(.85, z0 - .1))) + d * 8; cam.rotation_euler = (-d).to_track_quat('-Z', 'Y').to_euler(); cam.data.ortho_scale = 2.7 if q[0][0] == 'R' else 3.4; p = f'D:/WeldenRing_Cache/tmp/sa_{os.getpid()}.png'; sc.render.filepath = p; bpy.ops.render.render(write_still=True); im = bpy.data.images.load(p); rei.append(np.array(im.pixels[:]).reshape(PX, PX, 4)[::-1, :, :3]); bpy.data.images.remove(im)
     Rei.append(np.hstack(rei))
 m = max(r.shape[1] for r in Rei); png(a[0], np.vstack([np.pad(r, ((0, 0), (0, m - r.shape[1]), (0, 0))) for r in Rei])); print('WRI ok')

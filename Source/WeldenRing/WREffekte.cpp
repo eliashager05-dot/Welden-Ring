@@ -50,7 +50,7 @@ void AWREffekte::Schritt(float D, const FVector& Kamera, const FVector& Mitte)
 		T.Alter += D; if (T.Alter >= T.Leben) { T.Leben = -1; Lagen[i].SetScale3D(FVector(.0001)); W[3] = 0; continue; }
 		T.V.Z -= T.Schwere * DD; T.V *= FMath::Exp(-T.Bremse * DD); if (T.Art == 2) T.V += FVector(FMath::Sin(Zeit * 1.3 + i), FMath::Cos(Zeit * 1.1 + i * 2), 0) * 22 * DD;
 		T.P += T.V * DD;
-		if (T.bBoden && T.P.Z < 1.5) { T.P.Z = 1.5; T.V.Z = FMath::Abs(T.V.Z) * .3; T.V *= .6; }
+		if (T.bBoden && T.P.Z < Grund + 1.5) { T.P.Z = Grund + 1.5; T.V.Z = FMath::Abs(T.V.Z) * .3; T.V *= .6; }
 		const float A = T.Alter / T.Leben, G = FMath::Lerp(T.Von, T.Bis, FMath::Sqrt(A)) / 50; const FVector K = (Kamera - T.P).GetSafeNormal();
 		if (T.Art == 1) { const FVector X = T.V.GetSafeNormal(); Lagen[i] = FTransform(FRotationMatrix::MakeFromXZ(X, K).ToQuat(), T.P, FVector(G * (1 + T.V.Size() * T.Lang * .02f), G, 1)); }
 		else Lagen[i] = FTransform(FQuat(K, FMath::DegreesToRadians(T.Dreh + T.Alter * 20)) * FRotationMatrix::MakeFromZX(K, FVector::UpVector).ToQuat(), T.P, FVector(G, G, 1));
@@ -84,6 +84,7 @@ void AWREffekte::Blut(const FVector& O, const FVector& R, int32 N, float Boden)
 void AWREffekte::Staub(const FVector& O, int32 N, float W, float G) { for (int32 i = 0; i < N; ++i) { const float a = Z(0, 2 * PI); const FVector R(FMath::Cos(a), FMath::Sin(a), 0); Neu({ O + R * Z(0, W * .5f), R * Z(.4f, 1.6f) * W + FVector(0, 0, Z(10, 70)), FLinearColor(.055f, .052f, .050f, .7f), 0, Z(.7f, 1.8f), G * .5f, G * Z(1.4f, 2.4f), -8, 2.4f, .9f, Z(0, 360), 1, 0, false }); } }
 void AWREffekte::Glut(const FVector& O, float W, int32 N, float Auf) { for (int32 i = 0; i < N; ++i) Neu({ O + FMath::VRand() * W, FMath::VRand() * 50 + FVector(0, 0, Z(.3f, 1.3f) * Auf), FLinearColor(13, 3.2f, .3f), 0, Z(.5f, 1.7f), Z(.8f, 2), .3f, -40, .8f, 0, Z(0, 360), 1, 2, false }); }
 void AWREffekte::Asche(const FVector& O, float W, int32 N) { for (int32 i = 0; i < N; ++i) Neu({ O + FMath::VRand() * W, FMath::VRand() * 45 + FVector(0, 0, Z(10, 90)), FLinearColor(.09f, .085f, .085f), 0, Z(1.2f, 3.4f), Z(1.5f, 4), 1.5f, -14, .7f, .9f, Z(0, 360), 1, 2, false }); }
+void AWREffekte::Rauch(const FVector& O, float W, int32 N) { for (int32 i = 0; i < N; ++i) { const float a = Z(0, 2 * PI), r = W * FMath::Sqrt(Z(.02f, 1)), g = Z(0, 1); Neu({ O + FVector(FMath::Cos(a) * r, FMath::Sin(a) * r, Z(0, 30)), FVector(-FMath::Sin(a), FMath::Cos(a), 0) * Z(10, 60) + FVector(0, 0, Z(25, 95)), FMath::Lerp(FLinearColor(.20f, .215f, .17f, .75f), FLinearColor(.29f, .31f, .13f, .75f), g), 0, Z(2.2f, 4.2f), Z(30, 60), Z(120, 210), -12, .5f, .8f, Z(0, 360), 1, 0, false }); } }
 void AWREffekte::Flamme(const FVector& O, const FVector& V, float G)
 {
 	Neu({ O, V * .35f + FVector(Z(-20, 20), Z(-20, 20), Z(40, 110)), FLinearColor(1.5f, .30f, .035f, .45f), 0, Z(.16f, .38f), G * .8f, G * .15f, -220, 1.5f, .25f, Z(0, 360), 1, 0, false });

@@ -169,7 +169,7 @@ void AWRWelt::Baue()
 	for (int32 i = 0; i < 9; ++i) S(TEXT("Fels"), FVector(R(12000, 25000), (i % 2 ? 1 : -1) * R(2600, 7600), -500), R(0, 360), FVector(R(.8f, 2.2f)));
 	for (int32 i = 0; i < 1500; ++i) { const float X = R(8950, 13500), Y = R(-1500, 1500); if (X < 11000 && FMath::Abs(Y) < 1000 && Z.FRand() < .82f) continue; S(TEXT("Grasbueschel"), FVector(X, Y, -4), R(0, 360), FVector(R(.9f, 1.7f))); }
 
-	BaueHof(); BaueHub();
+	BaueHof(); BaueHub(); BaueMauer();
 
 	// ---- Licht und Luft ----
 	Himmel = NewObject<UStaticMeshComponent>(this); Himmel->SetStaticMesh(Kugel); Himmel->SetCollisionEnabled(ECollisionEnabled::NoCollision); Himmel->SetCastShadow(false); Himmel->bAffectDistanceFieldLighting = false; Himmel->SetupAttachment(RootComponent); Himmel->SetRelativeScale3D(FVector(3000)); Himmel->SetRelativeLocation(FVector(6000, 0, 0)); Himmel->RegisterComponent(); Himmel->SetMaterial(0, Mat(TEXT("M_Himmel"))); HimmelMat = Himmel->CreateDynamicMaterialInstance(0);
@@ -200,6 +200,7 @@ void AWRWelt::Schritt(float D, const FVector& Kamera)
 		Fluegel[2]->SetRelativeRotation(FRotator(0, FMath::Lerp(90.f, 6.f, AusgangAuf), 0)); Fluegel[3]->SetRelativeRotation(FRotator(0, FMath::Lerp(-90.f, -6.f, AusgangAuf), 0));
 	}
 	for (USpotLightComponent* L : Strahlen) L->SetVisibility(bHub);
+	if (bMauer) { MauerLuft(); return; }
 	if (bHub) // geschlossene Halle: kuehle Lichtschaechte von oben, warmes Kerzenlicht unten
 	{
 		HimmelMat->SetScalarParameterValue(TEXT("Tag"), 0); HimmelMat->SetScalarParameterValue(TEXT("Hell"), .30f); Himmelslicht->SetIntensity(.25f); Mond->SetIntensity(0); Mond->SetVolumetricScatteringIntensity(0);
@@ -254,11 +255,13 @@ void AWRWelt::BaueHub()
 	// Nische mit der Traeuernden und Kerzenbaenken
 	S(TEXT("Statue_Trauernde"), Pol(2235, 0, 0), -90, FVector(.95f)); Hindernis(Pol(2235, 0, 0), 120, 300); Licht(Hub + FVector(1960, 0, 170), Kerze, 62, 1500, true, 30); Licht(Hub + FVector(2120, 0, 40), Kerze, 9, 500, false, 30);
 	for (int32 s = -1; s <= 1; s += 2) { const FVector O = Hub + FVector(2080, s * 235, 0); S(TEXT("Hub_Kerzenbank"), O, 90); Hindernis(O, 85, 70); for (int32 j = 0; j < 5; ++j) Kerzen(O + FVector(R(-26, 20), R(-90, 90), 35), R(0, 360), j % 2 == 0, .9f); }
-	for (int32 i = 0; i < 26; ++i) { const float W = R(-180, 180), r = i % 2 ? R(1780, 1860) : R(1310, 1370); if (FMath::Abs(W) < 28 && r > 1700) continue; const FVector O = Pol(r, W, 0); if (FMath::Abs(O.X - Hub.X - RH::BX) < 200 || FVector::Dist2D(O, HubTor) < 260) continue; Kerzen(O, R(0, 360), i % 3 != 0); if (i % 3 == 0) Licht(O + FVector(0, 0, 60), Kerze, 14, 500, false, 25); }
+	for (int32 i = 0; i < 26; ++i) { const float W = R(-180, 180), r = i % 2 ? R(1780, 1860) : R(1310, 1370); if (FMath::Abs(W) < 28 && r > 1700) continue; const FVector O = Pol(r, W, 0); if (FMath::Abs(O.X - Hub.X - RH::BX) < 200 || FVector::Dist2D(O, HubTor) < 260 || FVector::Dist2D(O, HubStein) < 300) continue; Kerzen(O, R(0, 360), i % 3 != 0); if (i % 3 == 0) Licht(O + FVector(0, 0, 60), Kerze, 14, 500, false, 25); }
 	for (int32 i = 0; i < 10; ++i) for (int32 s = -1; s <= 1; s += 2) if (i % 2 == 0) { const float W = 32 + i * 6.5f; Kerzen(Pol(2310, s * W, RH::Treppe(W) - 4), R(0, 360), false, .9f); if (i % 4 == 0) Licht(Pol(2240, s * W, RH::Treppe(W) + 90), Kerze, 34, 800, false, 25); }
 	// Laternen und der grosse Verhuellte ueber dem Becken
 	for (int32 i = 0; i < 9; ++i) { const float W = i * 40 + 20; const FVector O = Pol(1560, W, 1240 + 160 * (i % 3)); S(TEXT("Hub_Ampel"), O, W); Licht(O - FVector(0, 0, 380), Kerze, 42, 1500, false, 20); S(TEXT("Kette"), O + FVector(0, 0, 900), W, FVector(1, 1, 2)); }
 	S(TEXT("Hub_Schmied"), Hub + FVector(330, 0, 1080), -90); Licht(Hub + FVector(60, 0, 1000), FLinearColor(1, .42f, .12f), 260, 1900, false, 60);
+	// Teleportstein zur Hohen Mauer, seine Vorderseite schaut zur Hallenmitte
+	{ const float W = FMath::RadiansToDegrees(FMath::Atan2(Hub.Y - HubStein.Y, Hub.X - HubStein.X)); const FVector V = FRotator(0, W, 0).Vector(); S(TEXT("Mauer_Teleportstein"), HubStein, W + 90); Hindernis(HubStein, 62, 300); Licht(HubStein + V * 120 + FVector(0, 0, 130), FLinearColor(.62f, .85f, .30f), 34, 750, false, 40); }
 	// Rastpunkt
 	S(TEXT("Aschealtar"), HubAltar, 140); Hindernis(HubAltar, 62, 100); Licht(HubAltar + FVector(0, 0, 120), FLinearColor(1, .36f, .10f), 50, 900, true, 14); Flamme(HubAltar + FVector(0, 0, 78), 34, false); Feuer.Add(HubAltar);
 
@@ -276,7 +279,7 @@ void AWRWelt::BaueHub()
 }
 float AWRWelt::Bodenhoehe(const FVector& P, EOrt Ort) const
 {
-	if (Ort != EOrt::Hub) return 0;
+	if (Ort == EOrt::Mauer) return BodenMauer(P); if (Ort != EOrt::Hub) return 0;
 	const FVector2D L(P.X - Hub.X, P.Y - Hub.Y); const float r = L.Size(), W = FMath::Abs(FMath::RadiansToDegrees(FMath::Atan2(L.Y, L.X)));
 	if (P.Z > 170 && FMath::Abs(L.X - RH::BX) < 135 && r < RH::RT + 20) return RH::Steg(L.Y); // Bruecke
 	if (r > RH::RT && W < RH::W1) return W < RH::W0 && P.Z < 250 ? 0 : RH::Treppe(W);            // Nische unter der Empore, sonst Treppe
@@ -305,7 +308,7 @@ FVector AWRWelt::RausHub(FVector P, float R, bool* bT) const
 }
 FVector AWRWelt::Raus(FVector P, float R, EOrt Ort, bool* bT) const
 {
-	if (Ort == EOrt::Hub) return RausHub(P, R, bT); if (Ort == EOrt::Hof) return P;
+	if (Ort == EOrt::Mauer) return RausMauer(P, R, bT); if (Ort == EOrt::Hub) return RausHub(P, R, bT); if (Ort == EOrt::Hof) return P;
 	const FVector2D V = Ort == EOrt::Gruft ? FVector2D(130, -GruftY + 18) : Ort == EOrt::Saal ? FVector2D(SaalX + 20, -SaalY + 40) : FVector2D(SaalX + 20, -SaalY + 40), B = Ort == EOrt::Gruft ? FVector2D(GruftX - 20, GruftY - 18) : FVector2D(SaalEnde - 20, SaalY - 40);
 	const FVector A = P;
 	for (int32 k = 0; k < 3; ++k)
@@ -324,7 +327,7 @@ FVector AWRWelt::Raus(FVector P, float R, EOrt Ort, bool* bT) const
 }
 float AWRWelt::Sicht(const FVector& A, const FVector& B, EOrt Ort) const
 {
-	float T = 1; const FVector D = B - A; constexpr float Rand = 22;
+	if (Ort == EOrt::Mauer) return SichtMauer(A, B); float T = 1; const FVector D = B - A; constexpr float Rand = 22;
 	auto Ebene = [&](double a, double d, double Grenze, bool bMax) { const double z = a + d; if (bMax ? z > Grenze : z < Grenze) if (FMath::Abs(d) > 1e-3) T = FMath::Min(T, float(FMath::Clamp((Grenze - a) / d, 0., 1.))); };
 	if (Ort == EOrt::Gruft) { Ebene(A.X, D.X, 40, false); Ebene(A.X, D.X, GruftX - 30, true); Ebene(A.Y, D.Y, -GruftY + Rand + 14, false); Ebene(A.Y, D.Y, GruftY - Rand - 14, true); Ebene(A.Z, D.Z, 560, true); }
 	else if (Ort == EOrt::Hub)
