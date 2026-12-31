@@ -12,7 +12,7 @@ USoundWave* AWRTon::Hole(const TCHAR* N)
 }
 void AWRTon::Baue()
 {
-	for (const TCHAR* N : { TEXT("Schritt1"), TEXT("Schritt2"), TEXT("Schritt3"), TEXT("Schritt4"), TEXT("SchrittK1"), TEXT("SchrittK2"), TEXT("SchrittK3"), TEXT("Schwung1"), TEXT("Schwung2"), TEXT("Schwung3"), TEXT("SchwungK1"), TEXT("SchwungK2"), TEXT("Treffer1"), TEXT("Treffer2"), TEXT("Treffer3"), TEXT("Block1"), TEXT("Block2"), TEXT("Parade"), TEXT("Bruch"), TEXT("Kritisch"), TEXT("Hieb1"), TEXT("Hieb2"), TEXT("Hieb3"), TEXT("Hieb4"), TEXT("Wucht1"), TEXT("Wucht2"), TEXT("Wucht3"), TEXT("HiebTief"), TEXT("Rolle"), TEXT("Trank"), TEXT("Boden"), TEXT("Explosion"), TEXT("Feuerwelle"), TEXT("Erwachen"), TEXT("Knurren1"), TEXT("Knurren2"), TEXT("Knurren3"), TEXT("Koenigstod"), TEXT("Erloschen"), TEXT("Nebel"), TEXT("Tor"), TEXT("Rast"), TEXT("Wahl"), TEXT("Ok"), TEXT("Funken"), TEXT("Zerfall"), TEXT("Sieg"), TEXT("Amboss1"), TEXT("Amboss2"), TEXT("Amboss3"), TEXT("Amboss4"), TEXT("AmbossLeicht1"), TEXT("AmbossLeicht2"), TEXT("Zischen1"), TEXT("Zischen2"), TEXT("Balg"), TEXT("Kraehen1"), TEXT("Kraehen2"), TEXT("Kraehen3"), TEXT("Fluegel"), TEXT("Aufwerten"), TEXT("Handel") }) Hole(N);
+	for (const TCHAR* N : { TEXT("Schritt1"), TEXT("Schritt2"), TEXT("Schritt3"), TEXT("Schritt4"), TEXT("SchrittK1"), TEXT("SchrittK2"), TEXT("SchrittK3"), TEXT("Schwung1"), TEXT("Schwung2"), TEXT("Schwung3"), TEXT("SchwungK1"), TEXT("SchwungK2"), TEXT("Treffer1"), TEXT("Treffer2"), TEXT("Treffer3"), TEXT("Block1"), TEXT("Block2"), TEXT("Parade"), TEXT("Bruch"), TEXT("Kritisch"), TEXT("Hieb1"), TEXT("Hieb2"), TEXT("Hieb3"), TEXT("Hieb4"), TEXT("Wucht1"), TEXT("Wucht2"), TEXT("Wucht3"), TEXT("HiebTief"), TEXT("Rolle"), TEXT("Trank"), TEXT("Boden"), TEXT("Explosion"), TEXT("Feuerwelle"), TEXT("Erwachen"), TEXT("Knurren1"), TEXT("Knurren2"), TEXT("Knurren3"), TEXT("Koenigstod"), TEXT("Erloschen"), TEXT("Nebel"), TEXT("Tor"), TEXT("Rast"), TEXT("Wahl"), TEXT("Ok"), TEXT("Funken"), TEXT("Zerfall"), TEXT("Sieg"), TEXT("Amboss1"), TEXT("Amboss2"), TEXT("Amboss3"), TEXT("Amboss4"), TEXT("AmbossLeicht1"), TEXT("AmbossLeicht2"), TEXT("Zischen1"), TEXT("Zischen2"), TEXT("Balg"), TEXT("Kraehen1"), TEXT("Kraehen2"), TEXT("Kraehen3"), TEXT("Fluegel"), TEXT("Aufwerten"), TEXT("Handel"), TEXT("Dash"), TEXT("Schatten1"), TEXT("Schatten2"), TEXT("Fluestern"), TEXT("Klingen"), TEXT("SeilWurf"), TEXT("HakenGreift"), TEXT("Seilflug"), TEXT("Uhrwerk"), TEXT("Glocke") }) Hole(N);
 	for (const TCHAR* N : { TEXT("L_Wind"), TEXT("L_Feuer"), TEXT("L_Dunkelfeuer") }) Schleife(N, false);
 }
 AWRTon::FSchleife& AWRTon::Schleife(const TCHAR* N, bool bM)
@@ -31,10 +31,10 @@ void AWRTon::Klang(const TCHAR* N, float L, float H, const FVector* O)
 void AWRTon::Eins(const TCHAR* N, int32 Z, float L, const FVector* O) { Klang(*FString::Printf(TEXT("%s%d"), N, FMath::RandRange(1, Z)), L, 1, O); }
 void AWRTon::Musik(int32 S, float D)
 {
-	if (S == Jetzt) return; Jetzt = S; static const TCHAR* N[] = { TEXT("L_Gruft"), TEXT("L_Musik1"), TEXT("L_Musik2") };
-	for (int32 i = 0; i < 3; ++i)
+	if (S == Jetzt) return; Jetzt = S; static const TCHAR* N[] = { TEXT("L_Gruft"), TEXT("L_Musik1"), TEXT("L_Musik2"), nullptr, nullptr, TEXT("L_Musik3") }; // 3 Stille, 4 Sieg, 5 Lady Gwen
+	for (int32 i = 0; i < UE_ARRAY_COUNT(N); ++i)
 	{
-		if (i != S && !Schleifen.Contains(N[i])) continue;
+		if (!N[i]) continue; if (i != S && !Schleifen.Contains(N[i])) continue;
 		FSchleife& L = Schleife(N[i], true); const bool bAn = i == S; if (bAn && L.Ist < .02f && L.C) { L.C->Stop(); L.C->Play(); } L.Soll = bAn ? (i ? .85f : .6f) : 0; L.Tempo = 1 / FMath::Max(D, .05f);
 	}
 	if (S == 4) if (USoundWave* W = Hole(TEXT("Sieg"))) UGameplayStatics::PlaySound2D(this, W, MusikLaut);

@@ -36,6 +36,7 @@ void AWRFigur::LadeClips()
 #include "WRAktionenL.inc"
 #include "WRAktionenK.inc"
 #include "WRAktionenM.inc"
+#include "WRAktionenG.inc"
 #undef WR_AKTION
 }
 const FWRClip& AWRFigur::Clip(EAkt A) { return GClips[int32(A)]; }
@@ -120,7 +121,7 @@ void AWRFigur::Baue(bool bIstKoenig)
 
 void AWRFigur::BaueGegner(int32 Art)
 {
-	LadeClips(); bKoenig = false; bGegner = true; bUmhang = false; Mass = Art == 4 ? 1.42f : Art == 5 ? 1.5f : FMath::FRandRange(.98f, 1.05f);
+	LadeClips(); bKoenig = false; bGegner = true; bUmhang = false; if (Art == 6) { BaueGwen(); return; } Mass = Art == 4 ? 1.42f : Art == 5 ? 1.5f : FMath::FRandRange(.98f, 1.05f);
 	auto Mat = [](const FString& N) { return LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/WR/Welt/Mat/%s.%s"), *N, *N)); };
 	Koerper->SetSkeletalMesh(LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/WR/Welt/SKM_Koerper.SKM_Koerper"))); Koerper->SetRelativeScale3D(FVector(Mass)); Koerper->SetAnimInstanceClass(UWRAnim::StaticClass()); Koerper->InitAnim(true); Koerper->SetForcedLOD(Art >= 4 ? 2 : 3); for (int32 i = 0; i < Koerper->GetNumMaterials(); ++i) Koerper->SetMaterial(i, Mat(Art >= 4 ? TEXT("MI_K_Koerper") : TEXT("MI_G_Koerper")));
 	auto Teil = [&](const FString& N, const FString& Knochen) -> UStaticMeshComponent*
@@ -195,7 +196,7 @@ void AWRFigur::Zerfall(float W)
 	Koerper->SetVisibility(W < .62f); if (W > .25f) Umhang->SetVisibility(false);
 	if (Schwert) Schwert->SetVisibility(W < .97f);
 }
-void AWRFigur::Zuruecksetzen() { Zerfallen = -1; for (UStaticMeshComponent* T : Teile) if (T && T != Flasche) T->SetVisibility(true); Kleide(); Koerper->SetVisibility(true); Umhang->SetVisibility(bUmhang); bUmhangNeu = true; SpurListe.Reset(); if (Flasche) Flasche->SetVisibility(false); }
+void AWRFigur::Zuruecksetzen() { Zerfallen = -1; for (UStaticMeshComponent* T : Teile) if (T && T != Flasche) T->SetVisibility(true); if (Zwilling) ZeigeZwilling(bZwilling); Kleide(); Koerper->SetVisibility(true); Umhang->SetVisibility(bUmhang); bUmhangNeu = true; SpurListe.Reset(); if (Flasche) Flasche->SetVisibility(false); }
 
 void AWRFigur::SetzeHandAb(bool b) { bHandAb = b; Haltung().bHandAb = b; Kleide(); if (Stumpf) Stumpf->SetVisibility(b && !bProthese); for (UStaticMeshComponent* T : ProthesenTeile) T->SetVisibility(b && bProthese); }
 void AWRFigur::SetzeProthese(bool b) { bProthese = b; SetzeHandAb(bHandAb); }
@@ -208,7 +209,7 @@ void AWRFigur::Kleide()
 		const FString N = T->GetStaticMesh()->GetName(); auto Hat = [&N](const TCHAR* W) { return N.Contains(W); };
 		const int32 Bit = Hat(TEXT("Helm")) ? 0 : Hat(TEXT("Unterarm")) || Hat(TEXT("Hand")) ? 2 : Hat(TEXT("schenkel")) || Hat(TEXT("Schuh")) ? 3 : 1; T->SetVisibility(!(Ohne >> Bit & 1) && !(bHandAb && HandTeile.Contains(T)));
 	}
-	if (Schild) { const bool b = bSchild && (!bHandAb || bProthese); Schild->SetVisibility(b); Schild->SetUsingAbsoluteScale(bHandAb); Schild->SetRelativeScale3D(FVector(bHandAb ? Mass : 1.f)); } // die Handwurzel ist ohne Hand auf nichts geschrumpft, der Schild am Eisen nicht
+	if (Schild) { const bool b = bSchild && !bSchildWeg && (!bHandAb || bProthese); Schild->SetVisibility(b); Schild->SetUsingAbsoluteScale(bHandAb); Schild->SetRelativeScale3D(FVector(bHandAb ? Mass : 1.f)); } // die Handwurzel ist ohne Hand auf nichts geschrumpft, der Schild am Eisen nicht
 }
 void AWRFigur::Trage(const TCHAR* Netzname, bool bMitSchild, uint8 OhneTeile)
 {
@@ -249,6 +250,25 @@ void AWRFigur::NachPose()
 	}
 	if (bUmhang) Umhangschritt(LetzterSchritt);
 }
+
+/** Lady Gwen: der Koerper der Puppe steckt ganz unter ihrer Kleidung, Kopf und Haare sind ein eigenes Netz. Rechts der Saebel, links der Dolch, im Sessel beide zu einer Klinge verbunden. */
+void AWRFigur::BaueGwen()
+{
+	Mass = .97f; auto Mat = [](const FString& N) { return LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/WR/Welt/Mat/%s.%s"), *N, *N)); };
+	Koerper->SetSkeletalMesh(LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/WR/Welt/SKM_Koerper.SKM_Koerper"))); Koerper->SetRelativeScale3D(FVector(Mass)); Koerper->SetAnimInstanceClass(UWRAnim::StaticClass()); Koerper->InitAnim(true); Koerper->SetForcedLOD(1); for (int32 i = 0; i < Koerper->GetNumMaterials(); ++i) Koerper->SetMaterial(i, Mat(TEXT("MI_W_Koerper")));
+	auto Teil = [&](const FString& N, const TCHAR* Knochen) -> UStaticMeshComponent*
+	{
+		UStaticMesh* M = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/WR/Welt/Netze/SM_%s.SM_%s"), *N, *N)); if (!M) { UE_LOG(LogTemp, Error, TEXT("WR Netz fehlt: %s"), *N); return nullptr; }
+		UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this); C->SetStaticMesh(M); C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetupAttachment(Koerper, Knochen); C->RegisterComponent(); Teile.Add(C); return C;
+	};
+	if (UStaticMeshComponent* K = Teil(TEXT("Gwen_Kopf"), TEXT("head"))) { K->SetUsingAbsoluteScale(true); K->SetRelativeScale3D(FVector(Mass)); } /* der Kopf der Puppe wird klein gerechnet, ihrer nicht */ Teil(TEXT("Gwen_Brust"), TEXT("spine_05")); Teil(TEXT("Gwen_Schoss"), TEXT("pelvis"));
+	for (const TCHAR* Se : { TEXT("l"), TEXT("r") }) for (const auto& [N, B] : { TPair<const TCHAR*, const TCHAR*>(TEXT("Oberarm"), TEXT("upperarm")), { TEXT("Stulpe"), TEXT("lowerarm") }, { TEXT("Flanke"), TEXT("thigh") }, { TEXT("Stiefel"), TEXT("calf") } }) Teil(FString::Printf(TEXT("Gwen_%s_%s"), N, Se), *FString::Printf(TEXT("%s_%s"), B, Se));
+	Dolch = Teil(TEXT("Gwen_Dolch"), TEXT("hand_l")); Saebel = Teil(TEXT("Gwen_Saebel"), TEXT("hand_r")); Zwilling = Teil(TEXT("Gwen_Zwilling"), TEXT("hand_r")); Schwert = Saebel; if (Saebel && Saebel->GetStaticMesh()) KlingeBis = Saebel->GetStaticMesh()->GetBoundingBox().Max.X; KlingeVon = 16;
+	const FReferenceSkeleton& R = Koerper->GetSkeletalMeshAsset()->GetRefSkeleton(); for (int32 i = 0; i < 2; ++i) SchulterRuhe[i] = R.GetRefBonePose()[R.FindBoneIndex(i ? TEXT("upperarm_r") : TEXT("upperarm_l"))].GetRotation();
+	Spur->SetMaterial(0, UMaterialInstanceDynamic::Create(Mat(TEXT("M_Spur")), this)); Koerper->RegisterOnBoneTransformsFinalizedDelegate(FOnBoneTransformsFinalizedMultiCast::FDelegate::CreateUObject(this, &AWRFigur::NachPose)); SetzeGlut(0); ZeigeZwilling(true);
+}
+void AWRFigur::ZeigeZwilling(bool b) { bZwilling = b; if (Zwilling) Zwilling->SetVisibility(b); if (Saebel) Saebel->SetVisibility(!b); if (Dolch) Dolch->SetVisibility(!b); Schwert = b ? Zwilling : Saebel; }
+FTransform AWRFigur::Hand(bool bLinks) const { return Koerper->GetSocketTransform(bLinks ? TEXT("hand_l") : TEXT("hand_r")); }
 
 void AWRFigur::Umhangschritt(float D)
 {

@@ -13,7 +13,8 @@ Souls-like in Unreal Engine 5.9. Fertig sind Vorspann (Bron Studios, Titan Games
 | Schwerer Angriff, halten lädt auf | Umschalt + linke Maustaste | RT |
 | Blocken | Rechte Maustaste halten | LB |
 | Parieren | F | LT |
-| Rolle, im Stand Schritt zurück | Leertaste tippen | B tippen |
+| Dash in jede Richtung (360 Grad mit dem Stick), im Stand nach hinten | Leertaste | B |
+| Seilhaken der Prothese werfen, sobald er gefunden ist | C | A |
 | Rennen, kostet keine Ausdauer | Leertaste halten | B halten |
 | Schnellgegenstand benutzen, zum Beispiel die Flasche | R | X |
 | Waffe wechseln, Schnellgegenstand wechseln | Pfeil rechts, Pfeil runter | Steuerkreuz rechts, runter |
@@ -36,6 +37,8 @@ Kniet der König nach gebrochener Haltung, löst ein leichter Angriff von vorn d
 | `Source/WeldenRing/WRWelt.*` | Gruft, Kathedrale, Vorderhof, Ringhort (Hub), Licht, Nebel, feste Hindernisse |
 | `Source/WeldenRing/WRMauer.cpp` | die Hohe Mauer: Aufbau der Karte, begehbare Flächen, Hindernisse, Licht |
 | `Source/WeldenRing/WRGegner.cpp` | Reise über den Stein, Gegner, Pfeile, Minibosse, Scherben. Alle Werte stehen oben |
+| `Source/WeldenRing/WRTurm.cpp` | Freitreppe, Astraler Glockenturm, Halle und die Uhr, die sich nach dem Sieg öffnet |
+| `Source/WeldenRing/WRGwen.cpp` | Lady Gwen (Werte oben unter `Hiebe`, `GwenLeben`, `SprungSchaden`), unterdrückte Präsenz, Seilhaken, Sprungangriff |
 | `Source/WeldenRing/WRDrache.*` | Sunfyre, der Drache: Flügel, Hals, Schwanz und Krallen bewegt das Programm |
 | `Source/WeldenRing/WRFigur.*`, `WRAnim.*` | Ritter und König mit Rüstung und Klinge, der König mit Umhang |
 | `Source/WeldenRing/WRVolk.*` | Maiden, Händler, Schmied und Rabe: Bewegung und Klang |
@@ -67,7 +70,7 @@ Kniet der König nach gebrochener Haltung, löst ein leichter Angriff von vorn d
 
 ## Ausweichen und Kombos
 
-Die Werte stehen in `WRKampfmodus.cpp` unter „Ausweichen und Nachsetzen“: Unverwundbarkeit der Rolle, ab wann weitergerollt oder zugeschlagen werden darf, der Schritt zum anvisierten König beim leichten Angriff (nach einer Rolle weiter als sonst) und `KomboAbstand`, der Mindestabstand zwischen zwei Schlägen in Dreifach und Hinrichtung. `KoenigRate` verlangsamt dafür nur das Ausholen, nicht den Schlag.
+Die Werte stehen in `WRKampfmodus.cpp` unter „Ausweichen und Nachsetzen“: Unverwundbarkeit, Weg und Dauer des Dashs (`RolleAb`, `RolleBis`, `DashWeg`, `DashZeit`), ab wann nachgelegt oder zugeschlagen werden darf, der Schritt zum anvisierten König beim leichten Angriff (nach einem Dash weiter als sonst) und `KomboAbstand`, der Mindestabstand zwischen zwei Schlägen in Dreifach und Hinrichtung. `KoenigRate` verlangsamt dafür nur das Ausholen, nicht den Schlag.
 
 `Werkzeuge/rolltest.ps1 -Exe <Spiel>/WeldenRing.exe` prüft das ohne Fenster und schneller als in Echtzeit: Ein Testspieler rollt nur und schlägt nach dem letzten Schlag zurück. Im Protokoll steht, wie viele Schläge trafen und ob der Gegenschlag ankam.
 
@@ -102,6 +105,8 @@ Am Reisestein im Ringhort kniet der Ritter nieder und betet, Rauch steigt auf, n
 `WRMauer.cpp` rechnet in Metern ab `WR::Mauer`, +x zeigt zur Burg, +y nach rechts. `Weg`, `Rampe` und `Rund` legen fest, wo man gehen kann, `Dicht` und `Turm`, was der Kamera im Weg steht. Gegner und ihre Plätze stehen in `WRGegner.cpp` unter `Plaetze`, der Fortschritt im Spielstand unter `MauerStand`.
 
 `Werkzeuge/bau/mauer.py` baut Karte und Burg, `feinde.py` die Ausrüstung der Gegner und die Armprothese, `anim.py M` ihre Bewegungen. Ins Spiel: `WR_TEIL=mauer,netze,anim sh ue.sh einbau.py`. Prüfen: `-WRBot=mauer` läuft die Karte ab und kämpft, `-WRBot=mauertod` prüft Tod und Wiederkehr, `-WRBot=mauerbild` macht feste Ansichten.
+
+**Glockenturm und Lady Gwen.** `turm.py` baut Treppe, Turm und Uhr, `gwen.py` ihre Kleidung und Klingen, `anim.py G L` die Bewegungen, `ton.py gwen musik3` Klänge und Musik. Ins Spiel: `WR_TEIL=bilder,turm,netze,anim,ton sh ue.sh einbau.py`. Prüfen: `-WRBot=mauerturm` zeigt feste Ansichten, `-WRBot=mauergwen` geht vom Burgtor die Treppe hinauf und spielt den ganzen Kampf bis durch die Uhr.
 
 ## Stimme des Königs
 

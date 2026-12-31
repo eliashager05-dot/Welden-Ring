@@ -8,6 +8,7 @@ enum class EAkt : uint8
 #include "WRAktionenL.inc"
 #include "WRAktionenK.inc"
 #include "WRAktionenM.inc"
+#include "WRAktionenG.inc"
 #undef WR_AKTION
 	Zahl
 };

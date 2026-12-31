@@ -76,7 +76,7 @@ void AWRKampfmodus::VolkSchritt(float D)
 {
 	SchmiedUhr = FMath::Max(0.f, SchmiedUhr - D); const bool bHub = Ort == WR::EOrt::Hub, bMauer = Ort == WR::EOrt::Mauer;
 	Volk->bSchmiedHoertZu = bHub && MenueOffen() && RedeOrt.Equals(WR::Schmiede(440, 0), 5) && SchmiedUhr <= 0; Volk->bKoederDa = !(Stand->MauerStand & 128);
-	const FVector Schulter = Ritter->Knochen(TEXT("upperarm_l")) + FRotator(0, S.Gier, 0).RotateVector(FVector(-3, 1, 25)); const bool bUnruhig = SZ == ESp::Rolle || SZ == ESp::Schritt || SZ == ESp::Tod || SZ == ESp::Taumel || SZ == ESp::Kritisch || (SZ == ESp::Auf && S.T < 1.4f) || Ablauf == EAblauf::Medaillon || (Ritter->IsHidden() && RedeFilm <= 0);
+	const FVector Schulter = Ritter->Knochen(TEXT("upperarm_l")) + FRotator(0, S.Gier, 0).RotateVector(FVector(-3, 1, 25)); const bool bUnruhig = SZ == ESp::Rolle || SZ == ESp::Haken || SZ == ESp::Sprung || SZ == ESp::Tod || SZ == ESp::Taumel || SZ == ESp::Kritisch || (SZ == ESp::Auf && S.T < 1.4f) || Ablauf == EAblauf::Medaillon || (Ritter->IsHidden() && RedeFilm <= 0);
 	Volk->Schritt(D, bHub, bMauer, S.P + FVector(0, 0, 160), Schulter, S.Gier, bUnruhig, *Ton, *Fx);
 	FeuerBild(D);
 	// Beim Sprechen rueckt die Kamera an die Figur heran
@@ -217,7 +217,7 @@ bool AWRKampfmodus::Ruhig() const { if (Ort == WR::EOrt::Mauer) for (const FGegn
 void AWRKampfmodus::Medaillon()
 {
 	auto Sag = [this](const TCHAR* T) { Meldung = T; MeldungUhr = 0; }; if (Ablauf != EAblauf::Hub && Ablauf != EAblauf::Mauer) { Sag(TEXT("Das Medaillon bleibt kalt.")); return; } if (!Ruhig()) { Sag(TEXT("Solange Feinde nahe sind, bleibt das Medaillon stumm.")); return; }
-	static const TCHAR* Name[4] = { TEXT(""), TEXT("Ringhort"), TEXT("Hohe Mauer, Aussichtsplattform"), TEXT("Hohe Mauer, unterer Wehrgang") }; const int32 L = FMath::Clamp(Stand->LetztesFeuer, 0, 3); MenueAuf(EMenue::Medaillon, TEXT("HOMEWARD-MEDAILLON"), TEXT("Es wird warm in deiner Hand. Wohin soll es dich tragen?")); FZeile A, B, C;
+	static const TCHAR* Name[5] = { TEXT(""), TEXT("Ringhort"), TEXT("Hohe Mauer, Aussichtsplattform"), TEXT("Hohe Mauer, unterer Wehrgang"), TEXT("Vor dem Astralen Glockenturm") }; const int32 L = FMath::Clamp(Stand->LetztesFeuer, 0, 4); MenueAuf(EMenue::Medaillon, TEXT("HOMEWARD-MEDAILLON"), TEXT("Es wird warm in deiner Hand. Wohin soll es dich tragen?")); FZeile A, B, C;
 	A.Text = TEXT("Zum Ringhort"); A.bGeht = Ort != WR::EOrt::Hub; A.Info = A.bGeht ? TEXT("Zurück in die Halle.") : TEXT("Dort bist du schon."); A.Tu = [this](int32) { MedZiel = 0; MenueZu(); SZ = ESp::Film; Spiele(S, EAkt::R_Rast, 1, .3f); Gehe(EAblauf::Medaillon); };
 	B.Text = TEXT("Zum letzten Leuchtfeuer"); B.Wert = L ? Name[L] : TEXT("keines"); B.bGeht = L > 0; B.Info = L ? TEXT("Dorthin, wo du zuletzt gerastet hast. Besiegte Feinde stehen wieder auf.") : TEXT("Du hast noch an keinem Leuchtfeuer gerastet."); if (L == 1) B.Info = TEXT("Dorthin, wo du zuletzt gerastet hast."); B.Tu = [this, L](int32) { MedZiel = L; MenueZu(); SZ = ESp::Film; Spiele(S, EAkt::R_Rast, 1, .3f); Gehe(EAblauf::Medaillon); }; C.Text = TEXT("Hierbleiben"); C.Tu = [this](int32) { MenueZu(); }; Menue.Zeilen = { A, B, C }; if (!A.bGeht) Menue.Wahl = L ? 1 : 2;
 }

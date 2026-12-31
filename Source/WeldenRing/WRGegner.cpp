@@ -1,6 +1,7 @@
 // Die Hohe Mauer im Spiel: Reise ueber den Stein, Erwachen, Tuer, Gegner, Pfeile, Waechter und ihre Scherben. Teil von AWRKampfmodus.
 #include "WRKampfmodus.h"
 #include "WRVolk.h"
+#include "WRMauerBits.h"
 #include "WREffekte.h"
 #include "WRSpielstand.h"
 #include "WRTon.h"
@@ -18,29 +19,29 @@ static float Winkel(const FVector& V) { return FMath::RadiansToDegrees(FMath::At
 static float Diff(float A, float B) { return FMath::FindDeltaAngleDegrees(A, B); }
 static FVector Me(float X, float Y, float Z = 0) { return WR::Mauer + FVector(X, Y, Z) * 100; }
 
-enum { M_WAECHTER = 1, M_HALLE = 2, M_GITTER = 4, M_FUND = 8, M_SCHERBE1 = 16, M_SCHERBE2 = 32, M_DORT = 64, M_KOEDER = 128 };
+static int32 WaechterBit(int32 w) { return w == 0 ? M_WAECHTER : w == 1 ? M_HALLE : M_GWEN; }
 struct FGArt { float Leben, Haltung, Rad, Ideal, Geh, Lauf, Sicht; int32 Seelen; EAkt Ruhe, GehA, LaufA; };
-static const FGArt Arten[6] = {
+static const FGArt Arten[7] = {
 	{ 240, 40, 34, 165, 150, 335, 1400, 60, EAkt::M_SRuhe, EAkt::M_SGeh, EAkt::M_SLauf }, { 260, 70, 34, 165, 140, 300, 1400, 80, EAkt::M_SRuhe, EAkt::M_SGeh, EAkt::M_SLauf }, { 220, 40, 34, 255, 150, 335, 1500, 70, EAkt::M_PRuhe, EAkt::M_PGeh, EAkt::M_PLauf },
-	{ 150, 30, 34, 1100, 130, 130, 2500, 60, EAkt::M_BRuhe, EAkt::M_BGeh, EAkt::M_BGeh }, { 2300, 190, 52, 300, 175, 235, 1700, 1500, EAkt::M_HRuhe, EAkt::M_HGeh, EAkt::M_HGeh }, { 2000, 170, 54, 235, 185, 255, 1700, 1500, EAkt::K_Ruhe, EAkt::K_Geh0, EAkt::K_Geh0 } };
+	{ 150, 30, 34, 1100, 130, 130, 2500, 60, EAkt::M_BRuhe, EAkt::M_BGeh, EAkt::M_BGeh }, { 2300, 190, 52, 300, 175, 235, 1700, 1500, EAkt::M_HRuhe, EAkt::M_HGeh, EAkt::M_HGeh }, { 2000, 170, 54, 235, 185, 255, 1700, 1500, EAkt::K_Ruhe, EAkt::K_Geh0, EAkt::K_Geh0 }, { 3300, 190, 34, 200, 225, 470, 0, 6000, EAkt::G_Ruhe, EAkt::G_Geh0, EAkt::G_Lauf } }; // zuletzt Lady Gwen, ihr Verhalten steht in WRGwen.cpp
 struct FGAngriff { int32 Art; EAkt A; float Nah, Fern, Gewicht, Schaden[3], Kraft, Ruhe; };
 static const FGAngriff GAngriffe[] = {
 	{ 0, EAkt::M_SHieb, 0, 240, 1, { 95 }, 26, 1.4f }, { 0, EAkt::M_SDoppel, 0, 225, .7f, { 70, 85 }, 24, 1.8f }, { 1, EAkt::M_SHieb, 0, 240, 1.2f, { 95 }, 26, 1.6f }, { 1, EAkt::M_SDoppel, 0, 225, .4f, { 70, 85 }, 24, 2.f },
 	{ 2, EAkt::M_PStich, 90, 350, 1, { 100 }, 26, 1.5f }, { 2, EAkt::M_PDoppel, 0, 310, .8f, { 70, 80 }, 22, 1.8f }, { 3, EAkt::M_Bogen, 0, 2600, 1, { 0 }, 0, 1.1f },
 	{ 4, EAkt::M_HRund, 0, 370, 1, { 190 }, 45, .9f }, { 4, EAkt::M_HStich, 170, 480, 1, { 175 }, 40, .8f }, { 4, EAkt::M_HOben, 0, 390, .8f, { 270 }, 65, 1.3f },
 	{ 5, EAkt::K_Hieb, 0, 350, 1, { 165 }, 36, .8f }, { 5, EAkt::K_Dreifach, 0, 330, .7f, { 105, 120, 190 }, 40, 1.4f }, { 5, EAkt::K_Vernichtung, 0, 350, .6f, { 280 }, 70, 1.4f }, { 5, EAkt::K_Stoss, 220, 540, 1, { 185 }, 40, .9f } };
-static const TCHAR* WaechterName[2] = { TEXT("Harn, Wächter der Mauer"), TEXT("Oswin, Hüter der Halle") };
+static const TCHAR* WaechterName[3] = { TEXT("Harn, Wächter der Mauer"), TEXT("Oswin, Hüter der Halle"), TEXT("Lady Gwen of the Astral Clock Tower") };
 struct FGPlatz { int32 Art; float X, Y, Z, G; };
 static const FGPlatz Plaetze[] = {
 	{ 0, 14, -30, -4, 90 }, { 2, 14.9f, -43, -4, 90 }, { 0, 13, -52, -4, 60 }, { 3, 14, -73.5f, -4, 90 },                    // erster Wehrgang, Schuetze auf dem Eckturm
 	{ 0, -7, -71, -4, 0 }, { 2, 33, -70, -4, 180 }, { 1, 41, -72, -4, 180 }, { 3, 63, -70.9f, -4, 180 },                      // totes Ende, Weg zur Burg
 	{ 1, 78, -40, -10, -90 }, { 0, 68, -41, -10, -60 }, { 2, 83, -27, -10, 180 }, { 3, 65, -24, -10, -45 },                   // Hof
 	{ 2, 76.9f, 1, -4, -90 }, { 1, 58, 19.4f, -4, 0 }, { 3, 40, 19.4f, -4, 0 },                                                 // rechte Mauer
-	{ 4, 115, -35.4f, -10, 180 }, { 5, 102, -70.9f, -4, 180 } };                                                              // Terrasse und Halle
+	{ 4, 115, -35.4f, -10, 180 }, { 5, 102, -70.9f, -4, 180 }, { 6, 118, 125.6f, 20, -90 } };                                                              // Terrasse und Halle
 static constexpr int32 Waechter1 = 15; // Platz des ersten Waechters
 
 const FKoerper& AWRKampfmodus::ZielK() const { return Ort == WR::EOrt::Mauer && Gegner.IsValidIndex(ZielNr) ? Gegner[ZielNr].K : K; }
-bool AWRKampfmodus::ZielDa() const { return Ort == WR::EOrt::Mauer ? Gegner.IsValidIndex(ZielNr) && Gegner[ZielNr].Lebt() : KZ != EKo::Fort && KZ != EKo::Tod; }
+bool AWRKampfmodus::ZielDa() const { return Ort == WR::EOrt::Mauer ? Gegner.IsValidIndex(ZielNr) && Gegner[ZielNr].Lebt() && (Gegner[ZielNr].Art != 6 || Gwen.Stufe != 4 || !Gwen.bWeg) : KZ != EKo::Fort && KZ != EKo::Tod; }
 
 // ---------------------------------------------------------------- Reise
 void AWRKampfmodus::BetenBeginn(bool bZurueck)
@@ -62,7 +63,7 @@ void AWRKampfmodus::GegnerNeu()
 	for (int32 i = 0; i < Gegner.Num(); ++i)
 	{
 		FGegner& G = Gegner[i]; const FGArt& A = Arten[G.Art]; const int32 N = G.K.Schnitt + 1; G.K = FKoerper(); G.K.Schnitt = N; G.K.P = G.K.Vorher = G.Heim; G.K.Grund = G.Heim.Z; G.K.Gier = G.K.GierVorher = G.HeimGier; G.K.Leben = G.K.LebenMax = G.Spur = A.Leben; G.K.Haltung = G.K.HaltungMax = A.Haltung; G.K.Uebergang = 0; G.K.Gang = FMath::FRand();
-		G.Z = EGe::Ruhe; G.Nr = G.Letzter = -1; G.Geduld = Zf(.3f, 1); G.Tempo = G.Uhr = G.Blind = 0; G.Balken = 9; G.bWach = false; Truppe[i]->Zuruecksetzen(); Truppe[i]->Zerfall(0); Truppe[i]->bGespannt = Truppe[i]->bPfeilDa = false; if (G.Waechter >= 0 && (Stand->MauerStand & (G.Waechter ? M_HALLE : M_WAECHTER))) G.Z = EGe::Fort;
+		G.Z = EGe::Ruhe; G.Nr = G.Letzter = -1; G.Geduld = Zf(.3f, 1); G.Tempo = G.Uhr = G.Blind = 0; G.Balken = 9; G.bWach = false; Truppe[i]->Zuruecksetzen(); Truppe[i]->Zerfall(0); Truppe[i]->bGespannt = Truppe[i]->bPfeilDa = false; if (G.Waechter >= 0 && (Stand->MauerStand & WaechterBit(G.Waechter))) G.Z = EGe::Fort; if (G.Art == 6) GwenNeu(G);
 	}
 	for (FPfeil& P : Pfeile) P.Alter = 99; ZielNr = -1; bZiel = false; BossNr = -1; BossBalken = 0; for (int32 i = 0; i < 2; ++i) Funde[i].bDa = (Stand->MauerStand & (M_WAECHTER << i)) && !(Stand->MauerStand & (M_SCHERBE1 << i)); if (Funde[0].P.IsZero()) Funde[0].P = Gegner[Waechter1].Heim; if (Funde[1].P.IsZero()) Funde[1].P = Gegner[Waechter1 + 1].Heim; Funde[2].P = Me(-10.2f, -70.6f, -4); Funde[2].bDa = !(Stand->MauerStand & M_FUND);
 }
@@ -73,7 +74,7 @@ void AWRKampfmodus::MauerOrt(const FVector& P, float Gier, bool bTuerOffen)
 	Fx->Leere(); Fx->AscheDichte = .45f; Fx->GlutDichte = 0; FPostProcessSettings& N = Welt->Nach->Settings; N.ColorSaturation = FVector4(.95, .95, .95, 1); GegnerNeu(); Ton->Dunkelfeuer = 0;
 }
 /** Nach dem Tod: am letzten Leuchtfeuer, an dem er gerastet hat */
-void AWRKampfmodus::MauerWieder() { const int32 i = FMath::Clamp(MauerRast, 0, 1); const FVector V = i ? FVector(-1, -.6, 0).GetSafeNormal() : FVector(1, -1.2, 0).GetSafeNormal(); MauerOrt(WR::MauerAltar[i] + V * 170, Winkel(-V), true); SZ = ESp::Auf; Spiele(S, EAkt::R_Aufstehen, .8f, 0); Ton->Musik(3, 2); Schwarz = 1; Film = 0; Gehe(EAblauf::Mauer); }
+void AWRKampfmodus::MauerWieder() { const int32 i = FMath::Clamp(MauerRast, 0, int32(UE_ARRAY_COUNT(WR::MauerAltar)) - 1); const FVector V = i ? FVector(-1, -.6, 0).GetSafeNormal() : FVector(1, -1.2, 0).GetSafeNormal(); MauerOrt(WR::MauerAltar[i] + V * 170, Winkel(-V), true); SZ = ESp::Auf; Spiele(S, EAkt::R_Aufstehen, .8f, 0); Ton->Musik(3, 2); Schwarz = 1; Film = 0; Gehe(EAblauf::Mauer); }
 
 void AWRKampfmodus::GibScherben(int32 Zahl)
 {
@@ -97,11 +98,11 @@ void AWRKampfmodus::MauerAblauf(float D)
 		Schwarz = 1; Film = 1; RauchDecke = 0; if (T < .25f) break; if (bHeimreise) { if (T > 2.4f) { const bool bFeuer = ReiseZiel == 1; ReiseZiel = 0; Welt->SetzeMauer(false); Ritter->bSchwertGurt = false; HubBeginn(bFeuer); } break; }
 		if (Truppe.Num() < UE_ARRAY_COUNT(Plaetze)) { BaueTruppe(); ReiseUhr = 0; break; }
 		if (ReiseSchritt == 0) { ReiseSchritt = 1; ReiseUhr = 0; LadeRuhe = 0; MauerOrt(WR::Mauer, 0, false); SZ = ESp::Film; Spiele(S, EAkt::M_Erwachen, 0, 0); }
-		static const float B[][6] = { { 3, 2, 2, 0, 0, 1 }, { 8, 0, 2, 60, 0, 6 }, { 14, -14, 0, 14, -60, -3 }, { 14, -66, -1, 70, -70, -3 }, { 76, -56, -2, 76, -20, -9 }, { 101, -36, -8, 122, -34, -9 }, { 86, -71, -2, 106, -71, -3 }, { 76, -4, -2, 60, 20, -3 }, { 60, 19, -2, 20, 19, -3 } }; ReiseUhr += D; const int32 i = int32(ReiseUhr / .3f) % UE_ARRAY_COUNT(B); FilmOrt = Me(B[i][0], B[i][1], B[i][2]); FilmBlick = Me(B[i][3], B[i][4], B[i][5]); if (i == 1) Fx->Rauch(FilmBlick * .1f + FilmOrt * .9f, 80, 1);
-		LadeRuhe = PipelineStateCache::NumActivePrecacheRequests() == 0 ? LadeRuhe + D : 0; if ((ReiseUhr > 3.2f && LadeRuhe > .4f) || ReiseUhr > 20)
+		static const float B[][6] = { { 3, 2, 2, 0, 0, 1 }, { 8, 0, 2, 60, 0, 6 }, { 14, -14, 0, 14, -60, -3 }, { 14, -66, -1, 70, -70, -3 }, { 76, -56, -2, 76, -20, -9 }, { 101, -36, -8, 122, -34, -9 }, { 86, -71, -2, 106, -71, -3 }, { 76, -4, -2, 60, 20, -3 }, { 60, 19, -2, 20, 19, -3 }, { 86, 8, -2, 118, 40, 14 }, { 118, 12, -1, 118, 60, 26 }, { 118, 74, 22, 118, 90, 30 }, { 118, 93, 22, 118, 126, 23 }, { 113, 119, 22, 122, 131, 26 }, { 118, 124, 24, 118, 92, 33 } }; ReiseUhr += D; const int32 i = int32(ReiseUhr / .26f) % UE_ARRAY_COUNT(B); FilmOrt = Me(B[i][0], B[i][1], B[i][2]); FilmBlick = Me(B[i][3], B[i][4], B[i][5]); if (i == 1) Fx->Rauch(FilmBlick * .1f + FilmOrt * .9f, 80, 1);
+		LadeRuhe = PipelineStateCache::NumActivePrecacheRequests() == 0 ? LadeRuhe + D : 0; if ((ReiseUhr > 4.3f && LadeRuhe > .4f) || ReiseUhr > 20)
 		{
 			if (!TestOrdner.IsEmpty()) Protokoll(FString::Printf(TEXT("REISE fertig nach %.1f s"), T)); Stand->MauerStand |= M_DORT; Speichere(); if (ReiseZiel > 1) { MauerRast = ReiseZiel - 2; ReiseZiel = 0; MauerWieder(); break; } MauerOrt(WR::Mauer, 0, false); Ritter->Boden = S.Grund; SZ = ESp::Film; Spiele(S, EAkt::M_Erwachen, 0, 0); Ton->Musik(3, 1); Gehe(EAblauf::Erwachen);
-			if (BotArt == TEXT("mauerbild")) { SZ = ESp::Frei; Spiele(S, EAkt::Keine); Welt->MauerTuer = 1; Gehe(EAblauf::Mauer); }
+			if (BotArt == TEXT("mauerbild") || BotArt == TEXT("mauerturm") || BotArt == TEXT("mauergwen")) { SZ = ESp::Frei; Spiele(S, EAkt::Keine); Welt->MauerTuer = 1; Gehe(EAblauf::Mauer); if (BotArt == TEXT("mauergwen")) { S.P = S.Vorher = Me(77.5f, 8, -4); S.Grund = S.P.Z; KFokus = S.P + FVector(0, 0, 150); KGier = S.Gier = 0; Film = 0; } }
 		}
 		break;
 	}
@@ -114,8 +115,16 @@ void AWRKampfmodus::MauerAblauf(float D)
 	}
 	case EAblauf::Mauer:
 	{
-		if (BotArt == TEXT("mauerbild")) { MauerBilder(); break; }
+		if (BotArt == TEXT("mauerbild") || BotArt == TEXT("mauerturm")) { MauerBilder(); break; }
 		if (Stand->MauerStand & M_GITTER) Welt->MauerGitter = FMath::Min(1.f, Welt->MauerGitter + D * .38f); Welt->AscheGlimmen = FMath::Max(0.f, Welt->AscheGlimmen - D);
+		if (S.Akt != EAkt::M_Tuer && GwenFilm(D)) break;
+		if (S.Akt == EAkt::M_Tuer && TuerNr) // Burgtor und Prachttuer: dieselbe Bewegung, die Fluegel des Turms sind breiter
+		{
+			const float t = S.T, Weg = AWRFigur::Clip(EAkt::M_Tuer).WegBei(t).X * Ritter->Mass; float& Auf = TuerNr == 1 ? Welt->TorBurg : Welt->TorTurm; const float Schub = FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(Weg / (TuerNr == 1 ? 140 : 205), 0.f, .95f))) / 86; Auf = FMath::Max(Auf, FMath::Min(1.f, Schub + .5f * FMath::SmoothStep(3.0f, 4.7f, t))); Ritter->bSchwertGurt = t > .45f && t < 4.1f; const FRotator Dr(0, S.Gier, 0); const bool bTurm = TuerNr == 2;
+			Film_(S.P + Dr.RotateVector(FMath::Lerp(FVector(bTurm ? -420 : -205, bTurm ? 170 : 128, bTurm ? 120 : 172), FVector(-235, 40, 196), FMath::SmoothStep(1.2f, 4.f, t))), S.P + Dr.RotateVector(FVector(260, 0, FMath::Lerp(bTurm ? 290.f : 125.f, 178.f, FMath::SmoothStep(1.6f, 4.f, t)))), FMath::SmoothStep(0.f, .7f, t) * (1 - FMath::SmoothStep(4.3f, 5.f, t)));
+			auto Zu = [&](float X) { return t >= X && t - D < X; }; if (Zu(1.5f)) { Ton->Klang(TEXT("Tor"), 1, bTurm ? .7f : .85f); Wackel(.12f); } if (t > 1.6f && t < 3.6f && FMath::FRand() < D * 12) Fx->Staub(TuerOrt + Dr.RotateVector(FVector(0, Zf(-160, 160), 10)), 1, 40, 22); if (Zu(3.1f)) { Ortsname = bTurm ? TEXT("DER ASTRALE GLOCKENTURM") : TEXT("DIE FREITREPPE"); OrtUhr = -.6f; }
+			if (t >= AWRFigur::Clip(EAkt::M_Tuer).Dauer - .03f) { Ritter->bSchwertGurt = false; Auf = 1; Stand->MauerStand |= bTurm ? M_TURM : M_TOR; Speichere(); KGier = S.Gier; KNick = -3; SZ = ESp::Frei; Spiele(S, EAkt::Keine, 1, .3f); LaufTempo = 0; } break;
+		}
 		if (S.Akt == EAkt::M_Tuer)
 		{
 			// Beide Haende druecken gegen die Fluegel; ihr Winkel folgt dem Weg des Ritters, am Ende schwingen sie von selbst weiter
@@ -125,7 +134,7 @@ void AWRKampfmodus::MauerAblauf(float D)
 			if (t >= AWRFigur::Clip(EAkt::M_Tuer).Dauer - .03f) { Ritter->bSchwertGurt = false; Welt->MauerTuer = 1; KGier = 0; KNick = -3; SZ = ESp::Frei; Spiele(S, EAkt::Keine, 1, .3f); LaufTempo = 0; } break;
 		}
 		Film = FMath::Max(0.f, Film - D * 1.2f); if (SZ == ESp::Rast) { if (S.T > 1.2f && !MenueOffen()) FeuerMenue(); break; }
-		if (SZ != ESp::Frei) break; const FVector L = (S.P - WR::Mauer) / 100; const bool bRuhig = Ruhig();
+		if (SZ != ESp::Frei) break; if (TurmRegeln()) return; const FVector L = (S.P - WR::Mauer) / 100; const bool bRuhig = Ruhig();
 		if (!(Stand->MauerStand & M_KOEDER) && FVector::Dist(S.P, WR::KoederOrt) < 165) { Hinweis = Taste(TEXT("Aufheben")); if (E.bHandeln) { Stand->MauerStand |= M_KOEDER; Ton->Klang(TEXT("Ok"), .9f, .8f); Ton->Klang(TEXT("Rast"), .4f, 1.4f); FundZeigen(TEXT("Vogelkoeder"), 1); } return; }
 		if (Stand->Rabe == 0 && !Volk->RabeUnterwegs() && FVector::Dist2D(S.P, WR::RabeWild) < 420) { if (!bRabeGesehen) { bRabeGesehen = true; Volk->Ruf(*Ton); Meldung = TEXT("Der Rabe mustert dich und rückt ein Stück zur Seite."); MeldungUhr = 0; } } else if (FVector::Dist2D(S.P, WR::RabeWild) > 1200) bRabeGesehen = false;
 		for (int32 i = 0; i < Funde.Num(); ++i) if (Funde[i].bDa && FVector::Dist(Funde[i].P, S.P) < 175)
@@ -133,11 +142,10 @@ void AWRKampfmodus::MauerAblauf(float D)
 			Hinweis = Taste(i < 2 ? TEXT("Große Scherben aufheben") : TEXT("Asche eines Gefallenen aufheben")); if (!E.bHandeln) return; Funde[i].bDa = false; Ton->Klang(TEXT("Ok"), .9f, .8f); Ton->Klang(TEXT("Rast"), .4f, 1.4f); Fx->Glut(Funde[i].P + FVector(0, 0, 60), 20, 26, 150);
 			if (i < 2) { Stand->MauerStand |= M_SCHERBE1 << i; GibScherben(i ? 2 : 3); } else { Stand->MauerStand |= M_FUND; Stand->Aschenseelen += 500; Speichere(); Meldung = TEXT("500 Aschenseelen"); MeldungUhr = 0; } return;
 		}
-		if (Welt->MauerTuer < .1f) { if (L.X > 3.9f && FMath::Abs(L.Y) < 1.6f) { Hinweis = Taste(TEXT("Tür aufdrücken")); if (E.bHandeln) { S.P.X = WR::Mauer.X + 600 - 58; S.P.Y = WR::Mauer.Y; S.Gier = 0; LaufTempo = 0; SZ = ESp::Film; Spiele(S, EAkt::M_Tuer, 1, .35f); } } return; }
-		for (int32 i = 0; i < 2; ++i) if (FVector::Dist(S.P, WR::MauerAltar[i]) < 235) { if (!bRuhig) { Hinweis = TEXT("Solange Feinde nahe sind, findest du keine Ruhe."); return; } Hinweis = Taste(TEXT("Am Leuchtfeuer rasten")); if (E.bHandeln) { MauerRast = i; Rasten(WR::MauerAltar[i]); GegnerNeu(); } return; }
+		if (Welt->MauerTuer < .1f) { if (L.X > 3.9f && FMath::Abs(L.Y) < 1.6f) { Hinweis = Taste(TEXT("Tür aufdrücken")); if (E.bHandeln) { TuerNr = 0; S.P.X = WR::Mauer.X + 600 - 58; S.P.Y = WR::Mauer.Y; S.Gier = 0; LaufTempo = 0; SZ = ESp::Film; Spiele(S, EAkt::M_Tuer, 1, .35f); } } return; }
+		for (int32 i = 0; i < UE_ARRAY_COUNT(WR::MauerAltar); ++i) if (FVector::Dist(S.P, WR::MauerAltar[i]) < 235) { if (!bRuhig) { Hinweis = TEXT("Solange Feinde nahe sind, findest du keine Ruhe."); return; } Hinweis = Taste(TEXT("Am Leuchtfeuer rasten")); if (E.bHandeln) { MauerRast = i; Rasten(WR::MauerAltar[i]); GegnerNeu(); } return; }
 		if (L.Size2D() < 3.7f && L.Z < 1.5f && bRuhig) { Hinweis = Taste(TEXT("Beten und zum Ringhort zurückkehren")); if (E.bHandeln && L.Size2D() > 2.4f) BetenBeginn(true); return; }
 		if (!(Stand->MauerStand & M_GITTER) && FMath::Abs(L.Y - 19.46f) < 2.6f && FMath::Abs(L.X - 34) < 2.4f && L.Z > -6) { if (L.X < 34) Hinweis = TEXT("Dieses Gitter öffnet sich nur von der anderen Seite."); else { Hinweis = Taste(TEXT("Fallgitter hochziehen")); if (E.bHandeln) { Stand->MauerStand |= M_GITTER; Speichere(); Ton->Klang(TEXT("Kette1"), 1); Ton->Klang(TEXT("Tor"), .7f, 1.15f); Meldung = TEXT("Der Rückweg zur Plattform ist offen."); MeldungUhr = 0; } } return; }
-		if (L.X > 79.3f && FMath::Abs(L.Y - 8) < 2 && L.Z > -6) Hinweis = TEXT("Das Tor zur Burg ist fest verschlossen.");
 		break;
 	}
 	default: break;
@@ -148,7 +156,7 @@ void AWRKampfmodus::MauerAblauf(float D)
 void AWRKampfmodus::SucheZiel(bool bWechsel)
 {
 	int32 N = -1; double Best = 1e9; const FVector Kopf = S.P + FVector(0, 0, 140);
-	for (int32 i = 0; i < Gegner.Num(); ++i) { const FGegner& G = Gegner[i]; if (!G.Lebt() || (bWechsel && i == ZielNr)) continue; const FVector d = G.K.P - S.P; const double l = d.Size(); if (l > 1900 || FMath::Abs(d.Z) > 600) continue; const float w = FMath::Abs(Diff(KGier, Winkel(d))); if (w > 70) continue; if (Welt->Sicht(Kopf, G.K.P + FVector(0, 0, 140), Ort) < .96f) continue; const double g = l * (1 + w / 40); if (g < Best) { Best = g; N = i; } }
+	for (int32 i = 0; i < Gegner.Num(); ++i) { const FGegner& G = Gegner[i]; if (!G.Lebt() || !Sichtbar(G) || (G.Art == 6 && Gwen.Stufe < 2) || (bWechsel && i == ZielNr)) continue; const FVector d = G.K.P - S.P; const double l = d.Size(); if (l > (G.Art == 6 ? 2600 : 1900) || FMath::Abs(d.Z) > (G.Art == 6 ? 1500 : 600)) continue; const float w = FMath::Abs(Diff(KGier, Winkel(d))); if (w > 70) continue; if (Welt->Sicht(Kopf, G.K.P + FVector(0, 0, 140), Ort) < .96f) continue; const double g = l * (1 + w / 40); if (g < Best) { Best = g; N = i; } }
 	ZielNr = N; bZiel = N >= 0;
 }
 
@@ -159,7 +167,7 @@ void AWRKampfmodus::GegnerSchritt(float H)
 	int32 Greifen = 0; for (const FGegner& G : Gegner) if (G.Z == EGe::Angriff && G.Art != 3) ++Greifen; const bool bLebt = S.Leben > 0 && (Ablauf == EAblauf::Mauer);
 	for (int32 i = 0; i < Gegner.Num(); ++i)
 	{
-		FGegner& G = Gegner[i]; FKoerper& X = G.K; X.Vorher = X.P; X.GierVorher = X.Gier; if (G.Z == EGe::Fort) continue; const FGArt& A = Arten[G.Art]; const bool bGross = G.Art >= 4; const FVector dS = S.P - X.P; const float d = dS.Size2D(), Zum = Winkel(dS), Wi = FMath::Abs(Diff(X.Gier, Zum)); const float Ma = Truppe[i]->Mass;
+		if (Gegner[i].Art == 6) { GwenSchritt(i, H); continue; } FGegner& G = Gegner[i]; FKoerper& X = G.K; X.Vorher = X.P; X.GierVorher = X.Gier; if (G.Z == EGe::Fort) continue; const FGArt& A = Arten[G.Art]; const bool bGross = G.Art >= 4; const FVector dS = S.P - X.P; const float d = dS.Size2D(), Zum = Winkel(dS), Wi = FMath::Abs(Diff(X.Gier, Zum)); const float Ma = Truppe[i]->Mass;
 		if (d > 9000) continue; G.Uhr += H; G.Balken += H; G.Spur = FMath::Max(X.Leben, G.Spur - H * (bGross ? 500 : 160)); X.HaltungRuhe += H; if (X.HaltungRuhe > 5) X.Haltung = FMath::Min(X.HaltungMax, X.Haltung + 30 * H); X.Stoss *= FMath::Exp(-8 * H); const float Ta = X.T; if (X.Akt != EAkt::Keine) Vor(X, H, Ma); const float T = X.T, Ende = X.Akt == EAkt::Keine ? 0 : AWRFigur::Clip(X.Akt).Dauer; auto Bei = [&](float t) { return Ta < t && T >= t; };
 		auto Sehe = [&] { return Welt->Sicht(X.P + FVector(0, 0, 150 * Ma), S.P + FVector(0, 0, 130), Ort) > .97f; };
 		// Waechter bleiben in ihrem Bereich, die uebrigen folgen nicht endlos
@@ -219,11 +227,12 @@ void AWRKampfmodus::GegnerSchritt(float H)
 		FVector Q(X.P.X, X.P.Y, X.Grund); Q = Welt->Raus(Q, A.Rad, Ort); const float Soll = Welt->Bodenhoehe(Q, Ort), Neu = FMath::FInterpConstantTo(X.Grund, Soll, H, Soll > X.Grund ? 420 : 620); X.P = FVector(Q.X, Q.Y, X.P.Z + Neu - X.Grund); X.Grund = Neu;
 	}
 	if (BossNr >= 0) BossBalken = FMath::Min(1.f, BossBalken + H * 1.2f); else BossBalken = FMath::Max(0.f, BossBalken - H);
-	if (bZiel && !ZielDa()) { const FVector Alt = ZielK().P; SucheZiel(true); if (bZiel && FVector::Dist(S.P, ZielK().P) > 1000) bZiel = false; } else if (bZiel && FVector::Dist(S.P, ZielK().P) > 2300) bZiel = false;
+	if (bZiel && !ZielDa()) { const FVector Alt = ZielK().P; SucheZiel(true); if (bZiel && FVector::Dist(S.P, ZielK().P) > 1000) bZiel = false; } else if (bZiel && FVector::Dist(S.P, ZielK().P) > 2700) bZiel = false;
 }
 
 void AWRKampfmodus::TriffGegner(int32 i, float Sch, float Ha, const FVector& Pkt, bool bKrit)
 {
+	if (Gegner[i].Art == 6) { TriffGwen(i, Sch, Ha, Pkt, bKrit); return; }
 	FGegner& G = Gegner[i]; FKoerper& X = G.K; if (!G.Lebt()) return; Sch *= Wert.SchadenMal; const bool bGross = G.Art >= 4; const FVector R = (S.P - X.P).GetSafeNormal2D(); G.Balken = 0; if (!G.bWach) { G.bWach = true; if (!bGross) Sch *= 1.6f; if (G.Z == EGe::Ruhe || G.Z == EGe::Heim) G.Z = EGe::Hin; if (bGross) { BossNr = i; Ton->Musik(1, 1.5f); } } // Ueberraschungstreffer
 	if (G.Art == 1 && !bKrit && (G.Z == EGe::Hin || G.Z == EGe::Block) && FMath::Abs(Diff(X.Gier, Winkel(R))) < 65) // der Schild faengt den Hieb ab
 	{
@@ -248,10 +257,10 @@ void AWRKampfmodus::TriffGegner(int32 i, float Sch, float Ha, const FVector& Pkt
 int32 AWRKampfmodus::KritGegner() const { if (SZ != ESp::Frei || !Ritter->bWaffe) return -1; for (int32 i = 0; i < Gegner.Num(); ++i) { const FGegner& G = Gegner[i]; if (G.Z == EGe::Bruch && G.K.T > .5f && G.K.T < 4.25f && FVector::Dist2D(S.P, G.K.P) < 240 && FMath::Abs(Diff(S.Gier, Winkel(G.K.P - S.P))) < 80) return i; } return -1; }
 void AWRKampfmodus::KritBeginn(int32 i)
 {
-	FGegner& G = Gegner[i]; KritNr = i; Wunsch = EWunsch::Nichts; SZ = ESp::Kritisch; G.Z = EGe::Kritisch; const FVector V = Vorn(G.K.Gier); S.P = G.K.P + V * 124 * Truppe[i]->Mass; S.P.Z = S.Grund; S.Gier = FRotator::NormalizeAxis(G.K.Gier + 180); Spiele(S, EAkt::R_Kritisch, 1, .12f); S.WegMal = .5f; Spiele(G.K, EAkt::K_Kritgetroffen, 1, .1f);
+	FGegner& G = Gegner[i]; KritNr = i; Wunsch = EWunsch::Nichts; SZ = ESp::Kritisch; G.Z = EGe::Kritisch; const FVector V = Vorn(G.K.Gier); S.P = G.K.P + V * 124 * Truppe[i]->Mass; S.P.Z = S.Grund; S.Gier = FRotator::NormalizeAxis(G.K.Gier + 180); Spiele(S, EAkt::R_Kritisch, 1, .12f); S.WegMal = .5f; Spiele(G.K, G.Art == 6 ? EAkt::G_Kritgetroffen : EAkt::K_Kritgetroffen, 1, .1f);
 }
 
-static bool Trifft(const FVector& A0, const FVector& B0, const FVector& A1, const FVector& B1, const FVector& U, const FVector& O, float R, FVector& Wo)
+bool WRTrifft(const FVector& A0, const FVector& B0, const FVector& A1, const FVector& B1, const FVector& U, const FVector& O, float R, FVector& Wo)
 {
 	double Best = 1e9; for (int32 i = 0; i <= 4; ++i) { const float t = i / 4.f; FVector p, q; FMath::SegmentDistToSegmentSafe(FMath::Lerp(A0, A1, t), FMath::Lerp(B0, B1, t), U, O, p, q); const double d = FVector::Dist(p, q); if (d < Best) { Best = d; Wo = q + (p - q).GetSafeNormal() * R * .8f; } } return Best < R;
 }
@@ -264,7 +273,7 @@ void AWRKampfmodus::KlingenMauer(float H)
 		if (S.bKlinge && !Sp.Equals(S.KlingeS, .5)) HiebR = (Sp - S.KlingeS).GetSafeNormal();
 		if (bAn && S.bKlinge) for (int32 i = 0; i < Gegner.Num(); ++i)
 		{
-			FGegner& Q = Gegner[i]; if (!Q.Lebt() || (HiebMaske & (1u << i)) || FVector::DistSquared(Q.K.P, S.P) > 160000) continue; const float M = Truppe[i]->Mass; FVector Wo; if (!Trifft(S.KlingeG, S.KlingeS, G, Sp, Q.K.P + FVector(0, 0, 25 * M), Q.K.P + FVector(0, 0, (Q.Z == EGe::Bruch ? 105 : 155) * M), 34 * M + 10, Wo)) continue; if (Welt->Sicht(S.P + FVector(0, 0, 120), Q.K.P + FVector(0, 0, 120), Ort) < .9f) continue;
+			FGegner& Q = Gegner[i]; if (!Q.Lebt() || !Sichtbar(Q) || (HiebMaske & (1u << i)) || FVector::DistSquared(Q.K.P, S.P) > 160000) continue; const float M = Truppe[i]->Mass; FVector Wo; if (!WRTrifft(S.KlingeG, S.KlingeS, G, Sp, Q.K.P + FVector(0, 0, 25 * M), Q.K.P + FVector(0, 0, (Q.Z == EGe::Bruch ? 105 : 155) * M), 34 * M + 10, Wo)) continue; if (Welt->Sicht(S.P + FVector(0, 0, 120), Q.K.P + FVector(0, 0, 120), Ort) < .9f) continue;
 			HiebMaske |= 1u << i; S.Getroffen |= 1; if (SZ == ESp::Leicht) TriffGegner(i, 95, int32(Laden) == 2 ? 32 : 22, Wo, false); else TriffGegner(i, bAufgeladen ? 300 : 190, bAufgeladen ? 125 : 62, Wo, false);
 		}
 		S.KlingeG = G; S.KlingeS = Sp; S.bKlinge = true;
@@ -272,11 +281,11 @@ void AWRKampfmodus::KlingenMauer(float H)
 	else S.bKlinge = false;
 	for (int32 i = 0; i < Gegner.Num(); ++i)
 	{
-		FGegner& Q = Gegner[i]; FKoerper& X = Q.K; if (Q.Z != EGe::Angriff || Q.Art == 3 || Q.Nr < 0) { X.bKlinge = false; continue; } const FGAngriff& A = GAngriffe[Q.Nr]; FVector G, Sp; Truppe[i]->Klinge(X.P, X.Gier, AWRFigur::Clip(X.Akt).WaffeBei(X.T), G, Sp); const FVector Hand = G; G -= (Sp - G).GetSafeNormal() * (Q.Art == 2 || Q.Art == 4 ? 70 : 35); const TArray<FVector2f>& F = AWRFigur::Clip(X.Akt).Fenster;
+		if (Gegner[i].Art == 6) { GwenKlingen(H); if (Ablauf != EAblauf::Mauer) return; continue; } FGegner& Q = Gegner[i]; FKoerper& X = Q.K; if (Q.Z != EGe::Angriff || Q.Art == 3 || Q.Nr < 0) { X.bKlinge = false; continue; } const FGAngriff& A = GAngriffe[Q.Nr]; FVector G, Sp; Truppe[i]->Klinge(X.P, X.Gier, AWRFigur::Clip(X.Akt).WaffeBei(X.T), G, Sp); const FVector Hand = G; G -= (Sp - G).GetSafeNormal() * (Q.Art == 2 || Q.Art == 4 ? 70 : 35); const TArray<FVector2f>& F = AWRFigur::Clip(X.Akt).Fenster;
 		for (int32 k = 0; k < F.Num(); ++k)
 		{
 			if (X.T > F[k].X - .08f && X.T < F[k].Y + .06f) Truppe[i]->SpurPunkt(Hand, Sp, Q.Art >= 4 ? .28f : .2f); if (X.T < F[k].X || X.T > F[k].Y || !X.bKlinge || (X.Getroffen & (1 << k))) continue;
-			const bool bTief = SZ == ESp::Rolle && S.T < .5f; FVector Wo; if (!Trifft(X.KlingeG, X.KlingeS, G, Sp, S.P + FVector(0, 0, 18), S.P + FVector(0, 0, bTief ? 70 : 158), 38, Wo)) continue; if (Welt->Sicht(X.P + FVector(0, 0, 120), S.P + FVector(0, 0, 120), Ort) < .9f) continue;
+			const bool bTief = SZ == ESp::Rolle && S.T < .42f; FVector Wo; if (!WRTrifft(X.KlingeG, X.KlingeS, G, Sp, S.P + FVector(0, 0, 18), S.P + FVector(0, 0, bTief ? 120 : 158), 38, Wo)) continue; if (Welt->Sicht(X.P + FVector(0, 0, 120), S.P + FVector(0, 0, 120), Ort) < .9f) continue;
 			const EErgebnis Er = TriffSpieler(A.Schaden[k], 0, A.Kraft, false, X.P, Wo, Q.Art < 4); if (Er != EErgebnis::Verfehlt) { X.Getroffen |= 1 << k; FIntPoint& Z = TestAngriffe.FindOrAdd(20 + Q.Nr); ++Z.Y; } if (Ablauf != EAblauf::Mauer) return;
 		}
 		X.KlingeG = G; X.KlingeS = Sp; X.bKlinge = true;
@@ -284,7 +293,7 @@ void AWRKampfmodus::KlingenMauer(float H)
 	for (FPfeil& P : Pfeile) if (P.Alter < 9)
 	{
 		P.Alter += H; if (P.bSteckt) { if (P.Alter > 6) P.Alter = 99; continue; } const FVector A = P.P; P.V.Z -= 260 * H; P.P += P.V * H; if (P.Alter > 2.5f) { P.Alter = 99; continue; }
-		FVector a, b; FMath::SegmentDistToSegmentSafe(A, P.P, S.P + FVector(0, 0, 18), S.P + FVector(0, 0, SZ == ESp::Rolle && S.T < .5f ? 70 : 160), a, b); if (FVector::Dist(a, b) < 34) { const EErgebnis Er = TriffSpieler(105, 0, 22, false, S.P - P.V, b, true); if (Er != EErgebnis::Verfehlt) { P.Alter = 99; ++TestAngriffe.FindOrAdd(26).Y; if (Ablauf != EAblauf::Mauer) return; continue; } }
+		FVector a, b; FMath::SegmentDistToSegmentSafe(A, P.P, S.P + FVector(0, 0, 18), S.P + FVector(0, 0, SZ == ESp::Rolle && S.T < .42f ? 120 : 160), a, b); if (FVector::Dist(a, b) < 34) { const EErgebnis Er = TriffSpieler(105, 0, 22, false, S.P - P.V, b, true); if (Er != EErgebnis::Verfehlt) { P.Alter = 99; ++TestAngriffe.FindOrAdd(26).Y; if (Ablauf != EAblauf::Mauer) return; continue; } }
 		if (P.Alter > .04f && Welt->Sicht(A, P.P + P.V.GetSafeNormal() * 30, Ort) < 1) { P.bSteckt = true; P.Alter = 0; Fx->Funken(P.P, -P.V.GetSafeNormal() + FVector(0, 0, .5), 5); Ton->Eins(TEXT("Block"), 2, .25f, &P.P); }
 	}
 }
@@ -292,12 +301,17 @@ void AWRKampfmodus::KlingenMauer(float H)
 // ---------------------------------------------------------------- Bild
 void AWRKampfmodus::ZeichneMauer(float D, float A)
 {
-	Balkenliste.Reset(); const double Zeit = GetWorld()->GetTimeSeconds();
+	ZeichneSeil(); Balkenliste.Reset(); const double Zeit = GetWorld()->GetTimeSeconds();
 	for (int32 i = 0; i < Gegner.Num(); ++i)
 	{
-		FGegner& G = Gegner[i]; AWRFigur& F = *Truppe[i]; FKoerper& X = G.K; const bool bDa = Ort == WR::EOrt::Mauer && G.Z != EGe::Fort && FVector::DistSquared(X.P, KOrt) < FMath::Square(Ablauf == EAblauf::Reise ? 20000. : 9000.); if (F.IsHidden() == bDa) { F.SetActorHiddenInGame(!bDa); F.Koerper->SetComponentTickEnabled(bDa); } if (!bDa) continue;
-		const FGArt& Ar = Arten[G.Art]; FWRHaltung& Ha = F.Haltung(); Ha.Unten.Reset(); Ha.Schnitt = X.Schnitt; Ha.Uebergang = FMath::Max(X.Uebergang, .001f); Ha.Stoss = X.Stoss; Ha.KopfGroesse = 1; Ha.ObenGewicht = 0; auto Kreislauf = [&](EAkt C, double t, float g) { if (g > .01f) Ha.Unten.Add({ AWRFigur::Clip(C).Folge, t * AWRFigur::Clip(C).Laenge, g, true }); };
+		FGegner& G = Gegner[i]; AWRFigur& F = *Truppe[i]; FKoerper& X = G.K; const bool bDa = Ort == WR::EOrt::Mauer && G.Z != EGe::Fort && Sichtbar(G) && FVector::DistSquared(X.P, KOrt) < FMath::Square(Ablauf == EAblauf::Reise ? 20000. : 9000.); if (F.IsHidden() == bDa) { F.SetActorHiddenInGame(!bDa); F.Koerper->SetComponentTickEnabled(bDa); } if (!bDa) continue;
+		const FGArt& Ar = Arten[G.Art]; FWRHaltung& Ha = F.Haltung(); Ha.Unten.Reset(); Ha.Schnitt = X.Schnitt; Ha.Uebergang = FMath::Max(X.Uebergang, .001f); Ha.Stoss = X.Stoss; Ha.KopfGroesse = G.Art == 6 ? .25f : 1; /* ihr eigenes Gesicht ersetzt den Kopf der Puppe */ Ha.ObenGewicht = 0; auto Kreislauf = [&](EAkt C, double t, float g) { if (g > .01f) Ha.Unten.Add({ AWRFigur::Clip(C).Folge, t * AWRFigur::Clip(C).Laenge, g, true }); };
 		if (X.Akt != EAkt::Keine) { const FWRClip& C = AWRFigur::Clip(X.Akt); Ha.Unten.Add({ C.Folge, C.FolgeZeit(X.T), 1, false }); }
+		else if (G.Art == 6) // Schritte in jede Richtung, aus den zwei naechsten der acht gemischt
+		{
+			const float v = G.Tempo, g = FMath::Clamp(v / 100, 0.f, 1.f), l = FMath::Abs(Gwen.LaufWinkel) < 50 ? FMath::Clamp((v - 270) / 120, 0.f, 1.f) : 0, w = FMath::Fmod(Gwen.LaufWinkel / 45 + 16, 8.f); const int32 a = int32(w) % 8; const float f = w - FMath::FloorToFloat(w); Kreislauf(Ar.Ruhe, Zeit / AWRFigur::Clip(Ar.Ruhe).Laenge, 1 - g);
+			Kreislauf(EAkt(int32(EAkt::G_Geh0) + a), FMath::Fmod(X.Gang, 1.), g * (1 - l) * (1 - f)); Kreislauf(EAkt(int32(EAkt::G_Geh0) + (a + 1) % 8), FMath::Fmod(X.Gang, 1.), g * (1 - l) * f); Kreislauf(Ar.LaufA, FMath::Fmod(X.Gang, 1.), g * l);
+		}
 		else { const float v = FMath::Abs(G.Tempo), g = FMath::Clamp(v / 90, 0.f, 1.f), l = Ar.LaufA == Ar.GehA ? 0 : FMath::Clamp((v - 170) / 100, 0.f, 1.f); Kreislauf(Ar.Ruhe, (Zeit + i * 1.7) / AWRFigur::Clip(Ar.Ruhe).Laenge, 1 - g); Kreislauf(Ar.GehA, FMath::Fmod(X.Gang, 1.), g * (1 - l)); Kreislauf(Ar.LaufA, FMath::Fmod(X.Gang, 1.), g * l); }
 		F.Boden = X.Grund; F.Zeige(FMath::Lerp(X.Vorher, X.P, A) + Zittern(i), X.GierVorher + Diff(X.GierVorher, X.Gier) * A, D);
 		if (G.Waechter < 0 && G.Z != EGe::Tod && (G.Balken < 5 || (bZiel && ZielNr == i))) Balkenliste.Add({ F.Knochen(TEXT("head")) + FVector(0, 0, 38), X.Leben / X.LebenMax, G.Spur / X.LebenMax, G.Balken < 4 ? 1.f : bZiel && ZielNr == i ? 1.f : 5 - G.Balken });
@@ -314,7 +328,9 @@ void AWRKampfmodus::ZeichneMauer(float D, float A)
 void AWRKampfmodus::MauerBilder()
 {
 	static const float B[][6] = { { 9, 1, 2.1f, 90, 4, 8 }, { 14, 0, 2, 60, -40, 2 }, { 14, 0, 2.2f, 60, 30, 0 }, { 14, -8, 1.8f, 14, -60, -4 }, { 12.2f, -24, -1.6f, 15, -60, -3 }, { 15, -62, -2, 80, -40, 4 }, { 14, -66, -1.4f, 60, -71, -3 }, { -9, -71, -2, 20, -70, -3 }, { 24, -70, -2, 60, -70, -2.4f }, { 72, -68, -1.5f, 77, -40, -9 }, { 86, -71, -2, 107, -71, -2.6f }, { 77, -49, -7, 72, -26, -9 }, { 64, -23, -8, 90, -46, -8 }, { 90, -35, -8, 122, -35, -7 }, { 103, -28, -8, 122, -44, -8 }, { 77, -22, -8, 77, 0, -3 }, { 74, -5, -2, 80, 20, -3 }, { 72, 18, -2, 20, 19.4f, -3 }, { 38, 19.4f, -2.2f, 20, 19.4f, -2.6f }, { 20, 19.4f, -2, 60, -10, 6 }, { -14, 40, 26, 60, -30, -6 }, { 60, 90, 60, 60, -30, -10 }, { 3, 2.4f, 2, 0, 0, .8f }, { -3.5f, 0, 1.8f, 12, 0, 1.9f } };
-	const int32 i = int32(AblaufUhr / 1.1f), N = UE_ARRAY_COUNT(B); if (i >= N) { if (BotLauf < 100) { BotLauf = 100; FPlatformMisc::RequestExit(false); } return; } FilmOrt = Me(B[i][0], B[i][1], B[i][2]); FilmBlick = Me(B[i][3], B[i][4], B[i][5]); Film = 1; Schwarz = 0; if (BotLauf <= i && AblaufUhr - i * 1.1f > .85f) { BotLauf = i + 1; Foto(FString::Printf(TEXT("Blick%02d"), i)); }
+	static const float C[][6] = { { 76, 6.4f, -2.2f, 83, 8, -2 }, { 88, 8, -2.2f, 118, 30, 12 }, { 113, 3, -2.2f, 118, 60, 26 }, { 118, 8, -2.2f, 118, 60, 22 }, { 118, 34, 5.8f, 118, 70, 22 }, { 115.6f, 53, 13.8f, 119, 80, 27 }, { 118, 73.5f, 21.8f, 118, 90, 28 }, { 121, 82, 21.6f, 116.5f, 90, 23.6f }, { 70, 40, 30, 118, 95, 45 }, { 30, 30, 10, 118, 100, 50 }, { 152, 60, 50, 118, 105, 45 }, { 14, 0, 2.2f, 118, 95, 45 },
+		{ 118, 91.5f, 21.8f, 118, 130, 25 }, { 118, 104, 21.8f, 118, 131, 25 }, { 116, 121, 21.3f, 118.2f, 126, 21.1f }, { 118.35f, 124.3f, 20.95f, 118, 125.6f, 21.12f }, { 108, 97, 24, 126, 126, 25 }, { 118, 127, 23, 118, 92, 31 }, { 118, 92.4f, 33, 118, 112, 21 }, { 111, 112, 28, 119, 91, 31.5f }, { 118, 118, 22, 118, 132, 24.9f }, { 118, 133.5f, 22.9f, 118, 141, 24.5f } }; const bool bTurm = BotArt == TEXT("mauerturm"); if (bTurm && AblaufUhr > 1) Welt->TorTurm = Welt->TorBurg = 1; if (bTurm) { const int32 k = int32(AblaufUhr / 1.1f); Welt->UhrAuf = k >= 21 ? 1 : k == 20 ? .72f : 0; }
+	const float (*Bl)[6] = bTurm ? C : B; const int32 i = int32(AblaufUhr / 1.1f), N = bTurm ? UE_ARRAY_COUNT(C) : UE_ARRAY_COUNT(B); if (i >= N) { if (BotLauf < 100) { BotLauf = 100; FPlatformMisc::RequestExit(false); } return; } FilmOrt = Me(Bl[i][0], Bl[i][1], Bl[i][2]); FilmBlick = Me(Bl[i][3], Bl[i][4], Bl[i][5]); Film = 1; Schwarz = 0; if (BotLauf <= i && AblaufUhr - i * 1.1f > .85f) { BotLauf = i + 1; Foto(FString::Printf(TEXT("Blick%02d"), i)); }
 }
 FWREingabe AWRKampfmodus::MauerBot(float D)
 {

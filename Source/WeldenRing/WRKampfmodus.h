@@ -15,15 +15,15 @@ struct FWREingabe
 	FVector2D Lauf = FVector2D::ZeroVector; // x rechts, y vorn
 	FVector2D Blick = FVector2D::ZeroVector;
 	bool bBlock = false, bAngriffHalten = false, bSprint = false;
-	bool bLeicht = false, bSchwer = false, bAusweich = false, bParade = false, bTrank = false, bHandeln = false, bZiel = false, bPause = false, bTasche = false, bWaffe = false, bSchnell = false;
+	bool bLeicht = false, bSchwer = false, bAusweich = false, bParade = false, bTrank = false, bHandeln = false, bZiel = false, bPause = false, bTasche = false, bWaffe = false, bSchnell = false, bHaken = false;
 	bool bHoch = false, bRunter = false, bLinks = false, bRechts = false, bOk = false, bWeg = false, bKlick = false, bFest = false, bMaus = false; // bFest: Enter oder X bestaetigt den Aufstieg, bMaus: der Zeiger wurde bewegt
 	int32 Rad = 0; // Mausrad
 };
 
-enum class ESp : uint8 { Frei, Leicht, Schwer, Kritisch, Rolle, Schritt, Parade, Trank, Treffer, Taumel, Block, Tod, Rast, Auf, Nebel, Film };
+enum class ESp : uint8 { Frei, Leicht, Schwer, Kritisch, Rolle, Parade, Trank, Treffer, Taumel, Block, Tod, Rast, Auf, Nebel, Film, Haken, Sprung }; // Rolle: der Dash; Haken: am Seil der Prothese; Sprung: Angriff von oben
 enum class EKo : uint8 { Schlaf, Erwacht, Frei, Anlauf, Angriff, Zurueck, Bruch, Kritisch, Phase, Tod, Fort };
 enum class EAblauf : uint8 { Einblenden, Gruft, Nebel, Auftritt, Kampf, Verloren, Sieg, Schlag, Hof, Flug, Hub, Beten, Reise, Erwachen, Mauer, Medaillon };
-enum class EGe : uint8 { Ruhe, Hin, Heim, Angriff, Treffer, Block, Bruch, Kritisch, Tod, Fort }; // Zustand eines Gegners auf der Hohen Mauer
+enum class EGe : uint8 { Ruhe, Hin, Heim, Angriff, Treffer, Block, Bruch, Kritisch, Tod, Fort, Schatten }; // Zustand eines Gegners auf der Hohen Mauer
 enum class EWunsch : uint8 { Nichts, Leicht, Schwer, Ausweich, Parade, Trank };
 
 /** Gemeinsame Koerperwerte von Spieler und Koenig. */
@@ -95,6 +95,7 @@ public:
 
 	// Hohe Mauer, fuer die Anzeige
 	struct FBalken { FVector P; float L, Spur, A; }; TArray<FBalken> Balkenliste; FString BossName; float BossBalken = 0, BossLeben = 0, BossSpur = 0, BossHaltung = 1, RauchDecke = 0, FundUhr = 99; int32 Fund = 0; bool bHeimreise = false;
+	FString LehreTitel, LehreText; float LehreUhr = 99; // Einblendung, die eine neue Mechanik erklaert
 	bool ZielDa() const; int32 KritGegner() const; WR::EOrt WoIst() const { return Ort; }
 
 private:
@@ -103,6 +104,12 @@ private:
 	struct FFund { FVector P = FVector::ZeroVector; bool bDa = false; }; TArray<FFund> Funde; UPROPERTY() TArray<TObjectPtr<class UStaticMeshComponent>> FundNetz; UPROPERTY() TArray<TObjectPtr<class UPointLightComponent>> FundLicht;
 	int32 ZielNr = -1, BossNr = -1, KritNr = -1, MauerRast = -1, ReiseSchritt = 0, HiebSchnitt = -1, TestGefallen = 0; uint32 HiebMaske = 0; float ReiseUhr = 0, RauchRest = 0;
 	const FKoerper& ZielK() const; void BetenBeginn(bool bZurueck); void BaueTruppe(); void GegnerNeu(); void MauerOrt(const FVector& P, float Gier, bool bTuerOffen); void MauerWieder(); void GibScherben(int32 Zahl); void MauerAblauf(float D); void SucheZiel(bool bWechsel); void GegnerFrei(FGegner& G, float Geduld); void GegnerSchritt(float H); void TriffGegner(int32 i, float Schaden, float Haltung, const FVector& Punkt, bool bKrit); void KritBeginn(int32 i); void KlingenMauer(float H); void ZeichneMauer(float D, float A); void MauerBilder(); FWREingabe MauerBot(float D);
+	// Glockenturm (WRGwen.cpp). Stufe: 0 sitzt, 1 steht auf, 2 erste Haelfte, 3 verbirgt sich (Zwischenbild), 4 verborgen, 5 zweite Haelfte, 6 Ende und Uhr, 7 vorbei
+	static constexpr int32 GwenNr = 17; struct FGwen { int32 Stufe = 0, Danach = -1, Treffer = 0, Kette = 0; float Uhr = 0, Bild = 0, Abkling = 6, Taumel = 0, KreisUhr = 0, Kreis = 1, Naechst = 0, Mahnung = 0, Schein = 0, Schaden = 0, LaufWinkel = 0; FVector2D V = FVector2D::ZeroVector; FVector Ziel = FVector::ZeroVector, Buehne = FVector::ZeroVector; bool bWeg = false, bZweites = false; } Gwen;
+	struct FSeil { bool bAn = false, bHinab = false, bTraf = false; float Uhr = 0, Dauer = 1, Lang = 0; FVector Ort = FVector::ZeroVector, Von = FVector::ZeroVector, Bis = FVector::ZeroVector; } Seil; UPROPERTY() TArray<TObjectPtr<class UStaticMeshComponent>> SeilNetz;
+	int32 ParierNr = -1, TuerNr = 0; FVector TuerOrt = FVector::ZeroVector; // TuerNr: 0 Startraum, 1 Burgtor, 2 Glockenturm
+	bool AufEmpore() const; bool Sichtbar(const FGegner& G) const; void GwenNeu(FGegner& G); void GwenSchritt(int32 i, float H); void GwenGeht(FGegner& G, const FVector2D& Soll, float H, float Laut = .22f); void GwenGreift(FGegner& G, int32 Nr); void GwenRauch(const FVector& P, bool bDa); FVector GwenPlatz(FVector P) const; void GwenSchatten(FGegner& G, const FVector& Hin, int32 Danach); void GwenVerbirgt(FGegner& G); void GwenBruch(FGegner& G, const FVector& R); void GwenPariert(FGegner& G, const FVector& R); void GwenKlingen(float H); void TriffGwen(int32 i, float Schaden, float Haltung, const FVector& Punkt, bool bKrit); bool GwenFilm(float D); void GibHaken(); bool TurmRegeln();
+	void HakenBeginn(int32 i, bool bHinab); void HakenSchritt(float H); void SprungBeginn(); void SprungSchritt(float H); void ZeichneSeil(); FWREingabe GwenBot(float D);
 	// Inventar und Ausruestung, siehe WRKampfinventar.cpp
 	void InventarBaue();
 	void InventarSchritt(float D);
@@ -171,8 +178,9 @@ private:
 	WR::EOrt Ort = WR::EOrt::Gruft;
 	FString Slot; float Rest = 0, Stopp = 0, Zeitlupe = 1, Beben = 0;
 	// Spieler
-	FWREingabe E; EWunsch Wunsch = EWunsch::Nichts; float WunschAlter = 9, AusPause = 0, Laden = 0, LeerDruck = 0, BlockZeit = 0, BlockGewicht = 0, SchrittWeg = 0, HeilRest = 0, LaufTempo = 0; bool bBlock = false, bLeerGehalten = false, bGeheilt = false, bRennt = false, bAngriffFrei = true, bAufgeladen = false; FVector2D LaufWelt = FVector2D::ZeroVector; float LaufWinkel = 0;
+	FWREingabe E; EWunsch Wunsch = EWunsch::Nichts; float WunschAlter = 9, AusPause = 0, Laden = 0, LeerDruck = 0, BlockZeit = 0, BlockGewicht = 0, SchrittWeg = 0, HeilRest = 0, LaufTempo = 0; bool bBlock = false, bGeheilt = false, bRennt = false, bAngriffFrei = true, bAufgeladen = false; FVector2D LaufWelt = FVector2D::ZeroVector; float LaufWinkel = 0;
 	float SeitRolle = 9, SatzRest = 0, NachAb = 0; bool bNachRolle = false; // Nachsetzen nach dem Ausweichen
+	float DashGier = 0, HaltungDash = 0; bool bDashZurueck = false, DashNah = false; // Richtung in der Welt und gegen den Blick
 	// Koenig
 	int32 Angriff = -1, Letzter = -1, Vorletzter = -1; float Geduld = 1, Seite = 1, SeiteUhr = 0, Anlauf = 0, KoenigTempo = 0, Glut = 5, KSchritt = 0, WenigNah = 0; TArray<float> Abkling; FVector SprungZiel = FVector::ZeroVector; bool bWellen = false, bLandung = false; FVector2D KLauf = FVector2D::ZeroVector;
 	struct FWelle { bool bAn = false, bGetroffen = false; FVector P, R; float Weg = 0; } Welle;

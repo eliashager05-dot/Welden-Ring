@@ -65,6 +65,25 @@ def boden():
     D = misch(lin(62, 56, 50), lin(96, 90, 82), glatt(-1.4, 1.4, gro * .6 + fein * .5)); D = misch(D, lin(118, 114, 108), ki * .7); D = misch(D, misch(lin(40, 46, 22), lin(82, 88, 42), glatt(-1.2, 1.6, pol)), mo * .85); D *= (.4 + .6 * ao)[..., None]; raus('Boden', D, h, .5, ao, .92 - ki * .1 + fein * .02)
 def rauschen():
     png(Z + 'T_Rausch_M.png', np.stack([glatt(-2.2, 2.2, nz(91, 2, 60, 1.25)), glatt(-2.2, 2.2, nz(92, 3, 200, 1.0)), glatt(-2.2, 2.2, nz(93, 1, 12, 1.3))], -1)); print('WRI Rausch')
-alle = [stein, metall, leder, kette, stoff, boden, rauschen]
+def brokat():
+    """Damast fuer Lady Gwens Mantel: matter Grund, gewebte Ranken und Blueten, die nur im Streiflicht heller stehen"""
+    k = 4; y, x = np.meshgrid((np.arange(n) + .5) / n * k, (np.arange(n) + .5) / n * k, indexing='ij'); H = np.zeros((n, n))
+    for ox, oy in ((0, 0), (.5, .5)):
+        u = (x + ox) % 1 - .5; v = (y + oy) % 1 - .5; au = np.abs(u); r = np.hypot(au, v); w = np.arctan2(v, au)
+        H = np.maximum(H, glatt(.012, .0, np.abs(r - .10 * (1 + .45 * np.cos(5 * np.arctan2(v, u) + pi / 2)))) + glatt(.055, .035, r) * .8)  # Bluete
+        for s_, r0, m0 in ((1, .115, (.17, .20)), (-1, .105, (.19, -.17)), (1, .06, (.33, .04))):
+            du, dv = au - m0[0], v - m0[1]; rr = np.hypot(du, dv); ww = np.arctan2(dv, du) * s_; sp = r0 * (.25 + .75 * ((ww + pi) / (2 * pi))); H = np.maximum(H, glatt(.013, .004, np.abs(rr - sp))); H = np.maximum(H, glatt(.018, .008, rr) * .9)
+            for b in range(5): a = -pi + (b + .7) * 2 * pi / 5; q = r0 * (.25 + .75 * ((a + pi) / (2 * pi))); lu, lv = m0[0] + np.cos(a * s_) * q * 1.22, m0[1] + np.sin(a * s_) * q * 1.22; H = np.maximum(H, glatt(1.2, .7, np.hypot((au - lu) / .024, (v - lv) / .036)))
+        H = np.maximum(H, glatt(.010, .003, np.abs(au - .30 * np.cos(v * pi) ** 2)) * .8)
+    H = np.clip(H, 0, 1); web = nz(301, 200, 900, .2, (1, 5)); alt = glatt(.2, 1.8, nz(302, 1, 40, 1.2)); h = H * 3 + web * .35; ao = np.clip(.75 + .25 * H, 0, 1); D = misch(lin(66, 70, 86), lin(142, 146, 158), H * (.75 - .4 * alt)); D *= (1 + web * .05)[..., None]; D = misch(D, lin(84, 78, 72), alt * .35); raus('Brokat', D, h, .6, ao, .82 - H * .30 + alt * .08)
+def borte():
+    """Goldborte, laeuft in U; V ist die Breite: Randlitzen, dazwischen Wellenranke mit Blaettern und Knoten"""
+    y, x = np.meshgrid((np.arange(n) + .5) / n, (np.arange(n) + .5) / n * 2, indexing='ij'); v = y - .5; H = np.zeros((n, n)); u = x % 1; m = .22 * np.sin(2 * pi * u); H = np.maximum(H, glatt(.045, .015, np.abs(v - m) * .8))
+    for c, sg in ((.25, -1), (.75, 1)):
+        du = u - c; dv = v - sg * .06; rr = np.hypot(du, dv); w = np.arctan2(dv, du * sg); sp = .055 + .075 * (w + pi) / (2 * pi); H = np.maximum(H, glatt(.024, .008, np.abs(rr - sp))); H = np.maximum(H, glatt(.036, .018, rr))
+        for a in (.3, 1.2, 2.1, 3.0): lu, lv = c + np.cos(a) * .19, sg * (.06 - np.sin(a) * .20); H = np.maximum(H, glatt(1.15, .75, np.hypot((u - lu) / .045, (v - lv) / .055)))
+    for a, b in ((.44, .022), (.385, .012)): H = np.maximum(H, glatt(b, b * .4, np.abs(np.abs(v) - a)) * (.75 + .25 * np.abs(np.sin(x * 60 * pi))))
+    H = np.where(np.abs(v) > .475, .6, H); fa = nz(311, 120, 900, .2, (4, 1)); ab = glatt(.3, 1.7, nz(312, 2, 60, 1.1)); h = H * 7 + fa * .5; ao = np.clip(.35 + .65 * H, 0, 1); D = misch(lin(38, 34, 34), lin(196, 160, 92), H * (1 - .45 * ab)); D *= (1 + fa * .06)[..., None]; raus('Borte', D, h, .55, ao, .72 - H * .30 + ab * .12, np.clip(H * 1.1 - .15 - ab * .35, 0, 1))
+alle = [stein, metall, leder, kette, stoff, boden, rauschen, brokat, borte]
 for f in alle:
     if len(sys.argv) < 2 or f.__name__ in sys.argv[1:]: f()

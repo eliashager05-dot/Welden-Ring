@@ -1,5 +1,5 @@
 """Bringt Netze, Bilder, Materialien und Bewegungen nach Unreal. Umgebung WR_TEIL: bilder,material,hub,mauer,netze,drache,anim,ton (hub, mauer und drache nur auf Wunsch)"""
-import unreal, os, json, glob, time
+import fnmatch, unreal, os, json, glob, time
 B = 'D:/WeldenRing_Cache/bau/'; W = '/Game/WR/Welt'; AT = unreal.AssetToolsHelpers.get_asset_tools(); EL = unreal.EditorAssetLibrary; ML = unreal.MaterialEditingLibrary
 TEIL = os.environ.get('WR_TEIL', 'bilder,material,netze,anim,ton').split(','); NUR = [x for x in os.environ.get('WR_NUR', '').split(',') if x]; T0 = time.time()
 def sage(*a): print('WRI', int(time.time() - T0), *a, flush=True)
@@ -13,7 +13,7 @@ TC = unreal.TextureCompressionSettings
 if 'bilder' in TEIL:
     for f in sorted(glob.glob(B + 'tex/*.png')):
         n = os.path.basename(f)[:-4]
-        if NUR and n not in NUR: continue
+        if NUR and not any(fnmatch.fnmatchcase(n, x) for x in NUR): continue
         t = lade(f, W + '/Bilder', n)
         if not t: sage('FEHLER', n); continue
         if '_Sym_' in n: w = dict(srgb=True, compression_settings=TC.TC_EDITOR_ICON, lod_group=unreal.TextureGroup.TEXTUREGROUP_UI, never_stream=True)
@@ -169,6 +169,20 @@ if 'ringvolk' in TEIL: # Leute im Ringhort, Schmiede, Leuchtfeuer
     abl('MI_V_Schnabel', F, S3('Leder'), Ton=(.05, .048, .05, 1), Rauheit=.55, **bew); abl('MI_V_Auge', F, S3('Metall'), Ton=(.01, .01, .012, 1), Rauheit=.12, Normalkraft=0., **bew); abl('MI_V_Beere', F, S3('Stoff'), Ton=(.55, .015, .02, 1), Rauheit=.45, Normalkraft=.1, **bew)
     abl('MI_Schmiede', F, S3('Stein'), Ton=(.21, .195, .18, 1), Kante=.7, Kantenfarbe=(.32, .29, .26, 1)); abl('MI_Esse', F, S3('Stein'), Ton=(.12, .06, .04, 1), Glut=11., Glutfarbe=(1, .24, .03, 1))
     sage('Ringvolk Materialien fertig')
+VOLK['Gwen_'] = dict(Brokat='MI_W_Brokat', Borte='MI_W_Borte', Spitze='MI_W_Spitze', Haut='MI_W_Haut', Haar='MI_W_Haar', Juwel='MI_W_Juwel', Silber='MI_W_Silber', Feder='MI_W_Feder', Weste='MI_W_Weste', Hut='MI_W_Hut', Auge='MI_V_Auge', Stoff='MI_W_Tuch', Leder='MI_W_Leder', Gold='MI_W_Gold', Metall='MI_G_Klinge')
+VOLK['Turm_'] = dict(Stein='MI_T_Stein', Metall='MI_T_Eisen', Gold='MI_T_Messing', Glut='MI_T_Licht', Wachs='MI_V_Wachs', Knochen='MI_T_Dach', Stoff='MI_T_Polster', Holz='MI_T_Holz')
+VOLK['Gwen_Saebel'] = VOLK['Gwen_Dolch'] = VOLK['Gwen_Zwilling'] = {**VOLK['Gwen_'], 'Metall': 'MI_W_Klinge'}
+if 'turm' in TEIL: # Astraler Glockenturm und Lady Gwen
+    S3 = lambda n: dict(Farbe=f'T_{n}_D', Normale=f'T_{n}_N', Maske=f'T_{n}_M'); F = 'M_Flaeche'; bew = dict(Bewegt=1, Streuung=.35, Grossraum=.6); ha = dict(Normalkraft=.15, Kacheln=3., Rauheit=.80, Ritze=.3, Bewegt=1, Streuung=.15, Grossraum=.35)
+    abl('MI_W_Brokat', F, S3('Brokat'), Ton=(.066, .074, .108, 1), Kacheln=1.5, Kante=.3, Kantenfarbe=(.12, .125, .14, 1), **bew); abl('MI_W_Weste', F, S3('Brokat'), Ton=(.06, .20, .19, 1), Kacheln=1.8, Kante=0., Metall=1, **bew); abl('MI_W_Borte', F, S3('Borte'), Ton=(.62, .54, .40, 1), Kante=0., **bew)
+    abl('MI_W_Spitze', F, S3('Stoff'), Ton=(.66, .61, .53, 1), Kacheln=4., Normalkraft=.6, Kante=1.25, Kantenfarbe=(.115, .018, .012, 1), Ritze=.8, **bew); abl('MI_W_Haut', F, S3('Stoff'), Ton=(.60, .495, .455, 1), Kante=1., Kantenfarbe=(.22, .050, .050, 1), **{**ha, 'Normalkraft': .06, 'Ritze': .08, 'Streuung': .04, 'Grossraum': .10, 'Rauheit': .62}); abl('MI_W_Haar', F, S3('Stoff'), Ton=(.90, .94, 1.04, 1), Kantenfarbe=(.93, .95, 1., 1), Kante=.4, Rauheit=.62, Normalkraft=.4, Bewegt=1, Streuung=.8, Grossraum=.3)
+    abl('MI_W_Juwel', F, S3('Metall'), Ton=(.01, .30, .10, 1), Rauheit=.22, Normalkraft=.1, Glut=.12, Glutfarbe=(.03, .55, .20, 1), **bew); abl('MI_W_Silber', F, S3('Metall'), Ton=(.62, .64, .68, 1), Kantenfarbe=(.92, .93, .95, 1), Kantenmetall=1, Kante=.8, Rauheit=.62, **bew); abl('MI_W_Gold', F, S3('Metall'), Ton=(.58, .42, .19, 1), Kantenfarbe=(.86, .68, .36, 1), Kantenmetall=1, Kante=.8, Rauheit=.8, **bew); abl('MI_W_Klinge', F, S3('Metall'), Ton=(.55, .56, .60, 1), Kantenfarbe=(.92, .93, .96, 1), Kantenmetall=1, Kante=1., Rauheit=.55, **bew)
+    abl('MI_W_Feder', F, S3('Stoff'), Ton=(.03, .21, .17, 1), Kantenfarbe=(.10, .42, .34, 1), Kante=.4, Rauheit=.6, Normalkraft=.3, Bewegt=1, Streuung=1., Grossraum=.3); abl('MI_W_Hut', F, S3('Leder'), Ton=(.095, .085, .080, 1), Kantenfarbe=(.24, .20, .16, 1), Kante=.7, Rauheit=.78, **bew); abl('MI_W_Tuch', F, S3('Stoff'), Ton=(.075, .062, .080, 1), Kacheln=2., **bew); abl('MI_W_Leder', F, S3('Leder'), Ton=(.33, .205, .115, 1), Kantenfarbe=(.55, .38, .22, 1), Kante=.75, Rauheit=.82, **bew); abl('MI_W_Koerper', F, S3('Leder'), Ton=(.11, .085, .065, 1), Kacheln=5., Ritze=0., Kante=0., Bewegt=1., Streuung=0., Grossraum=.6)
+    abl('MI_T_Stein', F, S3('Stein'), Ton=(.335, .315, .275, 1), Kante=.7, Kantenfarbe=(.50, .46, .37, 1)); abl('MI_T_Dach', F, S3('Stein'), Ton=(.185, .185, .19, 1), Kante=.5, Kantenfarbe=(.32, .31, .30, 1)); abl('MI_T_Holz', F, S3('Leder'), Ton=(.17, .125, .085, 1), Kante=.6, Kantenfarbe=(.34, .25, .17, 1), Rauheit=1.0); abl('MI_T_Eisen', F, S3('Metall'), Ton=(.13, .135, .155, 1), Kantenfarbe=(.42, .42, .44, 1), Kantenmetall=1, Kante=.8)
+    abl('MI_T_Messing', F, S3('Metall'), Ton=(.46, .34, .16, 1), Kantenfarbe=(.78, .60, .32, 1), Kantenmetall=1, Kante=.8, Rauheit=.95); abl('MI_T_Polster', F, S3('Leder'), Ton=(.045, .052, .085, 1), Kacheln=2., Rauheit=.62, Kante=0., Bewegt=1); abl('MI_T_Licht', F, S3('Stein'), Ton=(.45, .42, .30, 1), Kante=0., Normalkraft=.3, Glut=1.9, Glutfarbe=(1., .90, .62, 1), Rauheit=.5)
+    m = Mat('M_Sternentor', two_sided=True, shading_model=unreal.MaterialShadingModel.MSM_UNLIT); c = m.hlsl(RAUSCH + '''float2 p=(UV-.5)*2; float r=length(p); float w=atan2(p.y,p.x); float t=T*.05; float2 q=float2(cos(w+1.6/(r+.35)-t*2),sin(w+1.6/(r+.35)-t*2))*r; float n=R.f(q*2.2+t,5); float n2=R.f(q*5-t*2,4); float3 f=lerp(float3(.006,.012,.05),float3(.10,.20,.52),pow(n,2.2)*1.6); f+=float3(.55,.50,.85)*pow(n2,5)*1.4; f+=float3(.75,.85,1.)*pow(saturate(1-r*1.1),3)*.9;
+float st=0; [loop] for(int k=0;k<3;k++){ float2 g=q*(9+k*8); float2 i=floor(g),u=frac(g)-.5; float h=R.h(i+k*37); float2 o=(float2(R.h(i+3),R.h(i+7))-.5)*.6; float d=length(u-o); st+=step(.72,h)*saturate(1-d*14)*(.5+.5*sin(T*(1+h*2)+h*40)); } f+=st*float3(.9,.95,1.)*2.2; return f*Hell;''', dict(UV=m.e('TextureCoordinate'), T=m.e('Time'), Hell=m.z('Hell', 1.2)), 'float3'); m.an(c, 'EMISSIVE_COLOR'); m.fertig()
+    sage('Turm und Gwen Materialien fertig')
 SLOT_HUB = dict(Stein='MI_Hub', Gold='MI_HubGold', Glut='MI_HubGlut')
 if 'netze' in TEIL:
     op = unreal.FbxImportUI(); op.import_mesh = True; op.import_as_skeletal = False; op.import_materials = False; op.import_textures = False; op.import_animations = False; op.automated_import_should_detect_type = False; op.mesh_type_to_import = unreal.FBXImportType.FBXIT_STATIC_MESH; d = op.static_mesh_import_data
@@ -178,7 +192,7 @@ if 'netze' in TEIL:
     fehlt = []
     for f in sorted(glob.glob(B + 'fbx/SM_*.fbx')):
         n = os.path.basename(f)[:-4]; k = n[3:]
-        if NUR and k not in NUR: continue
+        if NUR and not any(fnmatch.fnmatchcase(k, x) for x in NUR): continue
         a = lade(f, W + '/Netze', n, op, unreal.FbxFactory())
         if not a: sage('FEHLER', n); fehlt.append(n); continue
         fig = k[:2] in ('R_', 'K_') or k.endswith('_frei') or k in ('Bruchschwert', 'Krone'); p = 'K' if k[:2] == 'K_' or k in ('Grossschwert_frei', 'Krone') else 'R'; L = a.get_editor_property('static_materials'); neu = []
@@ -198,6 +212,7 @@ if 'netze' in TEIL:
             if o == 'Glut' and k in ('Feuerschale', 'Wandfackel', 'Aschealtar'): mi = 'MI_Asche'
             for vor, tab in VOLK.items():
                 if k.startswith(vor): mi = tab.get(o) or SLOT_VOLK.get(o, mi)
+            if k in ('Turm_Treppe', 'Turm_Gelaender', 'Turm_GelaenderS') and o == 'Stein': mi = 'MI_Mauer'
             s.set_editor_property('material_interface', unreal.load_asset(f'{W}/Mat/{mi}')); neu.append(s)
         a.set_editor_property('static_materials', neu); ns = a.get_editor_property('nanite_settings'); ns.set_editor_property('enabled', k not in ('Nebelwand', 'Banner', 'Flasche', 'Mauer_Fahne') and not k.startswith('Glas_')); a.set_editor_property('nanite_settings', ns); EL.save_loaded_asset(a); b = a.get_bounding_box(); sage(n, [str(x.get_editor_property('material_slot_name')) for x in neu], [round(x) for x in (b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z)])
     sage('Netze fertig, Fehler:', fehlt)
@@ -239,11 +254,11 @@ if 'drache' in TEIL: # Sunfyre: eigene Bilder, eigene Stoffe, Netz mit drei Stuf
     a.set_editor_property('materials', neu); EL.save_loaded_asset(a); EL.save_loaded_asset(a.get_editor_property('skeleton')); b = a.get_bounds(); sage('Drache Mitte', b.origin, 'halbe Groesse', b.box_extent, a.get_editor_property('skeleton').get_name(), 'LODs', unreal.SkeletalMeshEditorSubsystem.get_lod_count(a))
 if 'anim' in TEIL:
     sk = unreal.load_asset('/Game/Characters/Mannequins/Meshes/SK_Mannequin'); me = unreal.load_asset('/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple'); REF = json.load(open(B + 'skelett.json'))['ref']
-    for wer in 'RLKM':
+    for wer in 'RLKMG':
         if not os.path.exists(B + f'anim_{wer}.json'): continue
         D = json.load(open(B + f'anim_{wer}.json')); NA = D['namen']
         for n, c in D['clips'].items():
-            if NUR and n not in NUR: continue
+            if NUR and not any(fnmatch.fnmatchcase(n, x) for x in NUR): continue
             p = f'{W}/Anim/A_{n}'; 
             if EL.does_asset_exist(p): EL.delete_asset(p)
             fa = unreal.AnimSequenceFactory(); fa.set_editor_property('target_skeleton', sk); fa.set_editor_property('preview_skeletal_mesh', me); a = AT.create_asset(f'A_{n}', W + '/Anim', unreal.AnimSequence, fa); q = c['bilder']; z = len(q); k = a.get_editor_property('controller') if hasattr(a, 'controller') else a.controller; k.open_bracket(unreal.Text('WR'), False); k.set_frame_rate(unreal.FrameRate(30, 1), False); k.set_number_of_frames(unreal.FrameNumber(z - 1), False); V = unreal.Vector; Q = unreal.Quat; eins = [V(1, 1, 1)] * z
@@ -255,7 +270,7 @@ if 'anim' in TEIL:
 if 'ton' in TEIL:
     for f in sorted(glob.glob(B + 'ton/*.wav')):
         n = os.path.basename(f)[:-4]
-        if NUR and n not in NUR: continue
+        if NUR and not any(fnmatch.fnmatchcase(n, x) for x in NUR): continue
         s = lade(f, W + '/Ton', n)
         if not s: sage('FEHLER', n); continue
         s.set_editor_property('looping', '_L_' in n); s.set_editor_property('compression_quality', 60); EL.save_loaded_asset(s)

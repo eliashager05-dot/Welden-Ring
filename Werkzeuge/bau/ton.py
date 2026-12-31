@@ -180,5 +180,39 @@ def hiebe():
     for i in range(4): raus(f'Hieb{i + 1}', hall(schlag(.55, .050, .55, 62 + 6 * i, 1. + .1 * i, i % 2), .5, .10, 2200), .92)
     for i in range(3): raus(f'Wucht{i + 1}', hall(schlag(.85, .095, 1., 47 + 4 * i, 1.15, 2 + i % 2), .7, .13, 2000), .97)
     x = leer(1.5); lege(x, band(rausch(.16), 500, 3000) * np.linspace(0, 1, int(.16 * SR)) ** 2 * st(.16, .1, .05), 0, .8); lege(x, schlag(1.2, .15, 1.15, 40, 1.3, 4), .09, 1.); koerner(x, .22, .85, 46, 320, 1500, .8); raus('HiebTief', hall(x, .9, .16, 2000), .98)
-F = dict(hiebe=hiebe, schmiede=schmiede, klang=klang, umgebung=umgebung, musik1=musik1, musik2=musik2, sieg=sieg)
+def gwen():
+    """Dash, Seilhaken, Schattenschritt, Klingen von Lady Gwen, Uhrwerk und Turmglocke"""
+    global rng; rng = np.random.default_rng(53); leer = lambda s: np.zeros(int(s * SR)); st = lambda s, an, ab: huell(int(s * SR), an, ab)
+    def zug(s, f0, f1, m, w): # Luft, die an Stoff vorbeistreicht: Rauschband wandert von f0 nach f1
+        t = np.linspace(0, 1, int(s * SR)); r = rausch(s); a, b = band(r, f0 * .6, f0 * 1.7), band(r, f1 * .6, f1 * 1.7); return (a * (1 - t) + b * t) * np.exp(-((t - m) / w) ** 2)
+    x = leer(.5); lege(x, zug(.34, 1500, 420, .28, .20), 0, 1.5); lege(x, band(rausch(.08), 90, 700) * st(.08, .001, .022), 0, 2.0); lege(x, lauf(170, 70, .14, .02) * st(.14, .001, .035), 0, .8); lege(x, band(rausch(.12), 200, 1500) * st(.12, .02, .03), .27, .55); raus('Dash', hall(x, .7, .14), .62)
+    for i in range(2): # Schattenschritt: angesaugte Luft, dann Stille; beim Erscheinen umgekehrt
+        s = .75; t = t_(s); e = np.minimum(t / .30, 1) ** 2.4 * np.exp(-np.maximum(t - .30, 0) / .05); e = e if i == 0 else np.exp(-t / .16) * np.minimum(t / .004, 1); x = band(rausch(s), 300, 2600) * e * 1.2 + np.sin(2 * pi * np.cumsum(110 + (90 if i == 0 else -40) * t) / SR) * e * .9 + sum(np.sin(2 * pi * q * t) for q in (1244, 1318, 1865)) * e * .10; raus(f'Schatten{i + 1}', hall(x, 2.4, .42, 5200), .7)
+    x = leer(1.8); [lege(x, band(rausch(.5), 1700 + 500 * k, 5200) * st(.5, .12, .10) * (1 + .7 * np.sin(2 * pi * 21 * t_(.5))), .16 * k, 1 - .15 * k) for k in range(5)]; raus('Fluestern', hall(x, 3., .5, 6000), .5)
+    x = leer(1.6); lege(x, hoch(rausch(.5), 2600) * st(.5, .28, .05), 0, .5); lege(x, modal(1.3, [1480, 2210, 3390, 4720, 6100, 7900], .55, [.6, 1, .8, .6, .4, .3]), .28, .32); lege(x, modal(1.2, [1720, 2600, 3900, 5400], .42), .34, .18); raus('Klingen', hall(x, 1.8, .3, 7000), .72)
+    x = leer(.9); lege(x, modal(.2, [640, 1370, 2600], .03), 0, .8); lege(x, zug(.5, 700, 2100, .4, .28), .02, 1.0); [lege(x, band(rausch(.02), 900, 4200) * st(.02, .0005, .004), .06 + .021 * k, .5) for k in range(18)]; raus('SeilWurf', hall(x, 1., .2), .6)
+    x = leer(1.0); lege(x, modal(.9, [820, 1490, 2310, 3370, 4880], .20), 0, .55); lege(x, band(rausch(.04), 800, 6000) * st(.04, .0004, .007), 0, 1.3); lege(x, band(rausch(.35), 150, 700) * st(.35, .03, .09), .06, .8); raus('HakenGreift', hall(x, 1.4, .3), .75)
+    x = leer(1.6); lege(x, zug(1.4, 380, 1100, .5, .30), 0, 1.3); lege(x, band(rausch(1.3), 60, 260) * np.sin(pi * np.linspace(0, 1, int(1.3 * SR))) ** 2, 0, .9); [lege(x, lauf(300 + 9 * k, 240, .05, .02) * st(.05, .002, .012), .05 + .045 * k, .22) for k in range(24)]; raus('Seilflug', hall(x, 1.2, .2), .55)
+    s = 9.6; x = leer(s + 1); t = 0.  # Uhrwerk: Zahnraeder, die schneller werden, dazu mahlender Stein
+    k = 0
+    while t < 5.4: g = 1.05 * np.exp(-t / 2.2) + .055; lege(x, modal(.4, [f * (1 + .06 * (k % 2)) for f in (430, 905, 1610, 2480, 3900)], .05), t, .55); lege(x, lauf(140, 55, .2, .02) * st(.2, .001, .04), t, 1.); t += g; k += 1
+    q = t_(5.2); lege(x, band(rausch(5.2), 45, 300) * np.minimum(q / .8, 1) * np.minimum((5.2 - q) / .5, 1).clip(0) * (1 + .3 * np.sin(2 * pi * 7 * q)), 3.9, 1.5); lege(x, lauf(90, 30, .9, .08) * st(.9, .002, .25), 9.05, 2.6); lege(x, band(rausch(.4), 60, 900) * st(.4, .002, .08), 9.05, 2.); raus('Uhrwerk', hall(x, 3., .35, 3200), .9)
+    x = leer(7.); f = 98.; lege(x, modal(7., [f * v for v in (.5, 1, 1.19, 1.5, 2, 2.52, 2.66, 3.01, 4.02, 5.33)], 4.2, [.7, 1, .8, .45, .9, .35, .3, .3, .22, .12]), .0, .5); lege(x, band(rausch(.05), 300, 3000) * st(.05, .0006, .012), 0, 1.2); raus('Glocke', hall(x, 5., .42, 2600), .85)
+def musik3():
+    """Lady Gwen: schneller Dreivierteltakt in d-Moll, Glockenspiel ueber jagenden Streichern"""
+    L = Lied(168, 36); gr = [(38, (62, 65, 69)), (38, (62, 65, 69)), (34, (62, 65, 70)), (34, (62, 65, 70)), (31, (58, 62, 67)), (31, (58, 62, 67)), (33, (57, 61, 64)), (33, (57, 61, 67)), (38, (62, 65, 69)), (36, (60, 64, 67)), (34, (58, 62, 65)), (33, (57, 61, 64))]  # 36 Takte 4/4 = 48 Takte 3/4 = 4 mal 12
+    def glocke(m, d=1.6): n = int(d * SR); y = modal(d, [440 * 2 ** ((m - 69) / 12) * v for v in (1, 2.0, 3.01, 4.17, 5.43)], .55, [1, .45, .3, .18, .1]) * huell(n, .002, .6); return np.c_[y, y]
+    for z in range(4):
+        for i, (b, ak) in enumerate(gr):
+            s = (z * 12 + i) * 3; d = 3 * L.b; L.spiel(streicher(b, d, .05), s, .20); L.spiel(streicher(b - 12, d, .08), s, .20)
+            fig = (ak[0], ak[1], ak[2], ak[1] + 12, ak[2], ak[1]) if i % 2 else (ak[0], ak[2], ak[0] + 12, ak[2], ak[1], ak[2]); [L.spiel(streicher(m, L.b * .42, .012, 1.3), s + k * .5, .13 if k == 0 else .085, -.35 if k % 2 else .15) for k, m in enumerate(fig)]
+            [L.spiel(streicher(m, L.b * .5, .02, .8), s + k, .055, p) for k in (1, 2) for m, p in zip(ak, (-.4, 0, .4))]
+            for k, f, g in ((0, 46, .85), (1, 66, .22), (2, 66, .26), (2.5, 58, .34)) if z % 2 == 0 else ((0, 46, .9), (.5, 62, .3), (1, 58, .42), (1.5, 62, .3), (2, 50, .6), (2.5, 62, .42)): L.spiel(trommel(f, .9, .045, .75, int(k * 4) + 70), s + k, g)
+            if z in (1, 3): [L.spiel(chor(m, d, .10), s, .13, p) for m, p in zip(ak, (-.5, .5, 0))]; L.spiel(blech(b + 12, L.b * 1.3), s, .16, .3)
+            if z == 3 or i % 4 == 3: [L.spiel(blech(m - 12, L.b * .8), s + 2, .07, p) for m, p in zip(ak, (-.4, 0, .4))]
+        mel = [(0, 2, 74), (2, 1, 77), (3, 2, 81), (5, 1, 79), (6, 2, 77), (8, 1, 74), (9, 3, 70), (12, 2, 74), (14, 1, 79), (15, 2, 82), (17, 1, 81), (18, 2, 76), (20, 1, 73), (21, 3, 69), (24, 2, 74), (26, 1, 81), (27, 2, 84), (29, 1, 79), (30, 2, 77), (32, 1, 74), (33, 1.5, 73), (34.5, 1.5, 76)]
+        for s, d, m in mel: L.spiel(glocke(m), z * 36 + s, .10 + .03 * (z % 2), .3 if s % 2 else -.3); L.spiel(streicher(m, d * L.b, .06), z * 36 + s, .11, -.2) if z else None; L.spiel(chor(m, d * L.b, .08), z * 36 + s, .12) if z == 3 else None
+        L.spiel(np.c_[(g := modal(5., [49 * v for v in (1, 2, 2.38, 3, 4, 5.04)], 2.6, [1, .9, .7, .4, .6, .2])), g], z * 36, .22)
+    L.raus('L_Musik3', 2.8, .38)
+F = dict(gwen=gwen, musik3=musik3, hiebe=hiebe, schmiede=schmiede, klang=klang, umgebung=umgebung, musik1=musik1, musik2=musik2, sieg=sieg)
 for k in sys.argv[1:] or F: F[k]()

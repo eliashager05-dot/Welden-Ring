@@ -75,7 +75,7 @@ void AWRKampfmodus::InventarSchritt(float D)
 	if (!bVorher && E.bTasche && InventarErlaubt()) { Stand->Inv.Setze(TEXT("Flasche"), Flaschen); Inventar->Oeffne(); }
 	else if (!bVorher && InventarErlaubt() && SZ == ESp::Frei) { if (E.bWaffe) Wechsle(true); if (E.bSchnell) Wechsle(false); }
 	Inventar->Schritt(D, !bVorher || !Inventar->Offen() ? FWRInventarEingabe() : TestOrdner.IsEmpty() ? LiesInventar(D) : BotInventar(D));
-	const bool bOffen = Inventar->Offen(); if (bOffen || bVorher) { E = FWREingabe(); LeerDruck = 9; bLeerGehalten = false; } // die Welt laeuft weiter, der Ritter steht
+	const bool bOffen = Inventar->Offen(); if (bOffen || bVorher) { E = FWREingabe(); LeerDruck = 0; } // die Welt laeuft weiter, der Ritter steht
 	APlayerController* P = GetWorld()->GetFirstPlayerController(); if (!P) return;
 	if (bOffen != bVorher)
 	{

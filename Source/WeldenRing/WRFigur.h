@@ -32,9 +32,12 @@ class AWRFigur : public AActor
 public:
 	AWRFigur();
 	void Baue(bool bIstKoenig);
-	/** Gegner der Hohen Mauer: 0 Schwert, 1 Schwert und Schild, 2 Speer, 3 Bogen, 4 Mauerwaechter mit Hellebarde, 5 Hallenwaechter mit Grossschwert */
+	/** Gegner der Hohen Mauer: 0 Schwert, 1 Schwert und Schild, 2 Speer, 3 Bogen, 4 Mauerwaechter mit Hellebarde, 5 Hallenwaechter mit Grossschwert, 6 Lady Gwen */
 	void BaueGegner(int32 Art);
 	void Zeige(const FVector& Ort, float Gier, float Zeitschritt);
+	/** Lady Gwen: ihre zwei Klingen als eine Waffe auf dem Schoss oder getrennt in beiden Haenden */
+	void ZeigeZwilling(bool bVerbunden); bool bZwilling = false;
+	FTransform Hand(bool bLinks) const;
 	/** Lage der Klinge in der Welt: Griff und Spitze */
 	void Klinge(const FVector& Ort, float Gier, const FTransform& Waffe, FVector& Griff, FVector& Spitze) const;
 	void SpurPunkt(const FVector& Griff, const FVector& Spitze, float Kraft);
@@ -55,7 +58,7 @@ public:
 	void Trage(const TCHAR* Waffe, bool bMitSchild, uint8 OhneTeile);
 	/** Schwert zeigen, sofern er eines traegt */
 	void ZeigeSchwert(bool b);
-	bool bWaffe = true, bSchild = true; uint8 Ohne = 0;
+	bool bWaffe = true, bSchild = true, bSchildWeg = false; uint8 Ohne = 0;
 	FRotator Neigung = FRotator::ZeroRotator; // zusaetzliche Lage in Flug und Sturz
 	FVector Knochen(FName Name) const;
 	/** Groesster bisheriger Abstand vom Griff zur Hand in cm, fuer den Selbsttest */
@@ -78,6 +81,7 @@ public:
 	float Boden = 0;
 
 private:
+	void BaueGwen(); UPROPERTY() TObjectPtr<UStaticMeshComponent> Dolch; UPROPERTY() TObjectPtr<UStaticMeshComponent> Saebel; UPROPERTY() TObjectPtr<UStaticMeshComponent> Zwilling;
 	void NachPose();
 	void Kleide();
 	void Umhangschritt(float D);
