@@ -21,7 +21,7 @@ struct FWREingabe
 
 enum class ESp : uint8 { Frei, Leicht, Schwer, Kritisch, Rolle, Schritt, Parade, Trank, Treffer, Taumel, Block, Tod, Rast, Auf, Nebel, Film };
 enum class EKo : uint8 { Schlaf, Erwacht, Frei, Anlauf, Angriff, Zurueck, Bruch, Kritisch, Phase, Tod, Fort };
-enum class EAblauf : uint8 { Einblenden, Gruft, Nebel, Auftritt, Kampf, Verloren, Sieg, Schlag, Hof, Flug, Hub, Beten, Reise, Erwachen, Mauer };
+enum class EAblauf : uint8 { Einblenden, Gruft, Nebel, Auftritt, Kampf, Verloren, Sieg, Schlag, Hof, Flug, Hub, Beten, Reise, Erwachen, Mauer, Medaillon };
 enum class EGe : uint8 { Ruhe, Hin, Heim, Angriff, Treffer, Block, Bruch, Kritisch, Tod, Fort }; // Zustand eines Gegners auf der Hohen Mauer
 enum class EWunsch : uint8 { Nichts, Leicht, Schwer, Ausweich, Parade, Trank };
 
@@ -72,8 +72,15 @@ public:
 	bool InventarOffen() const;
 	float InventarSicht() const; // 0 zu, 1 ganz da
 	FWRAusruestung Ausruestung() const;
+	// Gespraeche und Menues im Ringhort, an Leuchtfeuern und am Medaillon (WRRinghort.cpp)
+	enum class EMenue : uint8 { Zu, Rede, Frage, Laden, Schmiede, Feuer, Stufen, Medaillon };
+	struct FZeile { FString Text, Wert, Info; FName Bild; bool bGeht = true; TFunction<void(int32)> Tu; };
+	struct FRede { FString Text; TFunction<void()> Tu; };
+	struct FMenue { EMenue Art = EMenue::Zu; FString Titel, Text; TArray<FZeile> Zeilen; int32 Wahl = 0; float Uhr = 0; } Menue;
+	bool MenueOffen() const { return Menue.Art != EMenue::Zu; }
+	FString FundName, FundTyp; FName FundBild;
 	bool bController = false; float Weissblende_ = 0; bool bGeladen = false; int32 TestNur = -1; float LadeUhr = 0, LadeRuhe = 0; double LadeAb = 0;
-	void LadeSchritt(float D); void HubBeginn(); float TestMal = 1; bool bTestZweihand = false; // nur im Selbsttest anders als 1
+	void LadeSchritt(float D); void HubBeginn(bool bAmFeuer = false); float TestMal = 1; bool bTestZweihand = false; // nur im Selbsttest anders als 1
 
 	// Hohe Mauer, fuer die Anzeige
 	struct FBalken { FVector P; float L, Spur, A; }; TArray<FBalken> Balkenliste; FString BossName; float BossBalken = 0, BossLeben = 0, BossSpur = 0, BossHaltung = 1, RauchDecke = 0, FundUhr = 99; int32 Fund = 0; bool bHeimreise = false;
@@ -97,6 +104,13 @@ private:
 	FWRInventarEingabe BotInventar(float D);
 	void Wechsle(bool bWaffe);
 	TSharedPtr<SWRInventar> Inventar; FName Nimmt; float KrautUhr = 0, InvHalten = 0; int32 InvRichtung = 0; bool bInvZeiger = false, bInvGeaendert = false, bSchildWeg = false;
+	UPROPERTY() TObjectPtr<class AWRVolk> Volk;
+	TArray<FRede> Reden; TFunction<void()> RedeEnde; FVector RedeOrt = FVector::ZeroVector; bool bRedeFilm = false, bMenueZeiger = false, bRabeGesehen = false; float RedeFilm = 0, SchmiedUhr = 0; int32 ReiseZiel = 0, MedZiel = 0, StufenPlan[7] = {}; int32 RuheReden = 0;
+	/** Prueft, wer im Ringhort in der Naehe steht. true, wenn ein Hinweis dafuer da ist */
+	bool Ringhort(); void VolkSchritt(float D); void MenueSchritt(float D, const FWREingabe& X); void MenueZu(); void MenueAuf(EMenue A, const FString& Titel, const FString& Text, int32 Wahl = 0); void MenueZeiger(bool bAn);
+	void Rede(const TCHAR* Wer, const FVector& Ort, TArray<FRede> Zeilen, TFunction<void()> Ende = nullptr); void FundZeigen(FName Id, int32 Zahl);
+	void RedeMaiden(); void RedeHaendler(); void RedeSchmied(); void LadenAuf(int32 Wahl = 0); void Schmiede(int32 Wahl = 0); void FeuerMenue(int32 Wahl = 0); void Stufen(int32 Wahl = 0); void Medaillon(); void MedaillonSchritt(float D); void Aufstehen(); bool Bezahle(int32 Seelen);
+	bool Ruhig() const; bool KoederWirkt(); FWREingabe RingBot(float D);
 	// Ablauf
 	void NeuerVersuch(bool bVorTor);
 	void Gehe(EAblauf A);

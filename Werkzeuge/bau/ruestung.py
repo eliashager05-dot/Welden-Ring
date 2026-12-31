@@ -2,7 +2,7 @@
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); sys.dont_write_bytecode = True
 from netz import *; import skelett as S
 Z = 'D:/WeldenRing_Cache/bau/fbx/'; TEILE = {}; ORT = {}
-METALL, GOLD, GLUT, LEDER, KETTE, STOFF, STEIN = range(7); MATS = ('Metall', 'Gold', 'Glut', 'Leder', 'Kette', 'Stoff', 'Stein')
+UMHANG = False; METALL, GOLD, GLUT, LEDER, KETTE, STOFF, STEIN = range(7); MATS = ('Metall', 'Gold', 'Glut', 'Leder', 'Kette', 'Stoff', 'Stein')
 _m = np.load('D:/WeldenRing_Cache/bau/manny.npz'); MV, MW, MG = _m['V'], _m['W'], [str(g) for g in _m['G']]
 def B(p): return np.array(p, float) * [1, -1, 1] / 100       # Unreal cm -> Blender m
 def P(n): return B(S.pos(n))
@@ -107,8 +107,8 @@ def brust(k):
         w = np.linspace(.5, 2 * pi - .5, 30); L.append(zug(np.c_[np.sin(w) * .05, np.full(30, G[24, 0, 1] - .012), 1.30 - np.cos(w) * .05], [(-.007, -.004), (.007, -.004), (.005, .005), (-.005, .005)], oben=(0, -1, 0), m=GOLD))
     else:
         g = np.linspace(0, 1, 50); L.append(rohr([G[int(6 + t * 32), int((.90 + .24 * t) * G.shape[1]) % G.shape[1]] + n0[int(6 + t * 32), int((.90 + .24 * t) * G.shape[1]) % G.shape[1]] * .004 for t in g], .0085, 6, LEDER, oben=(0, -1, 0)))
-    # Umhangrolle im Nacken
-    w = np.radians(np.linspace(62, 298, 40)); L.append(rohr([RUMPF.a + [np.sin(a_) * .155, -np.cos(a_) * .135 + .012, .452 + .02 * np.cos(a_) + .004 * np.sin(a_ * 11)] for a_ in w], .026, 12, STOFF, skal=np.sin(np.linspace(.35, pi - .35, 40)) * .6 + .55 + .06 * np.sin(np.arange(40) * 1.7)))
+    # Umhangrolle im Nacken, zurzeit ohne: der Ritter traegt keinen Umhang mehr
+    if UMHANG: w = np.radians(np.linspace(62, 298, 40)); L.append(rohr([RUMPF.a + [np.sin(a_) * .155, -np.cos(a_) * .135 + .012, .452 + .02 * np.cos(a_) + .004 * np.sin(a_ * 11)] for a_ in w], .026, 12, STOFF, skal=np.sin(np.linspace(.35, pi - .35, 40)) * .6 + .55 + .06 * np.sin(np.arange(40) * 1.7)))
     for v in (-1, 1): q = kugel(.026, 16, GOLD if k else METALL).skal(1, .5, 1).schieb(RUMPF.a + [v * .128, -.075 - (.012 if k else 0), .447]); q.C[:, 1] = .7; L.append(q)
     return summe(L)
 def schoss(k):

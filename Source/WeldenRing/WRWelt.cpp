@@ -51,6 +51,11 @@ void AWRWelt::Flamme(const FVector& O, float H, bool bKerze)
 {
 	(bKerze ? KerzenFlammen : Flammen)->AddInstance(FTransform(FRotator(0, 0, 90), O + FVector(0, 0, H * .5f - (bKerze ? .4f : 6)), FVector(H * (bKerze ? .55f : .8f) / 100, H / 100, 1)), true);
 }
+UPointLightComponent* AWRWelt::Leuchtfeuer(const FVector& O, float Gier, float Cd, float R)
+{
+	S(TEXT("Leuchtfeuer"), O, Gier); const FRotator G(0, Gier, 0); const struct { float X, Y, Z, H; } Fl[] = { { 0, 0, 17, 66 }, { 17, 7, 13, 46 }, { -15, 11, 13, 42 }, { -3, -18, 12, 38 }, { 8, 21, 11, 32 } }; for (const auto& f : Fl) Flamme(O + G.RotateVector(FVector(f.X, f.Y, f.Z)), f.H, false);
+	Feuer.Add(O); return Licht(O + G.RotateVector(FVector(20, -16, 74)), FLinearColor(1, .40f, .12f), Cd, R, true, 16);
+}
 void AWRWelt::Kerzen(const FVector& O, float Gier, bool bA, float G)
 {
 	S(bA ? TEXT("Kerzen_A") : TEXT("Kerzen_B"), O, Gier, FVector(G)); const FTransform T(FRotator(0, Gier, 0), O, FVector(G));
@@ -111,8 +116,8 @@ void AWRWelt::Baue()
 	for (int32 i = 0; i < 26; ++i) { const int32 s = i % 2 ? 1 : -1; const float X = R(150, 4350); S(i % 5 == 0 ? TEXT("Schaedel") : i % 5 == 1 ? TEXT("Truemmer_4") : i % 5 == 2 ? TEXT("Truemmer_5") : i % 5 == 3 ? TEXT("Bruchschwert") : TEXT("Schaedel"), FVector(X, s * R(235, 300), i % 5 == 3 ? 3 : 0), R(0, 360), FVector(i % 5 == 1 || i % 5 == 2 ? R(.25f, .5f) : 1)); }
 	for (int32 i = 0; i < 9; ++i) for (int32 s = -1; s <= 1; s += 2) if (Z.FRand() < .75f) S(TEXT("Spinnweb"), FVector(i * 500 + 40, s * (GruftY - 6), R(380, 520)), 0, FVector(R(.7f, 1.2f)));
 	for (int32 i = 0; i < 12; ++i) { const int32 s = i % 2 ? 1 : -1; Kerzen(FVector(420 + i * 340 + R(-40, 40), s * R(285, 315), 0), R(0, 360), i % 3 != 0); }
-	// Aschealtar: Rastpunkt am Anfang
-	S(TEXT("Aschealtar"), Altar, 60); Hindernis(Altar, 62, 100); AltarLicht = Licht(Altar + FVector(0, 0, 120), FLinearColor(1, .36f, .10f), 34, 700, true, 14); Flamme(Altar + FVector(0, 0, 78), 34, false);
+	// Leuchtfeuer: Rastpunkt am Anfang
+	Hindernis(Altar, 62, 100); AltarLicht = Leuchtfeuer(Altar, 60, 22, 700);
 
 	// ---- Nebeltor ----
 	S(TEXT("Torrahmen"), FVector(GruftX, 0, 0), -90); S(TEXT("Torrahmen"), FVector(SaalX, 0, 0), 90);
@@ -241,9 +246,9 @@ void AWRWelt::BaueHub()
 {
 	FRandomStream Z(11); auto R = [&Z](float A, float B) { return Z.FRandRange(A, B); }; const FLinearColor Kerze(1, .50f, .18f);
 	auto Pol = [](float r, float w, float z) { const float a = FMath::DegreesToRadians(w); return Hub + FVector(FMath::Cos(a) * r, FMath::Sin(a) * r, z); };
-	for (int32 i = 0; i < 24; ++i) S(TEXT("Hub_Wand"), Hub, i * 15 + 7.5f); for (int32 i = 0; i < 12; ++i) S(TEXT("Hub_Boden"), Hub, i * 30);
+	for (int32 i = 0; i < 24; ++i) S(i == 9 ? TEXT("Hub_Wandtor") : TEXT("Hub_Wand"), Hub, i * 15 + 7.5f); S(TEXT("Schmiede_Kammer"), Schmiede(0, 0), SchmiedeW); for (int32 i = 0; i < 12; ++i) S(TEXT("Hub_Boden"), Hub, i * 30);
 	for (const TCHAR* N : { TEXT("Hub_Becken"), TEXT("Hub_Wasser"), TEXT("Hub_Treppe_a"), TEXT("Hub_Treppe_b"), TEXT("Hub_Empore"), TEXT("Hub_Bruecke") }) S(N, Hub);
-	for (const TCHAR* N : { TEXT("Hub_Wand"), TEXT("Hub_Treppe_a"), TEXT("Hub_Treppe_b"), TEXT("Hub_Empore") }) if (TObjectPtr<UInstancedStaticMeshComponent>* C = Haufen.Find(N)) if (*C) { (*C)->bCastShadowAsTwoSided = true; (*C)->MarkRenderStateDirty(); }
+	for (const TCHAR* N : { TEXT("Hub_Wand"), TEXT("Hub_Wandtor"), TEXT("Schmiede_Kammer"), TEXT("Hub_Treppe_a"), TEXT("Hub_Treppe_b"), TEXT("Hub_Empore") }) if (TObjectPtr<UInstancedStaticMeshComponent>* C = Haufen.Find(N)) if (*C) { (*C)->bCastShadowAsTwoSided = true; (*C)->MarkRenderStateDirty(); }
 	{ UInstancedStaticMeshComponent* C = NewObject<UInstancedStaticMeshComponent>(this); C->SetMobility(EComponentMobility::Static); C->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"))); C->SetMaterial(0, Mat(TEXT("MI_Hub"))); C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetupAttachment(RootComponent); C->RegisterComponent(); Halten.Add(C); C->AddInstance(FTransform(FQuat::Identity, Hub + FVector(0, 0, -260), FVector(54, 54, 1)), true); }
 
 	// Schreine: geneigte Ringsteine mit Kerzen davor
@@ -255,7 +260,7 @@ void AWRWelt::BaueHub()
 	// Nische mit der Traeuernden und Kerzenbaenken
 	S(TEXT("Statue_Trauernde"), Pol(2235, 0, 0), -90, FVector(.95f)); Hindernis(Pol(2235, 0, 0), 120, 300); Licht(Hub + FVector(1960, 0, 170), Kerze, 62, 1500, true, 30); Licht(Hub + FVector(2120, 0, 40), Kerze, 9, 500, false, 30);
 	for (int32 s = -1; s <= 1; s += 2) { const FVector O = Hub + FVector(2080, s * 235, 0); S(TEXT("Hub_Kerzenbank"), O, 90); Hindernis(O, 85, 70); for (int32 j = 0; j < 5; ++j) Kerzen(O + FVector(R(-26, 20), R(-90, 90), 35), R(0, 360), j % 2 == 0, .9f); }
-	for (int32 i = 0; i < 26; ++i) { const float W = R(-180, 180), r = i % 2 ? R(1780, 1860) : R(1310, 1370); if (FMath::Abs(W) < 28 && r > 1700) continue; const FVector O = Pol(r, W, 0); if (FMath::Abs(O.X - Hub.X - RH::BX) < 200 || FVector::Dist2D(O, HubTor) < 260 || FVector::Dist2D(O, HubStein) < 300) continue; Kerzen(O, R(0, 360), i % 3 != 0); if (i % 3 == 0) Licht(O + FVector(0, 0, 60), Kerze, 14, 500, false, 25); }
+	for (int32 i = 0; i < 26; ++i) { const float W = R(-180, 180), r = i % 2 ? R(1780, 1860) : R(1310, 1370); if (FMath::Abs(W) < 28 && r > 1700) continue; const FVector O = Pol(r, W, 0); if (FMath::Abs(O.X - Hub.X - RH::BX) < 200 || FVector::Dist2D(O, HubTor) < 260 || FVector::Dist2D(O, HubStein) < 300 || FVector::Dist2D(O, Haendler) < 330 || FVector::Dist2D(O, Maiden) < 170 || FVector::Dist2D(O, Pol(1820, SchmiedeW, 0)) < 200) continue; Kerzen(O, R(0, 360), i % 3 != 0); if (i % 3 == 0) Licht(O + FVector(0, 0, 60), Kerze, 14, 500, false, 25); }
 	for (int32 i = 0; i < 10; ++i) for (int32 s = -1; s <= 1; s += 2) if (i % 2 == 0) { const float W = 32 + i * 6.5f; Kerzen(Pol(2310, s * W, RH::Treppe(W) - 4), R(0, 360), false, .9f); if (i % 4 == 0) Licht(Pol(2240, s * W, RH::Treppe(W) + 90), Kerze, 34, 800, false, 25); }
 	// Laternen und der grosse Verhuellte ueber dem Becken
 	for (int32 i = 0; i < 9; ++i) { const float W = i * 40 + 20; const FVector O = Pol(1560, W, 1240 + 160 * (i % 3)); S(TEXT("Hub_Ampel"), O, W); Licht(O - FVector(0, 0, 380), Kerze, 42, 1500, false, 20); S(TEXT("Kette"), O + FVector(0, 0, 900), W, FVector(1, 1, 2)); }
@@ -263,7 +268,7 @@ void AWRWelt::BaueHub()
 	// Teleportstein zur Hohen Mauer, seine Vorderseite schaut zur Hallenmitte
 	{ const float W = FMath::RadiansToDegrees(FMath::Atan2(Hub.Y - HubStein.Y, Hub.X - HubStein.X)); const FVector V = FRotator(0, W, 0).Vector(); S(TEXT("Mauer_Teleportstein"), HubStein, W + 90); Hindernis(HubStein, 62, 300); Licht(HubStein + V * 120 + FVector(0, 0, 130), FLinearColor(.62f, .85f, .30f), 9, 750, false, 40); }
 	// Rastpunkt
-	S(TEXT("Aschealtar"), HubAltar, 140); Hindernis(HubAltar, 62, 100); Licht(HubAltar + FVector(0, 0, 120), FLinearColor(1, .36f, .10f), 50, 900, true, 14); Flamme(HubAltar + FVector(0, 0, 78), 34, false); Feuer.Add(HubAltar);
+	Hindernis(HubAltar, 62, 100); Leuchtfeuer(HubAltar, 140, 24, 900); BaueSchmiede(); Hindernis(Maiden, 34, 200); Hindernis(Haendler, 92, 150); Licht(Haendler + FRotator(0, HaendlerGier, 0).RotateVector(FVector(95, -70, 92)), Kerze, 5, 650, true, 14); Licht(Maiden + FVector(-120, -40, 215), Kerze, 1.6f, 420, false, 25);
 
 	// Leuchtende Zeichenkreise: ueber dem Becken, an den Waenden und Schreinen
 	UInstancedStaticMeshComponent* C = NewObject<UInstancedStaticMeshComponent>(this); C->SetStaticMesh(Platte); C->SetMaterial(0, Mat(TEXT("M_Zeichen"))); C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetCastShadow(false); C->bAffectDistanceFieldLighting = false; C->bAffectDynamicIndirectLighting = false; C->NumCustomDataFloats = 2; C->SetupAttachment(RootComponent); C->RegisterComponent(); Halten.Add(C); int32 Nr = 0;
@@ -276,6 +281,14 @@ void AWRWelt::BaueHub()
 	// Kuehles Licht faellt durch das Auge der Kuppel und die Fenster
 	auto Strahl = [&](const FVector& O, const FVector& Hin, float Cd, float Winkel, bool bSch) { USpotLightComponent* L = NewObject<USpotLightComponent>(this); L->SetMobility(EComponentMobility::Movable); L->SetupAttachment(RootComponent); L->SetRelativeLocationAndRotation(O, (Hin - O).Rotation()); L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(Cd); L->SetLightColor(FLinearColor(.38f, .86f, .92f)); L->SetAttenuationRadius(7000); L->SetInnerConeAngle(Winkel * .55f); L->SetOuterConeAngle(Winkel); L->SetSourceRadius(60); L->SetCastShadows(bSch); L->SetVolumetricScatteringIntensity(7); L->RegisterComponent(); Strahlen.Add(L); };
 	Strahl(Hub + FVector(-150, 60, 4600), Hub + FVector(120, 0, 0), 9500, 13, true); Strahl(Hub + FVector(-1500, -1100, 3000), Hub + FVector(900, 500, 0), 3000, 8, false); Strahl(Hub + FVector(-900, 1700, 3000), Hub + FVector(700, -900, 100), 2600, 7, false); Strahl(Hub + FVector(-300, -1900, 2900), Hub + FVector(1500, 500, 300), 2400, 7, false);
+}
+/** Kleine Kammer hinter der Hallenwand: Esse, Amboss, Trog, Blasebalg. Der Schmied selbst steht in WRVolk.cpp. */
+void AWRWelt::BaueSchmiede()
+{
+	const FLinearColor Glut(1, .36f, .09f), Kerze(1, .50f, .18f);
+	S(TEXT("Schmiede_Ofen"), Schmiede(640, -60), SchmiedeW + 90); Hindernis(Schmiede(660, -60), 105, 480); S(TEXT("Schmiede_Balg"), Schmiede(615, 132), SchmiedeW - 90); S(TEXT("Schmiede_Amboss"), Schmiede(360, 0), SchmiedeW + 90); Hindernis(Schmiede(360, 0), 46, 100); Hindernis(Schmiede(440, 0), 42, 200);
+	S(TEXT("Schmiede_Trog"), Schmiede(400, 190), SchmiedeW); Hindernis(Schmiede(400, 190), 40, 70); S(TEXT("Schmiede_Werkzeug"), Schmiede(400, -308, 175), SchmiedeW); S(TEXT("Mauer_Fass"), Schmiede(175, 258), 40); Hindernis(Schmiede(175, 258), 42, 110); S(TEXT("Mauer_Kiste"), Schmiede(165, -255), SchmiedeW + 12); Hindernis(Schmiede(165, -255), 52, 90);
+	for (int32 i = 0; i < 4; ++i) Flamme(Schmiede(622 + (i % 2) * 14, -94 + i * 22, 92), 40 + (i * 7) % 16, false); Licht(Schmiede(572, -40, 122), Glut, 58, 950, true, 26); Licht(Schmiede(150, 90, 205), Kerze, 34, 620, false, 20); Kerzen(Schmiede(140, 215, 0), 0, true); Kerzen(Schmiede(-120, 150, 0), 40, false); Kerzen(Schmiede(-120, -150, 0), 80, true); Licht(Schmiede(-50, 0, 170), Glut, 16, 650, false, 40); Feuer.Add(Schmiede(630, -60, 90));
 }
 float AWRWelt::Bodenhoehe(const FVector& P, EOrt Ort) const
 {
@@ -294,6 +307,15 @@ FVector AWRWelt::RausHub(FVector P, float R, bool* bT) const
 		for (const FKreis& K : Kreise) { const FVector2D d = FVector2D(P) - K.M; const double l = d.Size(), m = K.R + R; if (l < m && !(P.Z > 300 && K.H < 400)) { const FVector2D n = l > .1 ? d / l : FVector2D(-1, 0); P.X = K.M.X + n.X * m; P.Y = K.M.Y + n.Y * m; } }
 		double x = P.X - Hub.X, y = P.Y - Hub.Y; double r = FMath::Sqrt(x * x + y * y); const float W = FMath::Abs(FMath::RadiansToDegrees(FMath::Atan2(y, x)));
 		auto Auf = [&](double n) { if (r > 1) { x *= n / r; y *= n / r; r = n; } }; const bool bSteg = P.Z > 170 && FMath::Abs(x - RH::BX) < 140 && FMath::Abs(P.Z - RH::BH) < 60;
+		if (P.Z < 200) // Durchgang zur Schmiede und die Kammer dahinter
+		{
+			const FVector I = SchmiedeInnen(FVector(P.X, P.Y, 0)); double u = I.X, v = I.Y; const double s = v < 0 ? -1 : 1; bool bDrin = true;
+			if (u > 60 && (FMath::Abs(v) > 98 || u > 95 + R)) { u = FMath::Clamp(u, 95. + R, 570. - R); v = FMath::Clamp(v, -310. + R, 310. - R); }
+			else if (u > -64 && FMath::Abs(v) <= 98) v = FMath::Clamp(v, -98. + R, 98. - R);
+			else if (u > -64 - R && FMath::Abs(v) < 98) { const FVector2D d(u + 64, v - s * 98); const double l = d.Size(); if (l < R && l > .1) { u = -64 + d.X / l * R; v = s * 98 + d.Y / l * R; } }
+			else bDrin = false;
+			if (bDrin) { const FVector N = Schmiede(float(u), float(v)); P.X = N.X; P.Y = N.Y; continue; }
+		}
 		if (r > 2360 - R) Auf(2360 - R);
 		if (bSteg && r < RH::RT + 14 + R) { if (r < RH::RT - 20) x = FMath::Clamp(x, RH::BX - 84., RH::BX + 84.); }
 		else if (P.Z > 45 || (A.Z > -10 && r > RH::RT + 5 && W < RH::W1 && !(W < RH::W0 && P.Z < 250))) { if (r < RH::RT + 12 + R) Auf(RH::RT + 12 + R); } // auf Treppe und Empore
@@ -336,6 +358,7 @@ float AWRWelt::Sicht(const FVector& A, const FVector& B, EOrt Ort) const
 		{
 			const float t = i / 28.f; const FVector Q = A + D * t; const FVector2D q(Q.X - Hub.X, Q.Y - Hub.Y); const float r = q.Size(), W = FMath::Abs(FMath::RadiansToDegrees(FMath::Atan2(q.Y, q.X))); const bool bNi = q.X > 0 && FMath::Abs(q.Y) < 370 && Q.Z < 400;
 			bool bZu = r > 2330 || Q.Z < (r < RH::RB ? -132 : r < RH::RS ? -110 + (r - RH::RB) * .25f : 16) || (r > RH::RT - 25 && W < RH::W1 && !bNi && Q.Z < RH::Treppe(W) + 50); if (FMath::Abs(q.X - RH::BX) < 155 && FMath::Abs(q.Y) < RH::BE && Q.Z < RH::Steg(q.Y) + 28 && Q.Z > RH::Unter(q.Y) - 12) bZu = true;
+			if (r > 2290) { const FVector I = SchmiedeInnen(Q); const double v = FMath::Abs(I.Y); if ((I.X > -130 && I.X <= 112 && v < 84 && Q.Z < 285) || (I.X > 112 && I.X < 690 && v < 292 && Q.Z < 200 + 290 * FMath::Sqrt(FMath::Max(0., 1 - FMath::Square(v / 300))))) bZu = Q.Z < 16; }
 			if (bZu) { T = FMath::Min(T, FMath::Max(0.f, (i - 1.4f) / 28)); break; }
 		}
 	}

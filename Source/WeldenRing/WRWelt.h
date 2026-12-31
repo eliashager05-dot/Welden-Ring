@@ -15,6 +15,12 @@ namespace WR
 		const FVector HubStart = Hub + FVector(-1420, 0, 0), HubAltar = Hub + FVector(-1500, 560, 0), HubTor = Hub + FVector(-986, -1577, 0); // Rastpunkt und Schrein der Erinnerung
 		const FVector HubStein = Hub + FVector(-1790, -335, 0); // Teleportstein zur Hohen Mauer
 		const FVector Mauer(6000, 500000, 0);  // Hohe Mauer, erste Karte: Mitte des Aschebeckens
+		// Leute im Ringhort. Schmiede(x, y, z): x cm hinter der Tuerschwelle, y nach rechts
+		const FVector Maiden = Hub + FVector(-1250, 180, 0); constexpr float MaidenGier = -133, HaendlerGier = 37.5f, SchmiedeW = 142.5f;
+		const FVector Haendler = Hub + FRotator(0, HaendlerGier + 180, 0).RotateVector(FVector(2060, 0, 0));
+		inline FVector Schmiede(float X, float Y, float Z = 0) { return Hub + FRotator(0, SchmiedeW, 0).RotateVector(FVector(2424 + X, Y, Z)); }
+		inline FVector SchmiedeInnen(const FVector& P) { return FRotator(0, SchmiedeW, 0).UnrotateVector(P - Hub) - FVector(2424, 0, 0); }
+		const FVector KoederOrt = Mauer + FVector(160, -160, 31), RabeWild = Mauer + FVector(-1018, -7178, -96); // neben der Asche; auf dem Ast eines Leichenbaums
 		const FVector MauerAltar[2] = { Mauer + FVector(1120, 480, 0), Mauer + FVector(8080, -7440, -400) }; // Rastpunkte
 		enum class EOrt : uint8 { Gruft, Saal, Hof, Hub, Mauer };
 }
@@ -59,6 +65,8 @@ private:
 	void S(const TCHAR* Netz, const FVector& O, float Gier = 0, const FVector& G = FVector::OneVector);
 	void Kerzen(const FVector& O, float Gier, bool bA, float G = 1);
 	void Flamme(const FVector& O, float Hoch, bool bKerze);
+	/** Rastpunkt: Lagerfeuer mit einem Schwert darin. Gibt sein Licht zurueck, das Hindernis setzt der Aufrufer. */
+	UPointLightComponent* Leuchtfeuer(const FVector& O, float Gier, float Candela, float R); void BaueSchmiede();
 	UPointLightComponent* Licht(const FVector& O, const FLinearColor& F, float Candela, float R, bool bSchatten, float Quelle = 8);
 	UStaticMeshComponent* Einzeln(const TCHAR* Netz, const FVector& O, float Gier, const FVector& G = FVector::OneVector);
 	void Hindernis(const FVector& O, float R, float H = 1000) { Kreise.Add({ FVector2D(O), R, H }); }

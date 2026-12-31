@@ -28,7 +28,7 @@ struct FWRDing
 	const TCHAR* Netz = nullptr;                       // Waffennetz ohne SM_, sonst bleibt das Schwert in der Hand
 	float Aufwand = 1;                                 // Ausdauer je Hieb gegenueber dem Ritterschwert
 	float LebenMal = 1, AusdauerPlus = 0, ManaPlus = 0, LastPlus = 0, SchadenMal = 1; // Talismane
-	int32 ManaKosten = 0; int32 Hoechstens = 1;
+	int32 ManaKosten = 0; int32 Hoechstens = 1; bool bWichtig = false; // wichtig: gehoert zu einer Aufgabe, laesst sich nicht wegwerfen
 	bool IstWaffe() const { return Art == EWRArt::Waffe || Art == EWRArt::Schild; }
 	/** Der Ritter kann ihn auf einem Platz tragen */
 	bool Tragbar() const { return Art != EWRArt::Werkstoff && Art != EWRArt::Schluessel; }
@@ -85,6 +85,8 @@ struct FWRInventar
 	/** Legt bei neuen und alten Spielstaenden an, was fehlt. Darf beliebig oft laufen. */
 	void Bereite(bool bKrone, bool bGrossschwert);
 	void Gib(FName Id, int32 Zahl = 1);
+	/** Gewoehnliche Waffen, Stufe um Stufe */
+	void Verbessere(FName Id) { for (FWRPosten& P : Posten) if (P.Id == Id) ++P.Stufe; }
 	bool Nimm(FName Id, int32 Zahl = 1);
 	int32 Zahl(FName Id) const;
 	/** Nur fuer Dinge, deren Zahl woanders gefuehrt wird, zum Beispiel die Flaschen */

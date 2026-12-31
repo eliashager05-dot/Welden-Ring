@@ -150,5 +150,22 @@ def sieg():
     for st, ak in P:
         for m in ak: y = chor(m, 4.4, 1.2) * .5 + 0; i = int(st * SR); x[i:i + len(y)] += y[:len(x) - i]; y = streicher(m, 4.2, .9) * .09; x[i:i + len(y)] += y[:len(x) - i]
     raus('Sieg', hall(x, 4.5, .5, 5000), .8, False)
-F = dict(klang=klang, umgebung=umgebung, musik1=musik1, musik2=musik2, sieg=sieg)
+def schmiede():
+    """Hammer auf Eisen, Loeschwasser, Blasebalg, dazu Rabe und Aufwerten"""
+    global rng; rng = np.random.default_rng(41); leer = lambda s: np.zeros(int(s * SR))
+    for i in range(4): # Schlag aufs gluehende Eisen: dumpfer Kern, dann singt der Amboss
+        g = .96 + .035 * i; x = leer(1.7); lege(x, modal(1.7, [f * g for f in (512, 1370, 2240, 3310, 4620, 5870, 7480)], .42, [.35, 1., .55, .6, .35, .25, .15]), 0, .30); lege(x, lauf(240, 85, .16, .02) * huell(int(.16 * SR), .0008, .035), 0, 1.3); lege(x, band(rausch(.05), 1200, 9000) * huell(int(.05 * SR), .0003, .007), 0, 1.5); raus(f'Amboss{i + 1}', hall(x, 1.1, .22, 5200), .8)
+    for i in range(2): x = leer(.5); lege(x, modal(.45, [f * (1.1 + .1 * i) for f in (1370, 2240, 3310, 4620)], .14, [1, .6, .5, .3]), 0, .3); lege(x, band(rausch(.03), 1500, 9000) * huell(int(.03 * SR), .0003, .005), 0, .7); raus(f'AmbossLeicht{i + 1}', hall(x, 1., .2, 5200), .5)
+    for i in range(2): # heisses Eisen ins Wasser
+        s = 3.2; t = t_(s); r = rausch(s); e = np.minimum(t / .03, 1) * (np.exp(-t / .55) + .18 * np.exp(-t / 1.5)); x = hoch(r, 2600) * e * (1 + .35 * np.interp(t, np.linspace(0, s, 90), rng.standard_normal(90))); x += band(rausch(s), 250, 1100) * np.exp(-t / .28) * .9; x = np.r_[x]
+        for _ in range(46): f = rng.uniform(280, 950); lege(x, lauf(f, f * 1.6, .07, .03) * huell(int(.07 * SR), .002, .02), rng.exponential(.55), .28 * rng.random())
+        raus(f'Zischen{i + 1}', hall(x, 1.1, .18, 6000), .62)
+    s = 1.9; t = t_(s); x = band(rausch(s), 140, 900) * np.sin(pi * np.clip(t / 1.2, 0, 1)) ** 1.5; x += band(rausch(s), 60, 260) * np.sin(pi * np.clip((t - .9) / 1., 0, 1)) ** 2 * .6; lege(x, modal(.3, [310, 420, 655], .05) * .05, 1.1); raus('Balg', hall(x, .9, .15, 2500), .5)
+    def kraeh(d, f0, f1, seed): # rauher Rabenruf: Impulse mit Rauschen durch zwei Formanten
+        n = int(d * SR); t = t_(d); r = np.random.default_rng(seed); f = np.interp(t, [0, d * .2, d], [f0 * .88, f0, f1]) * (1 + .03 * np.interp(t, np.linspace(0, d, 26), r.standard_normal(26))); ph = np.cumsum(f) / SR; q = (ph % 1 < .18) * 1. - .18 + .35 * ((ph * .5) % 1 < .12); q += r.standard_normal(n) * .22; y = band(q, 900, 1500) * 1.2 + band(q, 2100, 3100) * .7 + band(q, 350, 700) * .35; return y * np.minimum(t / .02, 1) * np.minimum((d - t) / .07, 1).clip(0) * (1 + .4 * np.sin(2 * pi * 62 * t))
+    for i, (z, f) in enumerate(((3, 470), (2, 520), (1, 440))): x = leer(.52 * z + .2); [lege(x, kraeh(.30 + .04 * k, f * (1 - .03 * k), f * .80, 9 + i * 5 + k), .02 + .46 * k, 1 - .12 * k) for k in range(z)]; raus(f'Kraehen{i + 1}', hall(x, 1.8, .28, 4200), .7)
+    x = leer(1.5); [lege(x, band(rausch(.16), 120, 1500) * np.sin(pi * np.linspace(0, 1, int(.16 * SR))) ** 2, .06 + .185 * k, 1 - .08 * k) for k in range(7)]; raus('Fluegel', hall(x, .8, .15), .55)
+    x = leer(2.6); lege(x, modal(2.4, [523.3, 1370, 1568, 2093, 3136, 4186], .9) * .5, .05); lege(x, lauf(200, 60, .3, .03) * huell(int(.3 * SR), .001, .08), .04, 1.4); lege(x, hoch(rausch(1.2), 3000) * huell(int(1.2 * SR), .01, .22), .06, .3); raus('Aufwerten', hall(x, 2.4, .35, 7000), .75)
+    x = leer(1.); [lege(x, modal(.5, [f, f * 2.01, f * 3.4], .13), .05 * k, .4) for k, f in enumerate((1175, 1480, 1760))]; lege(x, band(rausch(.5), 500, 3000) * huell(int(.5 * SR), .05, .1), 0, .2); raus('Handel', hall(x, 1.2, .3), .4)
+F = dict(schmiede=schmiede, klang=klang, umgebung=umgebung, musik1=musik1, musik2=musik2, sieg=sieg)
 for k in sys.argv[1:] or F: F[k]()

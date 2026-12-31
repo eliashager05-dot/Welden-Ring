@@ -22,7 +22,12 @@ public:
 	UPROPERTY() int32 Tode = 0;
 	UPROPERTY() int32 Siege = 0;
 	UPROPERTY() int32 Rasten = 0;
-	UPROPERTY() int32 MauerStand = 0; // Hohe Mauer: 1 und 2 Waechter besiegt, 4 Fallgitter offen, 8 Fund am toten Ende, 16 und 32 Scherben der Waechter aufgehoben, 64 war schon dort
+	UPROPERTY() int32 MauerStand = 0; // Hohe Mauer: 1 und 2 Waechter besiegt, 4 Fallgitter offen, 8 Fund am toten Ende, 16 und 32 Scherben der Waechter aufgehoben, 64 war schon dort, 128 Vogelkoeder genommen
+	UPROPERTY() bool bMaiden = false;     // Prothese und Medaillon erhalten
+	UPROPERTY() bool bSchmied = false;    // schon mit ihm gesprochen
+	UPROPERTY() int32 Haendler = 0;       // 0 fremd, 1 sucht seinen Raben, 2 Laden offen, 3 Bitte abgelehnt
+	UPROPERTY() int32 Rabe = 0;           // 0 auf der Hohen Mauer, 1 auf der Schulter, 2 beim Haendler
+	UPROPERTY() int32 LetztesFeuer = 0;   // letzte Rast: 0 keine, 1 Ringhort, 2 und 3 Hohe Mauer
 	UPROPERTY() FWRInventar Inv; // Besitz und Ausruestung, siehe WRInventar.h
 
 	/** Legt einen neuen Spielstand an und gibt seinen Slot zurueck, leer bei einem Schreibfehler. */

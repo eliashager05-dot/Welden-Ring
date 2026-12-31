@@ -37,7 +37,9 @@ Kniet der König nach gebrochener Haltung, löst ein leichter Angriff von vorn d
 | `Source/WeldenRing/WRMauer.cpp` | die Hohe Mauer: Aufbau der Karte, begehbare Flächen, Hindernisse, Licht |
 | `Source/WeldenRing/WRGegner.cpp` | Reise über den Stein, Gegner, Pfeile, Minibosse, Scherben. Alle Werte stehen oben |
 | `Source/WeldenRing/WRDrache.*` | der Drache: Flügel, Hals, Schwanz und Krallen bewegt das Programm |
-| `Source/WeldenRing/WRFigur.*`, `WRAnim.*` | Ritter und König mit Rüstung, Umhang, Klinge |
+| `Source/WeldenRing/WRFigur.*`, `WRAnim.*` | Ritter und König mit Rüstung und Klinge, der König mit Umhang |
+| `Source/WeldenRing/WRVolk.*` | Maiden, Händler, Schmied und Rabe: Bewegung und Klang |
+| `Source/WeldenRing/WRRinghort.cpp` | Gespräche, Laden, Schmiede, Aufleveln, Homeward-Medaillon. Preise stehen oben |
 | `Source/WeldenRing/WREffekte.*`, `WRTon.*` | Teilchen, Lichtblitze, Klänge, Musik |
 | `Source/WeldenRing/WRAnzeige.*` | Leben, Mana, Ausdauer, Ausrüstungskreuz, Hinweise, Tod, Sieg, Pause |
 | `Source/WeldenRing/WRZierrat.*` | malt die Rahmen der Anzeige in Bildschirmauflösung, Maße und Lage stehen in `WRMass` |
@@ -75,9 +77,19 @@ Ob Sieg oder Niederlage, danach läuft dieselbe Zwischenszene (`AWRKampfmodus::R
 
 `Werkzeuge/bau/ringhort.py` baut Halle, Hofmauer und Hand, `drache.py` den Drachen samt Knochen. Ins Spiel: `WR_TEIL=hub,netze,drache sh ue.sh einbau.py`. Die Maße der Halle stehen in `ringhort.py` und gleich noch einmal in `namespace RH` in `WRWelt.cpp`.
 
+## Leute im Ringhort, Leuchtfeuer und der Rabe
+
+Beim ersten Gespräch gibt die Maiden dem Ritter die Armprothese und das Homeward-Medaillon. Vorher antwortet der Reisestein nicht. Das Medaillon liegt im Schnellzugriff, verbraucht sich nicht und trägt ihn in den Ringhort oder zum Leuchtfeuer der letzten Rast (`Stand->LetztesFeuer`), aber nur in Ringhort und Hoher Mauer und nur, solange kein Gegner in der Nähe wach ist.
+
+Leuchtfeuer sind die Rastpunkte: ein Lagerfeuer mit einem Schwert darin. Dort füllen sich Leben und Flaschen, und mit Aschenseelen steigt der Ritter auf (`StufenPreis`).
+
+Der Händler hat anfangs nichts zu verkaufen und bittet darum, nach seinem Raben zu suchen. Der Vogelköder liegt neben der Asche, in der der Ritter auf der Hohen Mauer erwacht. Der Rabe sitzt auf dem Leichenbaum im toten Ende hinter dem ersten Wehrgang (`WR::RabeWild`) und verrät sich nur durch sein Krächzen. Der Köder wirkt nur in seiner Nähe; danach sitzt er auf der Schulter, bis der Ritter mit dem Händler spricht. Dann öffnet der Laden (`Waren`). Der Schmied in der Kammer hinter der Hallenwand hebt Waffen mit Kleinen Scherben bis +3. Den Stand halten `Haendler` und `Rabe` im Spielstand fest.
+
+`Werkzeuge/bau/ringvolk.py` baut Figuren, Rabe, Leuchtfeuer und Köder, `schmiede.py` die Kammer mit Esse und Amboss, `ton.py schmiede` die Klänge. Ins Spiel: `WR_TEIL=ringvolk,netze WR_NUR=… sh ue.sh einbau.py`.
+
 ## Die Hohe Mauer (erste Karte)
 
-Am Reisestein im Ringhort kniet der Ritter nieder und betet, Rauch steigt auf, nach dem Ladebild erwacht er im Aschebecken eines runden Raums. Hinter der Tür liegt die Aussichtsplattform mit dem Blick auf die Burg. Von dort führt der Weg links über die Wehrgänge und zwei Ecktürme hinunter in den Hof und über die rechte Mauer zurück; ein Fallgitter öffnet dort die Abkürzung. Zwei Minibosse stehen abseits, einer auf der Terrasse hinter dem Hof, einer in der Halle. Sie lassen Große Scherben fallen (`AWRKampfmodus::GibScherben`) und kehren nicht zurück. Alle anderen Gegner stehen nach jeder Rast und jedem Tod wieder da. Das Tor zur Burg bleibt vorerst zu.
+Am Reisestein im Ringhort kniet der Ritter nieder und betet, Rauch steigt auf, nach dem Ladebild erwacht er im Aschebecken eines runden Raums. Hinter der Tür liegt die Aussichtsplattform mit dem Blick auf die Burg. Von dort führt der Weg links über die Wehrgänge und zwei Ecktürme hinunter in den Hof und über die rechte Mauer zurück; ein Fallgitter öffnet dort die Abkürzung. Zwei Minibosse stehen abseits, einer auf der Terrasse hinter dem Hof, einer in der Halle. Sie lassen Große Scherben fallen (`AWRKampfmodus::GibScherben`) und kehren nicht zurück. Alle anderen Gegner stehen nach jeder Rast am Leuchtfeuer und jedem Tod wieder da. Das Tor zur Burg bleibt vorerst zu.
 
 `WRMauer.cpp` rechnet in Metern ab `WR::Mauer`, +x zeigt zur Burg, +y nach rechts. `Weg`, `Rampe` und `Rund` legen fest, wo man gehen kann, `Dicht` und `Turm`, was der Kamera im Weg steht. Gegner und ihre Plätze stehen in `WRGegner.cpp` unter `Plaetze`, der Fortschritt im Spielstand unter `MauerStand`.
 
@@ -95,14 +107,15 @@ Tab, I oder die Ansicht-Taste öffnet drei Seiten: Ausrüstung, Inventar, Werte.
 - `WRInventarMenue.h/.cpp`: die Anzeige und ihre Bedienung. Spricht mit dem Spiel nur über `FWRWirt`.
 - `WRKampfinventar.cpp`: Tasten, Wirkung im Kampf, Verbrauch, Selbsttest. Nach jeder Änderung an `Stand->Inv` gehört `AusruestungAnwenden()` dazu.
 
-Ein neuer Ritter in voller Rüstung hat genau die alten Kampfwerte (1000 Leben, 120 Ausdauer, Schaden 1). Die drei Modulplätze der Armprothese öffnen sich mit `Stand->Inv.bProthese = true`. Die vier Module lassen sich einsetzen, tun im Kampf aber noch nichts. Zauber und Stufenaufstieg gibt es noch nicht.
+Ein neuer Ritter in voller Rüstung hat genau die alten Kampfwerte (1000 Leben, 120 Ausdauer, Schaden 1). Die drei Modulplätze der Armprothese öffnen sich mit `Stand->Inv.bProthese = true`. Die vier Module lassen sich einsetzen, tun im Kampf aber noch nichts. Zauber gibt es noch nicht. `bWichtig` im Katalog macht ein Ding zum wichtigen Gegenstand: golden markiert, nicht wegzuwerfen.
 
 Die Bilder rechnet Blender: `blender -b -P Werkzeuge/bau/inventar_bilder.py -- [Namen]`, Rahmen und Tafeln zeichnet `inventar_rahmen.py`. Ins Spiel: `sh ue.sh inventar_einbau.py`. Test: `-WRBot=inventar -WRProbe` füllt das Gepäck und geht alle Seiten durch.
 
 ## Selbsttest des Kampfes
 
-`WeldenRing-Win64-Shipping.exe -WRTest=D:/Ordner/m -WRWeiter -WRKampf=D:/Ordner -WRBot=sieg` (die fertige Fassung ignoriert Kartenangaben, der Test geht deshalb durch das Menü) spielt ohne Eingaben, macht Bilder und schreibt `protokoll.txt`. `-WRBot=tod` prüft Niederlage, Zwischenszene und den Neustart aus dem Ringhort, `-WRBot=reich` misst die Reichweite jedes Schlags. `-WRMal=3` verdreifacht den Schaden, damit der Sieg schneller kommt. `-WRNur=7` lässt den König in Phase 2 nur einen Angriff zeigen (6 Flammenwelle, 7 Sprung), `-WRBot=hub` beginnt im Ringhort und läuft ihn einmal ab, `-WRBot=pause` geht das Pausenmenü durch, `-WRBot=anzeige` zeigt jeden Zustand der Anzeige, `-WRBot=titel` kehrt zum Titelbild zurück, `-WROhneBild` misst die Bildrate ohne Aufnahmen.
+`WeldenRing-Win64-Shipping.exe -WRTest=D:/Ordner/m -WRWeiter -WRKampf=D:/Ordner -WRBot=sieg` (die fertige Fassung ignoriert Kartenangaben, der Test geht deshalb durch das Menü) spielt ohne Eingaben, macht Bilder und schreibt `protokoll.txt`. `-WRBot=tod` prüft Niederlage, Zwischenszene und den Neustart aus dem Ringhort, `-WRBot=reich` misst die Reichweite jedes Schlags. `-WRMal=3` verdreifacht den Schaden, damit der Sieg schneller kommt. `-WRNur=7` lässt den König in Phase 2 nur einen Angriff zeigen (6 Flammenwelle, 7 Sprung), `-WRBot=hub` beginnt im Ringhort und läuft ihn einmal ab, `-WRBot=ringhort` spielt die Raben-Aufgabe mit allen Leuten einmal durch, `-WRBot=pause` geht das Pausenmenü durch, `-WRBot=anzeige` zeigt jeden Zustand der Anzeige, `-WRBot=titel` kehrt zum Titelbild zurück, `-WROhneBild` misst die Bildrate ohne Aufnahmen.
 
 ## Offen
 
+- Große Scherben lassen sich noch nicht verschmieden, der Schmied hört bei +3 auf.
 - Die Menüschrift ist Felix Titling, dieselbe wie im Schriftzug. Sie wird vom PC geladen und nicht mitgeliefert. Auf PCs ohne diese Schrift erscheint Roboto. Vor einer Veröffentlichung eine frei nutzbare Schrift einbauen.

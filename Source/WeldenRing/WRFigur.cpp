@@ -110,7 +110,7 @@ void AWRFigur::Baue(bool bIstKoenig)
 	Halt.SetNum(NX); for (int32 i = 0; i < NX; ++i) { const float X = i / (NX - 1.f) * 2 - 1; Halt[i] = B5.InverseTransformPosition(FVector(-X * (bKoenig ? 25 : 21), -15.5f + 6.5f * X * X, 151 - 5 * X * X)); }
 	P.SetNumZeroed(NX * NY); V.SetNumZeroed(NX * NY); Netz.SetNumZeroed(NX * NY); Normalen.Init(FVector::UpVector, NX * NY); UV.SetNum(NX * NY); Farben.Init(FColor(255, 0, 128, 255), NX * NY); Tangenten.SetNum(NX * NY);
 	for (int32 y = 0; y < NY; ++y) for (int32 x = 0; x < NX; ++x) { UV[y * NX + x] = FVector2D(x / (NX - 1.), y / (NY - 1.)); if (x < NX - 1 && y < NY - 1) { const int32 a = y * NX + x; Drei.Append({ a, a + NX, a + 1, a + 1, a + NX, a + NX + 1 }); } }
-	Umhang->CreateMeshSection(0, Netz, Drei, Normalen, UV, Farben, Tangenten, false); Umhang->SetMaterial(0, Mat(FString::Printf(TEXT("MI_Umhang_%s"), K)));
+	Umhang->CreateMeshSection(0, Netz, Drei, Normalen, UV, Farben, Tangenten, false); Umhang->SetMaterial(0, Mat(FString::Printf(TEXT("MI_Umhang_%s"), K))); bUmhang = bKoenig; Umhang->SetVisibility(bKoenig); // der Ritter traegt keinen mehr
 	Spur->SetMaterial(0, UMaterialInstanceDynamic::Create(Mat(TEXT("M_Spur")), this));
 	Koerper->RegisterOnBoneTransformsFinalizedDelegate(FOnBoneTransformsFinalizedMultiCast::FDelegate::CreateUObject(this, &AWRFigur::NachPose));
 	if (bKoenig) { Licht = NewObject<UPointLightComponent>(this); Licht->SetupAttachment(Schwert); Licht->SetIntensityUnits(ELightUnits::Candelas); Licht->SetIntensity(0); Licht->SetLightColor(FLinearColor(1, .20f, .04f)); Licht->SetAttenuationRadius(900); Licht->SetCastShadows(false); Licht->RegisterComponent(); }

@@ -17,6 +17,8 @@ public:
 	virtual int32 OnPaint(const FPaintArgs& A, const FGeometry& G, const FSlateRect& C, FSlateWindowElementList& L, int32 Ebene, const FWidgetStyle& W, bool bAn) const override;
 	int32 PunktUnterMaus() const;
 private:
+	const FSlateBrush* DingBild(FName Id) const; TMap<FName, TUniquePtr<FSlateBrush>> Dinge; TArray<TStrongObjectPtr<UObject>> DingHalter;
+	void MaleMenue(const AWRKampfmodus& M, float B, TFunctionRef<void(float, float, float, float, FLinearColor, const FSlateBrush*)> Kasten, TFunctionRef<float(const FString&, float, float, bool, float, FLinearColor, float)> Schreib, TFunctionRef<float(const FString&, float)> Breit, int32& E) const;
 	TWeakObjectPtr<AWRKampfmodus> Modus;
 	TSharedPtr<const FCompositeFont> Titel, Text;
 	static constexpr int32 BildZahl = int32(EWRBild::Zahl);

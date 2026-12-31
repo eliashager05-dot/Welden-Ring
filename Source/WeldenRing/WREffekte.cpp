@@ -73,7 +73,7 @@ void AWREffekte::Leere()
 void AWREffekte::Funken(const FVector& O, const FVector& R, int32 N, bool bGold, float K)
 {
 	for (int32 i = 0; i < N; ++i) { const FVector V = (R.GetSafeNormal() + FMath::VRand() * .85).GetSafeNormal() * Z(180, 950) * K; Neu({ O + FMath::VRand() * 3, V, bGold ? FLinearColor(26, 13, 2.6f) : FLinearColor(20, 9, 3), 0, Z(.18f, .7f), Z(.7f, 1.6f), .3f, 980, 1.6f, 0, 0, 1, 1, true }); }
-	Blitz(O + R.GetSafeNormal() * 20, bGold ? FLinearColor(1, .68f, .25f) : FLinearColor(1, .6f, .3f), bGold ? 260 : 90, bGold ? .28f : .12f);
+	Blitz(O + R.GetSafeNormal() * 20, bGold ? FLinearColor(1, .68f, .25f) : FLinearColor(1, .6f, .3f), K < 1 ? 55 : bGold ? 260 : 90, bGold ? .28f : .12f);
 }
 void AWREffekte::Blut(const FVector& O, const FVector& R, int32 N, float Boden)
 {
@@ -82,6 +82,7 @@ void AWREffekte::Blut(const FVector& O, const FVector& R, int32 N, float Boden)
 	Fleck(FVector(O.X + R.X * Z(20, 70), O.Y + R.Y * Z(20, 70), Boden), Z(20, 44), false);
 }
 void AWREffekte::Staub(const FVector& O, int32 N, float W, float G) { for (int32 i = 0; i < N; ++i) { const float a = Z(0, 2 * PI); const FVector R(FMath::Cos(a), FMath::Sin(a), 0); Neu({ O + R * Z(0, W * .5f), R * Z(.4f, 1.6f) * W + FVector(0, 0, Z(10, 70)), FLinearColor(.055f, .052f, .050f, .7f), 0, Z(.7f, 1.8f), G * .5f, G * Z(1.4f, 2.4f), -8, 2.4f, .9f, Z(0, 360), 1, 0, false }); } }
+void AWREffekte::Dampf(const FVector& O, float W, int32 N) { for (int32 i = 0; i < N; ++i) Neu({ O + FVector(Z(-W, W), Z(-W, W), Z(0, 12)), FVector(Z(-14, 14), Z(-14, 14), Z(60, 170)), FLinearColor(.13f, .13f, .135f, .42f), 0, Z(.7f, 1.7f), Z(5, 9), Z(26, 44), -30, 1.4f, .9f, Z(0, 360), 1, 0, false }); }
 void AWREffekte::Glut(const FVector& O, float W, int32 N, float Auf) { for (int32 i = 0; i < N; ++i) Neu({ O + FMath::VRand() * W, FMath::VRand() * 50 + FVector(0, 0, Z(.3f, 1.3f) * Auf), FLinearColor(13, 3.2f, .3f), 0, Z(.5f, 1.7f), Z(.8f, 2), .3f, -40, .8f, 0, Z(0, 360), 1, 2, false }); }
 void AWREffekte::Asche(const FVector& O, float W, int32 N) { for (int32 i = 0; i < N; ++i) Neu({ O + FMath::VRand() * W, FMath::VRand() * 45 + FVector(0, 0, Z(10, 90)), FLinearColor(.09f, .085f, .085f), 0, Z(1.2f, 3.4f), Z(1.5f, 4), 1.5f, -14, .7f, .9f, Z(0, 360), 1, 2, false }); }
 void AWREffekte::Rauch(const FVector& O, float W, int32 N) { for (int32 i = 0; i < N; ++i) { const float a = Z(0, 2 * PI), r = W * FMath::Sqrt(Z(.02f, 1)), g = Z(0, 1); Neu({ O + FVector(FMath::Cos(a) * r, FMath::Sin(a) * r, Z(0, 30)), FVector(-FMath::Sin(a), FMath::Cos(a), 0) * Z(10, 60) + FVector(0, 0, Z(25, 95)), FMath::Lerp(FLinearColor(.20f, .215f, .17f, .75f), FLinearColor(.29f, .31f, .13f, .75f), g), 0, Z(2.2f, 4.2f), Z(30, 60), Z(120, 210), -12, .5f, .8f, Z(0, 360), 1, 0, false }); } }

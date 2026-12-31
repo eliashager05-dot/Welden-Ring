@@ -21,8 +21,36 @@ void SWRAnzeige::Construct(const FArguments& A)
 	Modus = A._Modus; SetCanTick(false); SetVisibility(EVisibility::HitTestInvisible);
 	const FString F = FPlatformMisc::GetEnvironmentVariable(TEXT("WINDIR")) / TEXT("Fonts/"); auto Lade = [&F](const TCHAR* N) -> TSharedPtr<const FCompositeFont> { return FPaths::FileExists(F + N) ? MakeShared<FStandaloneCompositeFont>(NAME_None, F + N, EFontHinting::Default, EFontLoadingPolicy::LazyLoad) : TSharedPtr<FStandaloneCompositeFont>(); };
 	Text = Lade(TEXT("georgia.ttf")); Titel = Lade(TEXT("FELIXTI.TTF")); if (!Titel) Titel = Text; // Felix Titling hat nicht jeder PC
-	static const TCHAR* N[BildZahl] = { TEXT("Schwert"), TEXT("Schild"), TEXT("Flasche"), TEXT("Krone"), TEXT("Grossschwert"), TEXT("Aschenkraut"), TEXT("BlasseTraene"), TEXT("Seelensplitter") };
+	static const TCHAR* N[BildZahl] = { TEXT("Schwert"), TEXT("Schild"), TEXT("Flasche"), TEXT("Krone"), TEXT("Grossschwert"), TEXT("Aschenkraut"), TEXT("BlasseTraene"), TEXT("Seelensplitter"), TEXT("HomewardMedaillon"), TEXT("Vogelkoeder") };
 	for (int32 i = 0; i < BildZahl; ++i) { UTexture2D* T = LoadObject<UTexture2D>(nullptr, *(i < int32(EWRBild::Kraut) ? FString::Printf(TEXT("/Game/WR/Welt/Bilder/T_Sym_%s.T_Sym_%s"), N[i], N[i]) : FString::Printf(TEXT("/Game/WR/Welt/Inventar/T_Inv_%s.T_Inv_%s"), N[i], N[i]))); Halter[i].Reset(T); Bilder[i].SetResourceObject(T); Bilder[i].ImageSize = FVector2D(256, 256); Bilder[i].DrawAs = ESlateBrushDrawType::Image; }
+	for (const FWRDing& D : WRKatalog::Alle()) if (UTexture2D* T = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/WR/Welt/Inventar/T_Inv_%s.T_Inv_%s"), *D.Id.ToString(), *D.Id.ToString()))) { DingHalter.Emplace(T); TUniquePtr<FSlateBrush> Q = MakeUnique<FSlateBrush>(); Q->SetResourceObject(T); Q->ImageSize = FVector2D(256, 256); Q->DrawAs = ESlateBrushDrawType::Image; Dinge.Add(D.Id, MoveTemp(Q)); }
+}
+
+const FSlateBrush* SWRAnzeige::DingBild(FName Id) const { const TUniquePtr<FSlateBrush>* P = Dinge.Find(Id); return P ? P->Get() : nullptr; }
+
+/** Gespraech unten in der Mitte, Menue links: Zeilen mit Bild, Preis und einer Erklaerung zur gewaehlten Zeile */
+void SWRAnzeige::MaleMenue(const AWRKampfmodus& M, float B, TFunctionRef<void(float, float, float, float, FLinearColor, const FSlateBrush*)> Kasten, TFunctionRef<float(const FString&, float, float, bool, float, FLinearColor, float)> Schreib, TFunctionRef<float(const FString&, float)> Breit, int32& E) const
+{
+	using EM = AWRKampfmodus::EMenue; const AWRKampfmodus::FMenue& Q = M.Menue; const float a = FMath::SmoothStep(0.f, .22f, Q.Uhr); auto Mit = [a](FLinearColor F, float x = 1) { F.A *= a * x; return F; };
+	auto Absatz = [&](const FString& T, float X, float Y, float w, float Gr, FLinearColor F, float Zeile) { FString Z; TArray<FString> W; T.ParseIntoArray(W, TEXT(" ")); for (const FString& s : W) { const FString N = Z.IsEmpty() ? s : Z + TEXT(" ") + s; if (Breit(N, Gr) > w && !Z.IsEmpty()) { Schreib(Z, X, Y, false, Gr, F, 0); Y += Zeile; Z = s; } else Z = N; } if (!Z.IsEmpty()) { Schreib(Z, X, Y, false, Gr, F, 0); Y += Zeile; } return Y; };
+	if (Q.Art == EM::Rede || Q.Art == EM::Frage)
+	{
+		const float w = 1080, h = Q.Art == EM::Frage ? 236 : 176, x = B / 2 - w / 2, y = 1080 - h - 70; Kasten(x, y, w, h, FLinearColor(.006f, .005f, .005f, .82f * a), nullptr); Kasten(x, y, w, 1.5f, Mit(Gold), nullptr); Kasten(x, y + h - 1.5f, w, 1.5f, Mit(Gold), nullptr); ++E;
+		Schreib(Q.Titel, x + 40, y + 20, true, 17, Mit(Gold * 1.5f), 0); Absatz(Q.Text, x + 40, y + 56, w - 80, 22, Mit(Hell), 36);
+		if (Q.Art == EM::Rede) { Schreib(M.bController ? TEXT("[A] Weiter") : TEXT("[E] Weiter"), x + w - 40, y + h - 36, false, 15, Mit(FLinearColor(.62f, .55f, .42f)), 1); return; }
+		for (int32 i = 0; i < Q.Zeilen.Num(); ++i) { const float X = x + 40 + i * 500, Y = y + h - 72; const bool bW = i == Q.Wahl; Flaechen.Add(FBox2D(FVector2D(X, Y), FVector2D(X + 480, Y + 52))); Kasten(X, Y, 480, 52, bW ? Mit(FLinearColor(.36f, .15f, .04f, .55f)) : Mit(FLinearColor(.05f, .045f, .04f, .6f)), nullptr); if (bW) Kasten(X, Y, 3, 52, Mit(Glut), nullptr); ++E; Schreib(Q.Zeilen[i].Text, X + 240, Y + 11, false, 20, Mit(bW ? FLinearColor(1, .80f, .50f) : FLinearColor(.56f, .54f, .50f)), .5f); }
+		return;
+	}
+	const float w = 760, x = 96, Zh = 66; const int32 N = Q.Zeilen.Num(); const float h = 190 + N * Zh + 150, y = FMath::Max(40.f, 520 - h / 2); Kasten(0, 0, B, 1080, FLinearColor(0, 0, 0, .28f * a), nullptr); Kasten(x, y, w, h, FLinearColor(.006f, .005f, .005f, .86f * a), nullptr); Kasten(x, y, w, 1.5f, Mit(Gold), nullptr); Kasten(x, y + h - 1.5f, w, 1.5f, Mit(Gold), nullptr); ++E;
+	Schreib(Q.Titel, x + 40, y + 26, true, 27, Mit(Hell), 0); Schreib(Tausend(M.Stand->Aschenseelen), x + w - 40, y + 24, false, 22, Mit(FLinearColor(.95f, .84f, .62f)), 1); Schreib(TEXT("ASCHENSEELEN"), x + w - 40, y + 56, true, 9, Mit(Gold), 1); Absatz(Q.Text, x + 40, y + 88, w - 80, 17, Mit(FLinearColor(.62f, .58f, .50f)), 28); Kasten(x + 40, y + 154, w - 80, 1.5f, Mit(Gold, .5f), nullptr);
+	for (int32 i = 0; i < N; ++i)
+	{
+		const AWRKampfmodus::FZeile& Z = Q.Zeilen[i]; const float Y = y + 170 + i * Zh; const bool bW = i == Q.Wahl; Flaechen.Add(FBox2D(FVector2D(x + 24, Y), FVector2D(x + w - 24, Y + Zh - 6))); Kasten(x + 24, Y, w - 48, Zh - 6, bW ? Mit(FLinearColor(.36f, .15f, .04f, .50f)) : Mit(FLinearColor(.04f, .036f, .032f, .5f)), nullptr); if (bW) Kasten(x + 24, Y, 3, Zh - 6, Mit(Glut), nullptr); ++E;
+		const FSlateBrush* Br = DingBild(Z.Bild); if (Br) Kasten(x + 36, Y + 3, 54, 54, Mit(FLinearColor::White, Z.bGeht ? 1 : .8f), Br); const FLinearColor F = !Z.bGeht ? FLinearColor(.36f, .34f, .32f) : bW ? FLinearColor(1, .82f, .54f) : FLinearColor(.72f, .68f, .60f);
+		Schreib(Z.Text, x + (Br ? 106 : 46), Y + 15, false, 20, Mit(F), 0); Schreib(Z.Wert, x + w - 42, Y + 17, false, 17, Mit(Z.bGeht ? F : FLinearColor(.55f, .20f, .13f)), 1);
+	}
+	if (Q.Zeilen.IsValidIndex(Q.Wahl)) Absatz(Q.Zeilen[Q.Wahl].Info, x + 40, y + 184 + N * Zh, w - 80, 16.5f, Mit(FLinearColor(.74f, .69f, .58f)), 28);
+	Schreib(M.bController ? TEXT("[A] Wählen    [B] Zurück") : TEXT("[Enter] Wählen    [Esc] Zurück"), x + w - 40, y + h - 36, false, 14, Mit(FLinearColor(.50f, .45f, .36f)), 1);
 }
 
 int32 SWRAnzeige::PunktUnterMaus() const
@@ -53,7 +81,7 @@ int32 SWRAnzeige::OnPaint(const FPaintArgs&, const FGeometry& G, const FSlateRec
 		F.A = A; Kasten(X, Y, b, h, F, &Zierrat.Fuellung); if (b > 3 && b < w - 1) { ++E; Kasten(X + b - 2, Y, 2, h, FLinearColor(F.R * 1.6f + .10f, F.G * 1.6f + .10f, F.B * 1.6f + .10f, .85f * A)); --E; }
 	};
 
-	const EAblauf Ab = M->Ablauf; const bool bSpiel = Ab == EAblauf::Gruft || Ab == EAblauf::Kampf || ((Ab == EAblauf::Hub || Ab == EAblauf::Mauer) && M->SZ != ESp::Auf && M->SZ != ESp::Film) || (Ab == EAblauf::Auftritt && M->SZ != ESp::Film); static float An = 0; An = FMath::FInterpTo(An, bSpiel ? 1.f : 0.f, FMath::Min(float(FSlateApplication::Get().GetDeltaTime()), .1f), 5); const float A = An * (1 - M->InventarSicht()); ++E;
+	const EAblauf Ab = M->Ablauf; const bool bSpiel = Ab == EAblauf::Gruft || Ab == EAblauf::Kampf || ((Ab == EAblauf::Hub || Ab == EAblauf::Mauer) && M->SZ != ESp::Auf && M->SZ != ESp::Film) || (Ab == EAblauf::Auftritt && M->SZ != ESp::Film); static float An = 0; An = FMath::FInterpTo(An, bSpiel && !M->MenueOffen() ? 1.f : 0.f, FMath::Min(float(FSlateApplication::Get().GetDeltaTime()), .1f), 5); const float A = An * (1 - M->InventarSicht()); ++E;
 	if (M->TrefferRot > 0) for (int32 i = 0; i < 14; ++i) // weicher roter Rand
 	{
 		const float d = 12, r = M->TrefferRot * .30f * FMath::Square(1 - i / 14.f), o = i * d; const FLinearColor F(.35f, 0, 0, r); Kasten(o, o, B - 2 * o, d, F); Kasten(o, 1080 - o - d, B - 2 * o, d, F); Kasten(o, o + d, d, 1080 - 2 * (o + d), F); Kasten(B - o - d, o + d, d, 1080 - 2 * (o + d), F);
@@ -105,13 +133,19 @@ int32 SWRAnzeige::OnPaint(const FPaintArgs&, const FGeometry& G, const FSlateRec
 	++E;
 	auto Weich = [](float a, float b, float x) { return FMath::SmoothStep(a, b, x); };
 	if (!M->Ortsname.IsEmpty() && M->OrtUhr > 0 && M->OrtUhr < 6) { const float a = Weich(0, 1.2f, M->OrtUhr) * (1 - Weich(4.4f, 6, M->OrtUhr)); const FSlateFontInfo F = Schrift(true, 40, 180); const float w = Mess->Measure(M->Ortsname, F).X / S; Schreib(M->Ortsname, B / 2, 300, F, FLinearColor(.80f, .76f, .68f, a), .5f); Kasten(B / 2 - w / 2 * a, 368, w * a, 1.5f, FLinearColor(Gold.R, Gold.G, Gold.B, a)); Raute(B / 2, 369, 9, FLinearColor(Gold.R, Gold.G, Gold.B, a)); }
-	if (!M->Hinweis.IsEmpty() && !M->bPause) { const FSlateFontInfo F = Schrift(false, 21); const float w = Mess->Measure(M->Hinweis, F).X / S; Kasten(B / 2 - w / 2 - 34, 786, w + 68, 50, FLinearColor(0, 0, 0, .62f)); Kasten(B / 2 - w / 2 - 34, 786, w + 68, 1.5f, Gold * .8f); Kasten(B / 2 - w / 2 - 34, 834.5f, w + 68, 1.5f, Gold * .8f); Schreib(M->Hinweis, B / 2, 795, F, Hell, .5f); }
+	if (!M->Hinweis.IsEmpty() && !M->bPause && !M->MenueOffen()) { const FSlateFontInfo F = Schrift(false, 21); const float w = Mess->Measure(M->Hinweis, F).X / S; Kasten(B / 2 - w / 2 - 34, 786, w + 68, 50, FLinearColor(0, 0, 0, .62f)); Kasten(B / 2 - w / 2 - 34, 786, w + 68, 1.5f, Gold * .8f); Kasten(B / 2 - w / 2 - 34, 834.5f, w + 68, 1.5f, Gold * .8f); Schreib(M->Hinweis, B / 2, 795, F, Hell, .5f); }
 	if (!M->Satz.IsEmpty() && !M->bPause) Schreib(FString::Printf(TEXT("„%s“"), *M->Satz), B / 2, 838, Schrift(false, 24), FLinearColor(1, .80f, .52f, Weich(0, .25f, M->SatzUhr) * (1 - Weich(M->SatzDauer - .5f, M->SatzDauer, M->SatzUhr))), .5f);
-	if (!M->Meldung.IsEmpty() && M->MeldungUhr < 5 && !M->bPause) Schreib(M->Meldung, B / 2, 730, Schrift(false, 19), FLinearColor(.80f, .72f, .56f, Weich(0, .4f, M->MeldungUhr) * (1 - Weich(4, 5, M->MeldungUhr))), .5f);
+	if (!M->Meldung.IsEmpty() && M->MeldungUhr < 5 && !M->bPause && !M->MenueOffen()) Schreib(M->Meldung, B / 2, 730, Schrift(false, 19), FLinearColor(.80f, .72f, .56f, Weich(0, .4f, M->MeldungUhr) * (1 - Weich(4, 5, M->MeldungUhr))), .5f);
 
 	if (Ab == EAblauf::Nebel && M->Weissblende_ > 0) Kasten(0, 0, B, 1080, FLinearColor(.27f, .27f, .28f, M->Weissblende_ * .8f));
 	if (M->RauchDecke > 0) Kasten(0, 0, B, 1080, FLinearColor(.17f, .185f, .115f, M->RauchDecke * .92f));
-	if (M->FundUhr < 5.5f && M->Fund > 0) { const float a = Weich(0, .5f, M->FundUhr) * (1 - Weich(4.6f, 5.5f, M->FundUhr)), x = B / 2 - 250; Kasten(x, 600, 500, 92, FLinearColor(0, 0, 0, .66f * a)); Kasten(x, 600, 500, 1.5f, FLinearColor(Gold.R, Gold.G, Gold.B, a)); Kasten(x, 690.5f, 500, 1.5f, FLinearColor(Gold.R, Gold.G, Gold.B, a)); Raute(x + 56, 646, 30, FLinearColor(.24f, .32f, .46f, a)); Raute(x + 56, 646, 15, FLinearColor(.75f, .86f, 1, a)); Schreib(TEXT("Große Scherbe"), x + 108, 612, Schrift(false, 23), FLinearColor(.90f, .84f, .70f, a)); Schreib(TEXT("Material zum Schmieden von Waffen"), x + 108, 650, Schrift(false, 14), FLinearColor(.60f, .56f, .48f, a)); Schreib(FString::Printf(TEXT("× %d"), M->Fund), x + 472, 624, Schrift(false, 26), FLinearColor(.95f, .88f, .72f, a), 1); }
+	if (M->FundUhr < 5.5f && M->Fund > 0) // was er gerade bekommen hat; wichtige Dinge leuchten golden
+	{
+		const FWRDing* D = WRKatalog::Finde(M->FundBild); const bool bW = D && D->bWichtig; const float a = Weich(0, .5f, M->FundUhr) * (1 - Weich(4.6f, 5.5f, M->FundUhr)), w = 580, x = B / 2 - w / 2, y = 580; const FLinearColor R = bW ? FLinearColor(1, .60f, .20f, a) : FLinearColor(Gold.R, Gold.G, Gold.B, a);
+		Kasten(x, y, w, 104, FLinearColor(0, 0, 0, .72f * a)); Kasten(x, y, w, bW ? 2.5f : 1.5f, R); Kasten(x, y + 104 - (bW ? 2.5f : 1.5f), w, bW ? 2.5f : 1.5f, R); ++E; if (const FSlateBrush* Br = DingBild(M->FundBild)) Kasten(x + 14, y + 8, 88, 88, FLinearColor(1, 1, 1, a), Br);
+		Schreib(M->FundName, x + 122, y + 18, Schrift(false, 24), FLinearColor(.90f, .84f, .70f, a)); Schreib(M->FundTyp, x + 122, y + 60, Schrift(false, 15), bW ? FLinearColor(1, .62f, .24f, a) : FLinearColor(.60f, .56f, .48f, a)); if (M->Fund > 1) Schreib(FString::Printf(TEXT("× %d"), M->Fund), x + w - 26, y + 30, Schrift(false, 26), FLinearColor(.95f, .88f, .72f, a), 1);
+	}
+	if (M->MenueOffen() && !M->bPause) { ++E; MaleMenue(*M, B, [&](float X, float Y, float w, float h, FLinearColor F, const FSlateBrush* Br) { Kasten(X, Y, w, h, F, Br); }, [&](const FString& T, float X, float Y, bool bT, float Gr, FLinearColor F, float Aus) { return Schreib(T, X, Y, Schrift(bT, Gr, bT ? 90 : 0), F, Aus); }, [&](const FString& T, float Gr) { return float(Mess->Measure(T, Schrift(false, Gr)).X / S); }, E); }
 	++E; if (M->Schwarz > 0) Kasten(0, 0, B, 1080, FLinearColor(0, 0, 0, M->Schwarz));
 	if (!M->bGeladen) { ++E; const float p = .55f + .25f * FMath::Sin(FPlatformTime::Seconds() * 2.2); Schreib(TEXT("Die Gruft öffnet sich …"), B / 2, 512, Schrift(false, 24), FLinearColor(.62f, .56f, .46f, p), .5f); return E; }
 	++E;

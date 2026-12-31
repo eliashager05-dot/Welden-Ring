@@ -1,6 +1,7 @@
 // Selbsttest: -WRKampf=Ordner -WRBot=sieg|tod|anzeige spielt ohne Eingaben, macht Bilder und schreibt ein Protokoll.
 #include "WRKampfmodus.h"
 #include "WRSpielstand.h"
+#include "WRVolk.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformMemory.h"
 #include "Misc/FileHelper.h"
@@ -24,20 +25,61 @@ void AWRKampfmodus::TestSchritt(float D)
 	Ritter->PruefeGriff(); Koenig->PruefeGriff(); // hier, weil Knochen und Teile des letzten Bildes jetzt beide fertig sind
 	if (BotArt == TEXT("rolle")) { FApp::SetBenchmarking(true); FApp::SetUseFixedTimeStep(true); FApp::SetFixedDeltaTime(1 / 60.); if (S.Leben < 400 && S.Leben > 0) S.Leben = S.LebenMax; if (TestNur >= 0 && Phase >= (TestNur >= 6 ? 2 : 1)) K.Leben = FMath::Max(K.Leben, K.LebenMax * (Phase == 1 ? .9f : .4f)); } // rechnet schneller als echt, niemand stirbt
 	TestUhr += D; FotoUhr += D; const double J = FPlatformTime::Seconds(); if (TestBild > 0 && !bPause && FotoUhr > .35f) BildZeiten.Add(float(J - TestBild)); TestBild = J;
-	static const TCHAR* AN[] = { TEXT("Einblenden"), TEXT("Gruft"), TEXT("Nebel"), TEXT("Auftritt"), TEXT("Kampf"), TEXT("Verloren"), TEXT("Sieg"), TEXT("Schlag"), TEXT("Hof"), TEXT("Flug"), TEXT("Hub"), TEXT("Beten"), TEXT("Reise"), TEXT("Erwachen"), TEXT("Mauer") }; static const TCHAR* KN[] = { TEXT("Schlaf"), TEXT("Erwacht"), TEXT("Frei"), TEXT("Anlauf"), TEXT("Angriff"), TEXT("Zurueck"), TEXT("Bruch"), TEXT("Kritisch"), TEXT("Phase"), TEXT("Tod"), TEXT("Fort") };
+	static const TCHAR* AN[] = { TEXT("Einblenden"), TEXT("Gruft"), TEXT("Nebel"), TEXT("Auftritt"), TEXT("Kampf"), TEXT("Verloren"), TEXT("Sieg"), TEXT("Schlag"), TEXT("Hof"), TEXT("Flug"), TEXT("Hub"), TEXT("Beten"), TEXT("Reise"), TEXT("Erwachen"), TEXT("Mauer"), TEXT("Medaillon") }; static const TCHAR* KN[] = { TEXT("Schlaf"), TEXT("Erwacht"), TEXT("Frei"), TEXT("Anlauf"), TEXT("Angriff"), TEXT("Zurueck"), TEXT("Bruch"), TEXT("Kritisch"), TEXT("Phase"), TEXT("Tod"), TEXT("Fort") };
 	auto Bilder = [this](const TCHAR* Wo) { if (BildZeiten.Num() < 20) return; TArray<float> Z = BildZeiten; Z.Sort(); float Su = 0; for (float z : Z) Su += z; const FPlatformMemoryStats Sp = FPlatformMemory::GetStats(); Protokoll(FString::Printf(TEXT("BILDRATE %s: Mittel %.0f, langsamstes Prozent %.0f, laengstes %.0f ms, Speicher %.0f MB"), Wo, Z.Num() / Su, 1 / Z[Z.Num() * 99 / 100], Z.Last() * 1000, Sp.UsedPhysical / 1048576.)); BildZeiten.Reset(); };
 	if (Ablauf != TestAlt) { Bilder(AN[int32(TestAlt)]); Protokoll(FString::Printf(TEXT("ABLAUF %s | Leben %.0f Koenig %.0f Phase %d Versuch %d"), AN[int32(Ablauf)], S.Leben, K.Leben, Phase, Versuche)); TestAlt = Ablauf; }
 	if (KZ != TestKo) { if (KZ == EKo::Bruch || KZ == EKo::Kritisch || KZ == EKo::Phase || KZ == EKo::Tod || KZ == EKo::Zurueck) Protokoll(FString::Printf(TEXT("KOENIG %s | Leben %.0f"), KN[int32(KZ)], K.Leben)); TestKo = KZ; }
 	if (BotArt == TEXT("mauerbild")) return; if (BotArt.StartsWith(TEXT("mauer"))) { if (BotLauf == 99 || TestUhr > 420 || TestTode >= 2) { if (BotLauf < 100) { BotLauf = 100; Bilder(AN[int32(Ablauf)]); FString T = FString::Printf(TEXT("ENDE Mauer: gefallen %d, Treffer erhalten %d, Tode %d, Stand %d, Seelen %d, Scherben im Inventar %d | Treffer je Angriff:"), TestGefallen, TestTreffer, TestTode, Stand->MauerStand, Stand->Aschenseelen, Stand->Inv.Zahl(TEXT("GrosseScherbe"))); for (const auto& P : TestAngriffe) T += FString::Printf(TEXT(" %d:%d"), P.Key, P.Value.Y); Protokoll(T); FPlatformMisc::RequestExit(false); } return; } }
-	const float Takt = Ablauf == EAblauf::Mauer ? 2.4f : Ablauf == EAblauf::Beten || Ablauf == EAblauf::Erwachen ? 1.f : Ablauf == EAblauf::Kampf ? (TestNur >= 0 && Phase == 2 ? .45f : 2.7f) : Ablauf == EAblauf::Gruft ? 2.f : bRegie ? .42f : 1.05f; if (FotoUhr > Takt && FotoNr < 150) { FotoUhr = 0; Foto(FString(AN[int32(Ablauf)]) + (Ablauf == EAblauf::Kampf ? TEXT("_") + FString(KN[int32(KZ)]) + (Angriff >= 0 ? FString::FromInt(Angriff) : FString()) : FString())); }
-	const bool bEnde = (BotArt.StartsWith(TEXT("inventar")) && KrautUhr > 0 && KrautUhr < 43.5f) || (Ablauf == EAblauf::Hub && AblaufUhr > (BotArt == TEXT("hub") ? 62 : BotArt.StartsWith(TEXT("inventar")) ? 999 : 13) && (BotArt != TEXT("tod") || TestTode >= 2)) || TestUhr > (BotArt == TEXT("rolle") ? 150 : BotArt == TEXT("tod") ? 190 : TestNur >= 0 ? 75 : 260);
+	const float Takt = Ablauf == EAblauf::Mauer ? 2.4f : Ablauf == EAblauf::Beten || Ablauf == EAblauf::Erwachen ? 1.f : Ablauf == EAblauf::Kampf ? (TestNur >= 0 && Phase == 2 ? .45f : 2.7f) : Ablauf == EAblauf::Gruft ? 2.f : bRegie ? .42f : 1.05f; if (FotoUhr > Takt && FotoNr < 150 && BotArt != TEXT("ringhort")) { FotoUhr = 0; Foto(FString(AN[int32(Ablauf)]) + (Ablauf == EAblauf::Kampf ? TEXT("_") + FString(KN[int32(KZ)]) + (Angriff >= 0 ? FString::FromInt(Angriff) : FString()) : FString())); }
+	const bool bEnde = (BotArt.StartsWith(TEXT("inventar")) && KrautUhr > 0 && KrautUhr < 43.5f) || (Ablauf == EAblauf::Hub && AblaufUhr > (BotArt == TEXT("hub") ? 62 : BotArt.StartsWith(TEXT("inventar")) || BotArt == TEXT("ringhort") ? 999 : 13) && (BotArt != TEXT("tod") || TestTode >= 2)) || TestUhr > (BotArt == TEXT("rolle") ? 150 : BotArt == TEXT("tod") ? 190 : TestNur >= 0 ? 75 : BotArt == TEXT("ringhort") ? 420 : 260) || (BotArt == TEXT("ringhort") && BotLauf == 99);
 	if (bEnde && BotLauf < 100) { BotLauf = 100; Protokoll(FString::Printf(TEXT("GRIFF Abstand zur Hand hoechstens: Ritter %.1f cm, Koenig %.1f cm"), Ritter->GriffWeit, Koenig->GriffWeit)); Bilder(AN[int32(Ablauf)]); FString T = FString::Printf(TEXT("ENDE Tode %d, Treffer erhalten %d, geblockt %d, pariert %d, ausgewichen %d, Gegenschlaege nach Rolle %d/%d, besiegt %d | Angriffe (Zahl/Treffer):"), TestTode, TestTreffer, TestSchlag, TestParade, TestRolle, TestNachTreffer, TestNach, Stand->bKoenigBesiegt); for (const auto& P : TestAngriffe) T += FString::Printf(TEXT(" %d:%d/%d"), P.Key, P.Value.X, P.Value.Y); Protokoll(T); FPlatformMisc::RequestExit(false); }
+}
+
+/** Selbsttest -WRBot=ringhort: die ganze Aufgabe einmal durch. Die langen Wege auf der Mauer ueberspringt er. */
+FWREingabe AWRKampfmodus::RingBot(float D)
+{
+	FWREingabe X; static int32 P = 0, n = 0; static float Uhr = 0, Druck = 0; Uhr += D; Druck -= D; if (Ablauf == EAblauf::Mauer) S.Leben = S.LebenMax; if (P != BotLauf && BotLauf < 99) BotLauf = P;
+	auto Weiter = [&](const TCHAR* Was) { Protokoll(FString::Printf(TEXT("SCHRITT %d %s nach %.1f s, Ort %.0f %.0f %.0f"), P, Was, Uhr, S.P.X, S.P.Y, S.P.Z)); ++P; n = 0; Uhr = 0; Druck = .5f; };
+	auto Hin = [&](const FVector& Z, float Nah = 60) { const FVector d = Z - S.P; if (d.Size2D() < Nah) return true; const float w = FMath::DegreesToRadians(FMath::FindDeltaAngleDegrees(KGier, Winkel(d))); X.Lauf = FVector2D(FMath::Sin(w), FMath::Cos(w)); X.Blick.X = FMath::FindDeltaAngleDegrees(KGier, Winkel(d)) * D * 3; return false; };
+	auto Wege = [&](std::initializer_list<FVector> L) { if (n >= int32(L.size())) return true; if (Hin(*(L.begin() + n))) ++n; if (Uhr > 40) { Protokoll(TEXT("FEHLER Weg klemmt")); BotLauf = 99; } return n >= int32(L.size()); };
+	auto Setze = [&](const FVector& O, const FVector& Blick) { S.P = S.Vorher = O; S.Grund = Welt->Bodenhoehe(O, Ort); S.P.Z = S.Vorher.Z = S.Grund; S.Gier = S.GierVorher = KGier = Winkel(Blick - O); KNick = 2; KFokus = S.P + FVector(0, 0, 150); };
+	auto Durch = [&](const TCHAR* Bild) { if (MenueOffen() && (Menue.Art == EMenue::Rede || Menue.Art == EMenue::Frage)) { if (Druck < 0 && Menue.Uhr > 1.2f) { Foto(Bild); X.bHandeln = true; Druck = 1.3f; } return false; } return Uhr > 1; };
+	const FVector An = (WR::Hub - WR::Maiden).GetSafeNormal2D(), Hv = WR::Haendler + FRotator(0, WR::HaendlerGier, 0).Vector() * 205; const bool bFrei = SZ == ESp::Frei && !MenueOffen(); (void)An;
+	auto Sprich = [&](const FVector& O) { X.Blick.X = FMath::FindDeltaAngleDegrees(KGier, Winkel(O - S.P)) * D * 4; if (Druck < 0 && bFrei) { X.bHandeln = true; Druck = 1; } return MenueOffen(); };
+	switch (P)
+	{
+	case 0: if (Ablauf == EAblauf::Hub && AblaufUhr > 6.8f && SZ == ESp::Frei) { Foto(TEXT("Hub")); Weiter(TEXT("Hub")); } break;
+	case 1: if (Hin(WR::Maiden + FVector(-120, -130, 0), 45) && Sprich(WR::Maiden)) Weiter(TEXT("bei der Maiden")); break;
+	case 2: if (Durch(TEXT("Maiden"))) { Foto(TEXT("MaidenDanach")); Weiter(TEXT("Maiden fertig")); } break;
+	case 3: if (Wege({ WR::Hub + FVector(-1330, -350, 0), WR::Hub + FVector(-1330, -900, 0), Hv }) && Sprich(WR::Haendler)) Weiter(TEXT("beim Haendler")); break;
+	case 4: if (Durch(TEXT("Haendler"))) { Foto(TEXT("HaendlerDanach")); Weiter(TEXT("Haendler fertig")); } break;
+	case 5: if (Wege({ WR::Hub + FVector(-1330, -900, 0), WR::Hub + FVector(-1360, 60, 0), WR::Hub + FVector(-1290, 900, 0), WR::Schmiede(-480, 0), WR::Schmiede(-120, 0) })) { Foto(TEXT("SchmiedeTuer")); Weiter(TEXT("vor der Schmiede")); } break;
+	case 6: if (Wege({ WR::Schmiede(120, -20), WR::Schmiede(225, 60) })) { X.Blick.X = FMath::FindDeltaAngleDegrees(KGier, Winkel(WR::Schmiede(500, -20) - S.P)) * D * 4; if (Druck < 0 && Uhr < 14) { Foto(TEXT("SchmiedeInnen")); Druck = 1.1f; } if (Uhr > 14) Weiter(TEXT("in der Schmiede")); } break;
+	case 7: if (Wege({ WR::Schmiede(130, 0), WR::Schmiede(-300, 0), WR::Hub + FVector(-1290, 760, 0), WR::HubAltar + FVector(110, 80, 0) }) && Druck < 0 && bFrei) { Stand->Aschenseelen = FMath::Max(Stand->Aschenseelen, 9000); X.bHandeln = true; Druck = 1; } if (SZ == ESp::Rast) Weiter(TEXT("rastet")); break;
+	case 8: if (Druck < 0 && MenueOffen()) { static const int32 T[] = { 1, 1, 1, 2, 2, 1, 3, 3, 3, 1, 4, 4 }; Foto(TEXT("Leuchtfeuer")); const int32 t = n < 12 ? T[n] : 0; ++n; X.bOk = t == 1; X.bRunter = t == 2; X.bHoch = t == 3; X.bWeg = t == 4; Druck = .9f; } if (bFrei && Uhr > 5) { Foto(TEXT("LeuchtfeuerDanach")); Weiter(TEXT("aufgelevelt")); } break;
+	case 9: { const FVector Z = WR::HubStein + (WR::Hub - WR::HubStein).GetSafeNormal() * 175; if (Ablauf != EAblauf::Hub) { Weiter(TEXT("betet")); break; } if (bFrei && Wege({ WR::Hub + FVector(-1330, 300, 0), Z }) && Druck < 0) { X.bHandeln = true; Druck = 1; } break; }
+	case 10: if (Ablauf == EAblauf::Mauer && bFrei && AblaufUhr < D * 1.5f) { KGier = -45; KNick = -30; } if (Ablauf == EAblauf::Mauer && AblaufUhr < .6f) break; if (Ablauf == EAblauf::Mauer && n == 0 && Druck < 0) { Foto(TEXT("KoederWeit")); Druck = .3f; ++n; break; } if (Ablauf == EAblauf::Mauer && bFrei && Hin(WR::KoederOrt + FVector(-115, 70, 0), 45)) { X.Blick.X = FMath::FindDeltaAngleDegrees(KGier, Winkel(WR::KoederOrt - S.P)) * D * 4; X.Blick.Y = (-24 - KNick) * D * 3; if (Uhr > 1 && Druck < 0) { Foto(TEXT("Koeder")); if (++n > 2) X.bHandeln = true; Druck = 1.2f; } } if (Stand->Inv.Zahl(TEXT("Vogelkoeder"))) Weiter(TEXT("Koeder genommen")); break;
+	case 11: if (Uhr > 1.2f && n == 0) { Foto(TEXT("KoederFund")); ++n; Benutze(TEXT("Vogelkoeder")); } if (Uhr > 4) { Protokoll(FString::Printf(TEXT("KOEDER fern vom Raben: noch %d, Rabe %d"), Stand->Inv.Zahl(TEXT("Vogelkoeder")), Stand->Rabe)); Welt->MauerTuer = 1; for (FGegner& G : Gegner) if (FVector::Dist(G.K.P, WR::RabeWild) < 3000) G.Z = EGe::Fort; Setze(FVector(WR::RabeWild.X + 330, WR::RabeWild.Y - 60, WR::Mauer.Z - 400), WR::RabeWild); KNick = 14; Weiter(TEXT("zum Raben gesetzt")); } break;
+	case 12: if (n < 3 && Uhr > 1 + n * 1.1f) { Foto(TEXT("RabeWild")); ++n; } if (n == 3 && Uhr > 5) { ++n; Protokoll(FString::Printf(TEXT("RABE benutzt=%d"), Benutze(TEXT("Vogelkoeder")))); } if (n >= 4 && n < 10 && Uhr > 5.8f + (n - 4) * .7f) { Foto(TEXT("RabeKommt")); ++n; } if (Uhr > 11 && Stand->Rabe == 1) Weiter(TEXT("Rabe da")); break;
+	case 13: if (n == 0) { X.Lauf = FVector2D(0, 1); X.bAusweich = true; ++n; } else if (n < 5 && Uhr > n * .45f) { Foto(TEXT("RabeRolle")); ++n; } if (Uhr > 3.5f) { Foto(TEXT("RabeSchulter")); Setze(WR::MauerAltar[0] + FVector(120, -110, 0), WR::MauerAltar[0]); GegnerNeu(); Weiter(TEXT("zum Leuchtfeuer gesetzt")); } break;
+	case 14: if (SZ == ESp::Rast) { if (MenueOffen() && Druck < 0) { Foto(TEXT("MauerFeuer")); X.bWeg = true; Druck = 1; ++n; } } else if (n == 0 && Uhr > 1.5f && Druck < 0 && bFrei) { Foto(TEXT("MauerFeuer")); X.bHandeln = true; Druck = 1; } else if (n && bFrei) Weiter(TEXT("auf der Mauer gerastet")); break;
+	case 15: case 19: if (!MenueOffen() && bFrei && Druck < 0 && n == 0) { Benutze(TEXT("HomewardMedaillon")); Druck = 1; ++n; } if (MenueOffen() && Druck < 0) { Foto(TEXT("Medaillon")); X.bOk = true; Druck = 1; } if (Ablauf == EAblauf::Medaillon && AblaufUhr > 1.4f) { Foto(TEXT("Medaillon")); Weiter(TEXT("Medaillon")); } break;
+	case 16: if (Ablauf == EAblauf::Hub && (bFrei || MenueOffen()) && AblaufUhr > 6.8f && Wege({ WR::Hub + FVector(-1330, -350, 0), WR::Hub + FVector(-1330, -900, 0), Hv }) && Sprich(WR::Haendler)) Weiter(TEXT("mit Raben beim Haendler")); break;
+	case 17: if (Durch(TEXT("HaendlerRabe")) && MenueOffen()) { if (Druck < 0) { Foto(TEXT("Laden")); if (++n <= 4) X.bOk = true; else X.bWeg = true; Druck = .9f; } } else if (bFrei && Uhr > 6) { Foto(TEXT("HaendlerRabe")); Weiter(TEXT("eingekauft")); } break;
+	case 18:
+		if (!MenueOffen() && !(Stand->Inv.StufeVon(TEXT("Ritterschwert")) > 0)) { if ((bFrei || MenueOffen()) && Wege({ WR::Hub + FVector(-1330, -900, 0), WR::Hub + FVector(-1360, 60, 0), WR::Hub + FVector(-1290, 900, 0), WR::Schmiede(-480, 0), WR::Schmiede(120, -20), WR::Schmiede(225, 60) }) && Sprich(WR::Schmiede(440, 0))) Uhr = 0; break; }
+		if (MenueOffen()) { if (Menue.Art == EMenue::Rede) Durch(TEXT("Schmied")); else if (Druck < 0) { static int32 k = 0; Foto(TEXT("SchmiedLaden")); if (++k <= 3) X.bOk = true; else X.bWeg = true; Druck = 1.5f; } } else if (bFrei) Weiter(TEXT("geschmiedet")); break;
+	case 20: if (Ablauf == EAblauf::Mauer && bFrei && AblaufUhr > 4) { Foto(TEXT("AmLetztenFeuer")); Protokoll(FString::Printf(TEXT("ANKUNFT %.0f cm vom Leuchtfeuer, Rabe %d, Haendler %d, Stufe %d, Seelen %d"), FVector::Dist2D(S.P, WR::MauerAltar[0]), Stand->Rabe, Stand->Haendler, Wert.Stufe, Stand->Aschenseelen)); Weiter(TEXT("fertig")); BotLauf = 99; } break;
+	default: break;
+	}
+	if (Uhr > 60 && BotLauf < 99) { Protokoll(FString::Printf(TEXT("FEHLER Schritt %d haengt"), P)); Foto(TEXT("Haengt")); BotLauf = 99; } return X;
 }
 
 FWREingabe AWRKampfmodus::Bot(float D)
 {
 	FWREingabe X; static float Warte = 0; Warte -= D; if (BotArt == TEXT("anzeige")) return X; // steht still
 	if (BotArt.StartsWith(TEXT("inventar"))) { X.bTasche = AblaufUhr > 7 && AblaufUhr - D <= 7 && BotLauf == 0; return X; } // siehe BotInventar
+	if (BotArt == TEXT("ringhort")) return RingBot(D);
 	if (BotArt.StartsWith(TEXT("mauer")) && Ablauf != EAblauf::Hub) return MauerBot(D);
 	if (BotArt == TEXT("titel")) { X.bPause = TestUhr >= 2 && TestUhr - D < 2; X.bHoch = TestUhr >= 3 && TestUhr - D < 3; X.bOk = TestUhr >= 4 && TestUhr - D < 4; return X; } // zurueck zum Titelbild
 	if (BotArt == TEXT("pause") && TestUhr < 9.5f) // zuerst das Pausenmenue durchgehen
@@ -48,7 +90,7 @@ FWREingabe AWRKampfmodus::Bot(float D)
 	switch (Ablauf)
 	{
 	case EAblauf::Gruft:
-		if (SZ == ESp::Rast) { X.bHandeln = S.T > 2; break; } if (SZ != ESp::Frei) break;
+		if (SZ == ESp::Rast) { X.bWeg = S.T > 2 && Menue.Uhr > .6f; break; } if (SZ != ESp::Frei) break;
 		if (Stand->Rasten == 0 && Versuche == 0) { if (FVector::Dist2D(S.P, WR::Altar) > 170) Hin(WR::Altar); else if (Warte < 0) { X.bHandeln = true; Warte = 1; } break; }
 		if (AblaufUhr > 6 && AblaufUhr < 6 + D * 1.5f) X.bLeicht = true; if (S.P.X < WR::GruftX - 300) { Hin(FVector(WR::GruftX - 200, FMath::Sin(S.P.X / 300) * 60, 0)); X.bSprint = S.P.X > 1800 && S.P.X < 3600; X.Blick.X = FMath::FindDeltaAngleDegrees(KGier, FMath::Sin(AblaufUhr * .9f) * 14) * D * 2; } else if (Warte < 0) { X.bHandeln = true; Warte = 1; } break;
 	case EAblauf::Kampf:

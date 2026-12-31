@@ -23,6 +23,8 @@ public:
 	void Asche(const FVector& Ort, float Weite, int32 Zahl);
 	/** Dichter, graugruener bis gelblicher Rauch, der vom Boden aufsteigt */
 	void Rauch(const FVector& Ort, float Weite, int32 Zahl);
+	/** Kurzer heller Dampfstoss, zum Beispiel wenn heisses Eisen ins Wasser taucht */
+	void Dampf(const FVector& Ort, float Weite, int32 Zahl);
 	void Flamme(const FVector& Ort, const FVector& Fahrt, float Groesse);
 	void Blitz(const FVector& Ort, const FLinearColor& Farbe, float Staerke, float Dauer);
 	void Fleck(const FVector& Ort, float Groesse, bool bBrand);

@@ -15,7 +15,7 @@ float AWRKampfmodus::InventarSicht() const { return Inventar ? Inventar->Sichtba
 bool AWRKampfmodus::SchildDa() const { return !OhneHand() && Ritter && Ritter->bSchild; }
 bool AWRKampfmodus::InventarErlaubt() const
 {
-	return bGeladen && !bPause && !bRegie && SZ != ESp::Tod && SZ != ESp::Nebel && SZ != ESp::Film && SZ != ESp::Kritisch && Ablauf != EAblauf::Einblenden && Ablauf != EAblauf::Nebel && Ablauf != EAblauf::Auftritt && Ablauf != EAblauf::Verloren && Ablauf != EAblauf::Sieg;
+	return bGeladen && !bPause && !MenueOffen() && Ablauf != EAblauf::Medaillon && !bRegie && SZ != ESp::Tod && SZ != ESp::Nebel && SZ != ESp::Film && SZ != ESp::Kritisch && Ablauf != EAblauf::Einblenden && Ablauf != EAblauf::Nebel && Ablauf != EAblauf::Auftritt && Ablauf != EAblauf::Verloren && Ablauf != EAblauf::Sieg;
 }
 
 void AWRKampfmodus::InventarBaue()
@@ -26,6 +26,7 @@ void AWRKampfmodus::InventarBaue()
 		for (const FWRDing& D : WRKatalog::Alle()) if (!I.Finde(D.Id)) I.Gib(D.Id, D.Hoechstens > 1 ? 7 : 1);
 		I.LegeAn(EWRPlatz::Rechts2, TEXT("GrossschwertDesEidlosen")); I.LegeAn(EWRPlatz::Modul1, TEXT("Kettenhaken")); I.LegeAn(EWRPlatz::Modul2, TEXT("Glutspeier")); I.LegeAn(EWRPlatz::Talisman1, TEXT("BandDerWaechterin")); I.LegeAn(EWRPlatz::Talisman2, TEXT("Drachenzahn"));
 	}
+	if (UWRSpielstand::bTest && (BotArt.StartsWith(TEXT("mauer")) || FParse::Param(FCommandLine::Get(), TEXT("WRProbe")))) { Stand->bMaiden = Stand->Inv.bProthese = true; }
 	if (BotArt == TEXT("gross")) { FWRInventar& I = Stand->Inv; I.Bereite(true, true); I.LegeAn(EWRPlatz::Rechts2, TEXT("GrossschwertDesEidlosen")); I.Rechts = 1; I.LegeAb(EWRPlatz::Kopf); } // Selbsttest: Kampf mit dem Grossschwert und ohne Helm
 	Wert = Stand->Inv.Werte(); AusdauerMax = Wert.Ausdauer; ManaMax = Wert.Mana;
 	FWRWirt W; TWeakObjectPtr<AWRKampfmodus> M(this);
@@ -56,7 +57,7 @@ bool AWRKampfmodus::Benutze(FName Id)
 }
 void AWRKampfmodus::Wirke(FName Id)
 {
-	if (Id == TEXT("Flasche")) { --Flaschen; HeilRest = 450; return; } if (!Stand->Inv.Nimm(Id)) return;
+	if (Id == TEXT("Flasche")) { --Flaschen; HeilRest = 450; return; } if (Id == TEXT("HomewardMedaillon") || (Id == TEXT("Vogelkoeder") && !KoederWirkt())) return; if (!Stand->Inv.Nimm(Id)) return;
 	if (Id == TEXT("BlasseTraene")) Mana = FMath::Min(ManaMax, Mana + 60); else if (Id == TEXT("Aschenkraut")) { KrautUhr = 45; Meldung = TEXT("Dein Atem wird ruhig."); MeldungUhr = 0; } else if (Id == TEXT("Seelensplitter")) { Stand->Aschenseelen += 200; Meldung = TEXT("200 Aschenseelen kehren zu dir."); MeldungUhr = 0; }
 	AusruestungAnwenden(); Speichere();
 }

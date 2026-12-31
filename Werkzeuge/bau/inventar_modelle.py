@@ -32,6 +32,22 @@ def GrosseScherbe():
     L = [kristall(.30, .082, 7, 3).schieb(0, 0, -.13), kristall(.17, .05, 6, 8).rot('y', 38).schieb(.03, .01, -.10), kristall(.13, .042, 6, 12).rot('y', -44).schieb(-.03, -.01, -.10), kristall(.08, .03, 5, 21).rot('y', 74).schieb(.04, -.02, -.11)]
     return summe(L).rot('y', 14)
 @ding
+def KleineScherbe():
+    """zwei Splitter, matter und schmaler als die grosse Scherbe"""
+    return summe([kristall(.17, .040, 6, 4).rot('y', 24).schieb(-.02, 0, -.05), kristall(.10, .028, 5, 9).rot('y', -52).schieb(.045, -.02, -.07), kristall(.05, .017, 5, 13).rot('y', 80).schieb(-.07, -.03, -.075)])
+@ding
+def Vogelkoeder():
+    import ringvolk as V; N = V.koeder(); U = {V.LEDER: LEDER, V.KNOCHEN: KNOCHEN, V.STOFF: STOFF, V.GLUT: RUBIN, V.GOLD: GOLD, V.SILBER: METALL, V.HAAR: EISEN}; N.M = np.array([U.get(int(m), LEDER) for m in N.M]); return N
+@ding
+def HomewardMedaillon():
+    """Schwere Muenze an der Kette: ein Schwert steckt im Feuer, darum der Ring des Horts"""
+    L = [scheibe(.100, .014, 72, GOLD), reif(.094, .0075, GOLD, 96), reif(.072, .0028, GOLD, 80)]; z0 = .0085
+    for i in range(24): a = i * pi / 12; L.append(rohr([(cos(a) * .0775, sin(a) * .0775, z0), (cos(a) * .0865, sin(a) * .0865, z0)], .0022, 6, METALL if i % 6 else GLUT))
+    L += [rohr([(0, -.036, z0), (0, .012, z0 + .002), (0, .052, z0)], .0050, 8, METALL, skal=[.3, 1, .8]), rohr([(-.021, .026, z0 + .002), (.021, .026, z0 + .002)], .0036, 8, METALL), kugel(.0060, 12, METALL).schieb(0, .056, z0)]
+    for v, h, b in ((-1, .046, .036), (1, .046, .036), (-1, .028, .054), (1, .028, .054), (-1, .060, .017), (1, .060, .017)): t = np.linspace(0, 1, 14); L.append(rohr(np.c_[v * (b * np.sin(t * 2.2) * (1 - .35 * t)), -.050 + h * t, np.full(14, z0)], .0050, 8, GLUT, skal=np.sin(np.linspace(.5, pi - .05, 14))))
+    L.append(reif(.015, .0042, GOLD, 32).schieb(0, .115, 0)); N = summe(L).rot('x', 90 - 14).rot('z', 16); K = [kette((-.004, .02, .118), (-.135, .05, .205), .017, METALL, .02), kette((.004, .02, .118), (.135, .06, .205), .017, METALL, .02)]
+    return summe([N] + [k if isinstance(k, Netz) else summe(k) for k in K])
+@ding
 def Aschenkraut():
     z = np.random.default_rng(5); L = []
     for i in range(9):

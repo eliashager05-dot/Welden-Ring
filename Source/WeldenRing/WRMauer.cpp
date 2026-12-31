@@ -84,7 +84,7 @@ void AWRWelt::BaueMauer()
 	for (int32 s = -1; s <= 1; s += 2) MTuer.Add(Einzeln(TEXT("Mauer_Tuer"), Me(6.0f, s * 1.7f, 0), s < 0 ? 90 : -90)); MTuerKasten = Sperr(5.85f, -1.7f, 6.15f, 1.7f, 0);
 
 	// ---- Aussichtsplattform: von hier sieht man die ganze Burg ----
-	Platz(14, 0, 0, { 3, 6, 9 }, { 11, 0, 1 }); S(TEXT("Aschealtar"), MauerAltar[0], 40); Steht(MauerAltar[0].X / 100 - Mauer.X / 100, MauerAltar[0].Y / 100 - Mauer.Y / 100, .62f, 0); { const FVector O = MauerAltar[0]; Licht(O + FVector(0, 0, 120), FLinearColor(1, .36f, .10f), 40, 800, true, 14); Flamme(O + FVector(0, 0, 78), 34, false); Feuer.Add(O); }
+	Platz(14, 0, 0, { 3, 6, 9 }, { 11, 0, 1 }); Leuchtfeuer(MauerAltar[0], 40, 26, 800); Steht(MauerAltar[0].X / 100 - Mauer.X / 100, MauerAltar[0].Y / 100 - Mauer.Y / 100, .62f, 0);
 	T(TEXT("Mauer_Fahne"), 9.2f, -5.2f, 0, 200); T(TEXT("Mauer_Fahne"), 18.6f, 5.4f, 0, 170); Steht(18.6f, 5.4f, .3f, 0); T(TEXT("Mauer_Strauch"), 18.8f, -4.6f, 0, 40); T(TEXT("Mauer_Strauch"), 9.3f, 5.8f, 0, 130);
 
 	// ---- Linke Treppe und erster Wehrgang ----
@@ -109,7 +109,7 @@ void AWRWelt::BaueMauer()
 
 	// ---- Zweiter Eckturm mit Rastpunkt, dahinter die Halle ----
 	Platz(76.92f, -70.92f, -4, { 6, 0, 3 }, { 10, 11 }); T(TEXT("Mauer_Spitzturm"), 76.92f, -84.6f, -4); T(TEXT("Mauer_Spitzturm"), 76.92f, -84.6f, -13); Turm(76.92f, -84.6f, 5, -18, 18);
-	{ const FVector O = MauerAltar[1], Q = (O - Mauer) / 100; S(TEXT("Aschealtar"), O, 200); Steht(Q.X, Q.Y, .62f, -4); Licht(O + FVector(0, 0, 120), FLinearColor(1, .36f, .10f), 40, 800, true, 14); Flamme(O + FVector(0, 0, 78), 34, false); Feuer.Add(O); }
+	{ const FVector O = MauerAltar[1], Q = (O - Mauer) / 100; Leuchtfeuer(O, 200, 26, 800); Steht(Q.X, Q.Y, .62f, -4); }
 	{
 		constexpr float X0 = 84.38f, X1 = 108.38f, Y0 = -76.92f, Y1 = -64.92f, H = -4; Platten(X0, Y0, X1, Y1, H); Weg(X0 + 1, Y0 + .9f, X1 - .9f, Y1 - .9f, H); Weg(82, -72.1f, 87, -69.7f, H);
 		Kante(TEXT("Mauer_Innen_Fenster"), X0, Y0, X1, Y0, H); Kante(TEXT("Mauer_Innen_Fenster"), X1, Y1, X0, Y1, H); Kante(TEXT("Mauer_Innen_Fenster"), X1, Y0, X1, Y1, H); T(TEXT("Mauer_Tor"), X0, -74.92f, H, 90); T(TEXT("Mauer_Innen"), X0, Y0, H, 90, FVector(.5f, 1, 1)); T(TEXT("Mauer_Innen"), X0, -66.92f, H, 90, FVector(.5f, 1, 1));
