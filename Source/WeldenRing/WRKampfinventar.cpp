@@ -11,6 +11,7 @@
 #include "Misc/CommandLine.h"
 
 bool AWRKampfmodus::InventarOffen() const { return Inventar && Inventar->Offen(); }
+float AWRKampfmodus::InventarSicht() const { return Inventar ? Inventar->Sichtbar() : 0; }
 bool AWRKampfmodus::SchildDa() const { return !OhneHand() && Ritter && Ritter->bSchild; }
 bool AWRKampfmodus::InventarErlaubt() const
 {
@@ -19,7 +20,7 @@ bool AWRKampfmodus::InventarErlaubt() const
 
 void AWRKampfmodus::InventarBaue()
 {
-	if (FParse::Param(FCommandLine::Get(), TEXT("WRProbe")) && Slot.IsEmpty()) // zum Ansehen: alles im Gepaeck, nur ohne Spielstand
+	if (FParse::Param(FCommandLine::Get(), TEXT("WRProbe")) && UWRSpielstand::bTest) // zum Ansehen: alles im Gepaeck, nur im Testlauf
 	{
 		FWRInventar& I = Stand->Inv; I.Bereite(true, true); Stand->Aschenseelen = 12480; Stand->bHandVerloren = BotArt != TEXT("inventarhand"); I.bProthese = true;
 		for (const FWRDing& D : WRKatalog::Alle()) if (!I.Finde(D.Id)) I.Gib(D.Id, D.Hoechstens > 1 ? 7 : 1);
@@ -101,7 +102,7 @@ FWRInventarEingabe AWRKampfmodus::BotInventar(float D)
 {
 	FWRInventarEingabe X; static float Uhr = 0; static int32 N = 0; Uhr += D; if (Uhr < .8f) return X; Uhr = 0;
 	// Je Schritt ein Buchstabe: h r l e Richtungen (hoch, runter, links, rechts), o Ok, z zurueck, s Seite, k Reiter, a ablegen, b betrachten, n ordnen, f filtern, w wegwerfen, c Controllerhinweise, P Bild
-	static const FString Plan = TEXT("P" "eP" "oP" "z" "hrrP" "oPrPoP" "rP" "oPz" "eeeP" "rP" "l" "sP" "rP" "bPz" "kP" "rP" "aPoP" "kkP" "kP" "rP" "nnnP" "nnn" "kP" "kP" "bPwwPz" "kkP" "rPoP" "fPff" "cP" "sP" "rrrP" "s" "P" "x");
+	static const FString Plan = TEXT("P" "eP" "oP" "z" "hrrP" "oPrPoP" "rP" "oPz" "eeeP" "rP" "l" "sP" "rP" "bPz" "kP" "rP" "aPoP" "kkP" "kP" "rP" "nnnP" "nnn" "kP" "bPwwPz" "kP" "kkP" "rPoP" "fPff" "cP" "sP" "rrrP" "s" "P" "x");
 	if (N >= Plan.Len()) return X; const TCHAR c = Plan[N++];
 	switch (c)
 	{

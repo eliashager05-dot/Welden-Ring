@@ -9,7 +9,7 @@
 #include "Styling/CoreStyle.h"
 
 // Farben (linear). Gold nur fuer Auswahl und Ueberschriften, Gruen und Rot nur fuer besser und schlechter
-static const FLinearColor Hell(.80f, .77f, .69f), Matt(.40f, .385f, .345f), Leise(.20f, .19f, .17f), Gold(.60f, .46f, .24f), GoldHell(1.f, .83f, .52f), Glut(.62f, .23f, .045f), Besser(.20f, .60f, .20f), Schlechter(.80f, .13f, .08f);
+static const FLinearColor Hell(.80f, .77f, .69f), Matt(.40f, .385f, .345f), Leise(.20f, .19f, .17f), Gold(.60f, .46f, .24f), GoldHell(1.f, .83f, .52f), Glut(.30f, .075f, .018f), Besser(.20f, .60f, .20f), Schlechter(.80f, .13f, .08f);
 static constexpr float RechtsX = 1190, RechtsB = 622, Oben = 168, Unten = 876; // Tafel mit den Einzelheiten
 static constexpr float ZeileH = 88, PlatzG = 100, PlatzT = 118;
 static const TCHAR* const SortName[] = { TEXT("Grundordnung"), TEXT("Name"), TEXT("Art"), TEXT("Gewicht"), TEXT("Angriffskraft"), TEXT("Zuletzt gefunden") };
@@ -26,8 +26,8 @@ static FVector2f Ort(EWRPlatz P)
 {
 	const int32 i = int32(P); auto In = [i](EWRPlatz A) { return float(i - int32(A)); };
 	if (P <= EWRPlatz::Rechts2) return { 112 + In(EWRPlatz::Rechts1) * PlatzT, 202 }; if (P <= EWRPlatz::Links2) return { 468 + In(EWRPlatz::Links1) * PlatzT, 202 };
-	if (P <= EWRPlatz::Modul3) return { 112 + In(EWRPlatz::Modul1) * 132, 384 }; if (P <= EWRPlatz::Beine) return { 112 + In(EWRPlatz::Kopf) * PlatzT, 572 };
-	if (P <= EWRPlatz::Talisman4) return { 640 + In(EWRPlatz::Talisman1) * PlatzT, 572 }; if (P <= EWRPlatz::Schnell5) return { 112 + In(EWRPlatz::Schnell1) * PlatzT, 750 };
+	if (P <= EWRPlatz::Modul3) return { 112 + In(EWRPlatz::Modul1) * 132, 384 }; if (P <= EWRPlatz::Beine) return { 112 + In(EWRPlatz::Kopf) * PlatzT, 564 };
+	if (P <= EWRPlatz::Talisman4) return { 640 + In(EWRPlatz::Talisman1) * PlatzT, 564 }; if (P <= EWRPlatz::Schnell5) return { 112 + In(EWRPlatz::Schnell1) * PlatzT, 750 };
 	return { 824 + In(EWRPlatz::Zauber1) * PlatzT, 202 };
 }
 static const TCHAR* Schemen(EWRPlatz P) // verblasstes Zeichen im leeren Platz
@@ -229,11 +229,11 @@ void SWRInventar::MaleAusruestung(FMaler& M) const
 	{
 		M.Kopf(WRKatalog::PlatzName(Platz), 112, 166, 600); M.Text(FString(TEXT("Ordnung: ")) + SortName[Sortiert], 1134, 168, M.Schrift(14), Matt, 1); MaleListe(M, 104, 206, 1040, Unten - 210, Liste()); MaleDetail(M, Gewaehlt(), Platz, TEXT("")); return;
 	}
-	M.Kopf(TEXT("Rechte Hand"), 112, 164, 240); M.Kopf(TEXT("Linke Hand"), 468, 164, 240); M.Kopf(TEXT("Zauber"), 824, 164, 240); M.Kopf(TEXT("Armprothese"), 112, 346, 420); M.Kopf(TEXT("Rüstung"), 112, 534, 440); M.Kopf(TEXT("Talismane"), 640, 534, 440); M.Kopf(TEXT("Schnellgegenstände"), 112, 712, 560);
+	M.Kopf(TEXT("Rechte Hand"), 112, 164, 240); M.Kopf(TEXT("Linke Hand"), 468, 164, 240); M.Kopf(TEXT("Zauber"), 824, 164, 240); M.Kopf(TEXT("Armprothese"), 112, 346, 420); M.Kopf(TEXT("Rüstung"), 112, 526, 440); M.Kopf(TEXT("Talismane"), 640, 526, 440); M.Kopf(TEXT("Schnellgegenstände"), 112, 712, 560);
 	// Die Prothese selbst, daneben ihre Module. Eine feine Linie fuehrt vom gewaehlten Platz zu seiner Fassung.
 	const bool bOffenP = Inv.ModuleOffen(); constexpr float AX = 552, AY = 344, AB = 580, AH = 232; M.Bild(TEXT("R_Schein"), AX - 40, AY - 40, AB + 80, AH + 60, FLinearColor(.0f, .0f, .0f, .55f));
 	M.Bild(TEXT("Prothese"), AX, AY, AB, AH, bOffenP ? FLinearColor(.86f, .84f, .80f) : FLinearColor(.028f, .026f, .025f, .85f));
-	if (!bOffenP) { M.Bild(TEXT("Schloss"), AX + AB / 2 - 30, AY + AH / 2 - 36, 60, 60, FLinearColor(.75f, .72f, .66f)); M.Text(TEXT("Noch fehlt der Arm, der sie trägt"), AX + AB / 2, AY + AH - 60, M.Schrift(15, true), Matt, .5f); }
+	if (!bOffenP) { M.Bild(TEXT("Schloss"), AX + AB / 2 - 30, AY + AH / 2 - 36, 60, 60, FLinearColor(.75f, .72f, .66f)); M.Text(TEXT("Noch fehlt der Arm, der sie trägt"), AX + AB / 2, AY + AH - 66, M.Schrift(15, true), Matt, .5f); }
 	else for (int32 i = 0; i < 3; ++i) if (int32(Platz) == int32(EWRPlatz::Modul1) + i || !Inv.Auf(EWRPlatz(int32(EWRPlatz::Modul1) + i)).IsNone())
 	{
 		static const float FX[3] = { .329f, .491f, .597f }, FY[3] = { .553f, .541f, .531f }; const bool bW = int32(Platz) == int32(EWRPlatz::Modul1) + i; const float r = bW ? 56 + 4 * FMath::Sin(FPlatformTime::Seconds() * 3) : 40; M.Bild(TEXT("R_Schein"), AX + AB * FX[i] - r, AY + AH * FY[i] - r, 2 * r, 2 * r, FLinearColor(1, .42f, .08f, bW ? .75f : .35f));
@@ -245,17 +245,17 @@ void SWRInventar::MaleAusruestung(FMaler& M) const
 		{
 			M.Bild(TEXT("R_Schein"), X - 14, Y - 14, PlatzG + 28, PlatzG + 28, FLinearColor(0, 0, 0, .9f)); if (g > 0) M.Bild(TEXT("R_Schein"), X - 26, Y - 26, PlatzG + 52, PlatzG + 52, FLinearColor(1, .45f, .12f, .55f * g)); M.Bild(TEXT("Fassung"), X - 12, Y - 12, PlatzG + 24, PlatzG + 24, FMath::Lerp(FLinearColor(.62f, .60f, .56f), FLinearColor(1.5f, 1.3f, 1.0f), g) * (bZu ? .45f : 1.f) + FLinearColor(0, 0, 0, bZu ? .5f : 0));
 		}
-		else { M.Bild(TEXT("R_Platz"), X, Y, PlatzG, PlatzG, FLinearColor(1.25f, 1.2f, 1.1f, bZu ? .55f : 1)); M.Rand(TEXT("R_Wahl"), X - 5, Y - 5, PlatzG + 10, PlatzG + 10, .5f, FLinearColor(1, 1, 1, g)); }
+		else { M.Kasten(X + 3, Y + 3, PlatzG - 6, PlatzG - 6, FLinearColor(.010f, .009f, .008f, .55f)); M.Kasten(X + 3, Y + 3, PlatzG - 6, PlatzG - 6, FLinearColor(.16f, .13f, .09f, bZu ? .10f : .16f)); M.Bild(TEXT("R_Platz"), X, Y, PlatzG, PlatzG, FLinearColor(2.6f, 2.3f, 1.8f, bZu ? .55f : 1)); M.Rand(TEXT("R_Wahl"), X - 5, Y - 5, PlatzG + 10, PlatzG + 10, .5f, FLinearColor(1, 1, 1, g)); }
 		const float r = m - (bModul ? 14 : 8) + 3 * g;
 		if (bZu) M.Bild(TEXT("Schloss"), X + m - 19, Y + m - 21, 38, 38, FLinearColor(.50f, .48f, .44f, .9f));
 		else if (D) { M.Bild(*D->Id.ToString(), X + m - r + 3, Y + m - r + 4, 2 * r, 2 * r, FLinearColor(0, 0, 0, .6f)); M.Bild(*D->Id.ToString(), X + m - r, Y + m - r, 2 * r, 2 * r); if (D->Hoechstens > 1) { M.Text(FString::FromInt(Inv.Zahl(D->Id)), X + PlatzG - 9, Y + PlatzG - 29, M.Schrift(15), Hell, 1); } }
 		else M.Bild(Schemen(P), X + m - 28, Y + m - 28, 56, 56, FLinearColor(.34f, .32f, .28f, .20f));
 		if (P == Inv.RechterPlatz() || (P == Inv.SchnellPlatz() && D)) { M.Bild(TEXT("R_Schein"), X + 5, Y + 5, 20, 20, FLinearColor(1, .60f, .20f)); } // dieses Stueck fuehrt er gerade
 		if (BlitzNr == i && BlitzUhr < .5f) { const float t = BlitzUhr / .5f, q = PlatzG * (.9f + .8f * t); M.Bild(TEXT("R_Schein"), X + m - q, Y + m - q, 2 * q, 2 * q, FLinearColor(1, .62f, .22f, .75f * FMath::Square(1 - t))); }
-		const FSlateFontInfo F = M.Schrift(12.5f); const FString T = bZu ? FString(TEXT("Versiegelt")) : D ? FString(D->Name) : FString(TEXT("Leer")); M.Absatz(M.Weite(T, F) > 225 ? M.Kuerze(T, 220, F) : T, X + m, Y + PlatzG + (bModul ? 13 : 5), bModul ? 126 : 114, F, D && !bZu ? FMath::Lerp(FLinearColor(.50f, .48f, .43f), Hell, g) : Leise * 1.3f, 16, .5f); M.Feld(X - 6, Y - 6, PlatzG + 12, PlatzG + 12, ETat::Platz, i);
+		const FSlateFontInfo F = M.Schrift(12); const FString T = bZu ? FString(TEXT("Versiegelt")) : D ? FString(D->Name) : FString(TEXT("Leer")); M.Absatz(M.Weite(T, F) > 225 ? M.Kuerze(T, 220, F) : T, X + m, Y + PlatzG + (bModul ? 13 : 5), bModul ? 126 : 108, F, D && !bZu ? FMath::Lerp(FLinearColor(.50f, .48f, .43f), Hell, g) : Leise * 1.3f, 16, .5f); M.Feld(X - 6, Y - 6, PlatzG + 12, PlatzG + 12, ETat::Platz, i);
 	}
 	// Traglast neben den Schnellgegenstaenden
-	const FWRWerte W = Inv.Werte(); constexpr float LX = 760, LY = 712, LB = 372; M.Kopf(TEXT("Traglast"), LX, LY, LB); const float a = W.Last / FMath::Max(1.f, W.LastMax); M.Kasten(LX, LY + 62, LB, 10, FLinearColor(0, 0, 0, .7f)); M.Kasten(LX, LY + 62, LB * FMath::Min(a, 1.f), 10, a <= .3f ? FLinearColor(.28f, .36f, .22f) : a <= .7f ? FLinearColor(.46f, .37f, .20f) : FLinearColor(.50f, .14f, .06f));
+	const FWRWerte W = Inv.Werte(); constexpr float LX = 760, LY = 712, LB = 372; M.Kopf(TEXT("Traglast"), LX, LY, LB); const float a = W.Last / FMath::Max(1.f, W.LastMax); M.Kasten(LX, LY + 62, LB, 10, FLinearColor(0, 0, 0, .7f)); M.Kasten(LX, LY + 62, LB * FMath::Min(a, 1.f), 10, a <= .3f ? FLinearColor(.10f, .15f, .07f) : a <= .7f ? FLinearColor(.24f, .175f, .085f) : FLinearColor(.28f, .05f, .02f));
 	for (const float t : { .3f, .7f }) M.Kasten(LX + LB * t, LY + 58, 1.5f, 18, FLinearColor(.8f, .7f, .5f, .55f)); M.Text(Komma(W.Last) + TEXT(" / ") + Komma(W.LastMax), LX, LY + 82, M.Schrift(16), Hell); M.Text(W.LastName(), LX + LB, LY + 82, M.Schrift(16), W.Ueberladen() ? Schlechter : Hell, 1);
 	M.Text(a <= .3f ? TEXT("Ausdauer erholt sich schneller.") : a <= .7f ? TEXT("Ausdauer erholt sich wie gewohnt.") : a <= 1 ? TEXT("Ausdauer erholt sich langsamer.") : TEXT("Zu schwer: kaum Erholung, kein Rennen."), LX, LY + 112, M.Schrift(14.5f, true), Matt);
 	FString Warum; const bool bZu = Gesperrt(Platz, &Warum); MaleDetail(M, bZu ? NAME_None : Inv.Auf(Platz), EWRPlatz::Zahl, bZu ? Warum : FString(TEXT("Dieser Platz ist leer.")));
@@ -327,7 +327,7 @@ void SWRInventar::MaleDetail(FMaler& M, FName Id, EWRPlatz Vgl, const FString& L
 
 void SWRInventar::MaleBetrachten(FMaler& M, FName Id) const
 {
-	const FWRDing* D = WRKatalog::Finde(Id); if (!D) return; M.Bild(TEXT("R_Schein"), 160, 150, 820, 740, FLinearColor(.30f, .17f, .08f, .50f)); const float g = 560, X = 290, Y = 218 + 5 * FMath::Sin(FPlatformTime::Seconds() * 1.1); M.Bild(TEXT("R_Schein"), X + 60, 720, g - 120, 90, FLinearColor(0, 0, 0, .8f)); M.Bild(*D->Id.ToString(), X, Y, g, g);
+	const FWRDing* D = WRKatalog::Finde(Id); if (!D) return; M.Kasten(76, 156, 1768, 734, FLinearColor(.004f, .0035f, .003f, .62f)); M.Bild(TEXT("R_Schein"), 160, 150, 820, 740, FLinearColor(.30f, .17f, .08f, .50f)); const float g = 560, X = 290, Y = 218 + 5 * FMath::Sin(FPlatformTime::Seconds() * 1.1); M.Bild(TEXT("R_Schein"), X + 60, 720, g - 120, 90, FLinearColor(0, 0, 0, .8f)); M.Bild(*D->Id.ToString(), X, Y, g, g);
 	const float x = 1040, b = 720; float y = 230; M.Text(D->Name, x, y, M.Schrift(36), FLinearColor(1, .93f, .78f)); M.Text(D->Typ, x, y + 58, M.Schrift(18), Gold * 1.3f); M.Bild(TEXT("R_LinieLinks"), x, y + 92, b, 14, FLinearColor(Gold.R, Gold.G, Gold.B, .9f)); y = M.Absatz(D->Text, x, y + 130, b, M.Schrift(23, true), FLinearColor(.72f, .68f, .58f), 35); if (D->Wirkung[0]) { M.Kopf(TEXT("Wirkung"), x, y + 40, b * .6f); M.Absatz(D->Wirkung, x, y + 80, b, M.Schrift(19), Hell, 28); }
 	if (WegUhr > 0) M.Text(TEXT("Noch einmal drücken, um es für immer wegzuwerfen"), x, 820, M.Schrift(18), Schlechter);
 }
@@ -352,7 +352,7 @@ void SWRInventar::MaleFuss(FMaler& M) const
 	if (D && !bGross) { if (bAuswahl) { N = Inv.WerteMit(Platz, Inv.Auf(Platz) == Id ? NAME_None : Id); bV = true; } else if (Seite == ESeite::Inventar && D->Tragbar() && D->Art != EWRArt::Verbrauch && Inv.Wo(Id) == EWRPlatz::Zahl) { const EWRPlatz P = D->Art == EWRArt::Waffe ? Inv.RechterPlatz() : Inv.PlatzFuer(*D, Lage.bLinksFrei); if (P != EWRPlatz::Zahl) { N = Inv.WerteMit(P, Id); bV = true; } } }
 	const float Y = 896, H = 84; auto Feld = [&](float X, float B) { M.Rand(TEXT("R_Tafel"), X, Y, B, H, .32f, FLinearColor(.8f, .78f, .74f, .9f)); }; Feld(96, 470); Feld(576, 380); Feld(966, 420); Feld(1396, 428);
 	auto Balken = [&](float y, float Ist, float Max, float Neu, float B, FLinearColor F) { M.Kasten(116, y, B, 9, FLinearColor(0, 0, 0, .8f)); M.Kasten(116, y, B * FMath::Clamp(Ist / Max, 0.f, 1.f), 9, F); M.Kasten(116, y, B * FMath::Clamp(Ist / Max, 0.f, 1.f), 2, FLinearColor(F.R * 1.8f, F.G * 1.8f, F.B * 1.8f, .8f)); M.Text(FString::Printf(TEXT("%.0f / %.0f"), FMath::Min(Ist, Neu), Neu), 546, y - 7, M.Schrift(13.5f), Neu > Max + .5f ? Besser * 1.3f : Neu < Max - .5f ? Schlechter : Hell, 1); };
-	Balken(Y + 17, Lage.Leben, W.Leben, N.Leben, 320, FLinearColor(.52f, .035f, .025f)); Balken(Y + 38, Lage.Mana, W.Mana, N.Mana, 250, FLinearColor(.05f, .15f, .60f)); Balken(Y + 59, FMath::Min(Lage.Ausdauer, W.Ausdauer), W.Ausdauer, N.Ausdauer, 280, FLinearColor(.09f, .33f, .08f));
+	Balken(Y + 17, Lage.Leben, W.Leben, N.Leben, 320, FLinearColor(.24f, .014f, .011f)); Balken(Y + 38, Lage.Mana, W.Mana, N.Mana, 250, FLinearColor(.022f, .062f, .25f)); Balken(Y + 59, FMath::Min(Lage.Ausdauer, W.Ausdauer), W.Ausdauer, N.Ausdauer, 280, FLinearColor(.036f, .13f, .034f));
 	auto Wert = [&](const TCHAR* T, float X, float B, float y, const FString& Alt, const FString& Neu, int32 Besser_) { M.Text(T, X, y, M.Schrift(15.5f), Matt * 1.25f); if (bV && Besser_) { const FLinearColor F = Besser_ > 0 ? Besser * 1.3f : Schlechter; const float w = M.Text(Neu, X + B, y, M.Schrift(16), F, 1); M.Text(Alt + TEXT("  ›  "), X + B - w, y, M.Schrift(15), Matt, 1); } else M.Text(Alt, X + B, y, M.Schrift(16), Hell, 1); };
 	auto Vgl = [](float A, float B) { return B > A + .05f ? 1 : B < A - .05f ? -1 : 0; }; const int32 r = Inv.Rechts ? 1 : 0; auto Rund = [](float x) { return FString::Printf(TEXT("%.0f"), x); };
 	Wert(TEXT("Stufe"), 596, 340, Y + 13, FString::FromInt(W.Stufe), TEXT(""), 0); Wert(TEXT("Angriffskraft"), 596, 340, Y + 45, Rund(W.Angriff[r]), Rund(N.Angriff[r]), Vgl(W.Angriff[r], N.Angriff[r]));

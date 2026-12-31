@@ -63,6 +63,7 @@ public:
 	bool OhneHand() const;
 	bool SchildDa() const;
 	bool InventarOffen() const;
+	float InventarSicht() const; // 0 zu, 1 ganz da
 	FWRAusruestung Ausruestung() const;
 	bool bController = false; float Weissblende_ = 0; bool bGeladen = false; int32 TestNur = -1; float LadeUhr = 0, LadeRuhe = 0; double LadeAb = 0;
 	void LadeSchritt(float D); void HubBeginn(); float TestMal = 1; bool bTestZweihand = false; // nur im Selbsttest anders als 1
