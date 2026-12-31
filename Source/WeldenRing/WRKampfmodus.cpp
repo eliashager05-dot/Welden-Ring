@@ -395,6 +395,12 @@ void AWRKampfmodus::Sim(float H_)
 
 // ---------------------------------------------------------------- Spieler
 bool AWRKampfmodus::OhneHand() const { return Ritter && Ritter->bHandAb; }
+FWRAusruestung AWRKampfmodus::Ausruestung() const
+{
+	FWRAusruestung A; const FWRInventar& I = Stand->Inv; const FWRDing* W = I.Ding(I.RechterPlatz());
+	if (bTestZweihand || W) A.Haupt = bTestZweihand || W->bZweihand ? &WRDinge::Grossschwert : &WRDinge::Schwert; if (SchildDa() && !bTestZweihand) A.Neben = &WRDinge::Schild;
+	const FName V = I.Auf(I.SchnellPlatz()); A.Verbrauch = V == TEXT("Flasche") ? &WRDinge::Flasche : V == TEXT("Aschenkraut") ? &WRDinge::Kraut : V == TEXT("BlasseTraene") ? &WRDinge::Traene : V == TEXT("Seelensplitter") ? &WRDinge::Splitter : nullptr; A.VerbrauchZahl = V == TEXT("Flasche") ? Flaschen : I.Zahl(V); return A;
+}
 bool AWRKampfmodus::Unverwundbar() const
 {
 	if (SZ == ESp::Rolle) return S.T >= RolleAb && S.T <= RolleBis; if (SZ == ESp::Schritt) return S.T >= .03f && S.T <= .30f;
