@@ -26,6 +26,7 @@ void AWRKampfmodus::InventarBaue()
 		for (const FWRDing& D : WRKatalog::Alle()) if (!I.Finde(D.Id)) I.Gib(D.Id, D.Hoechstens > 1 ? 7 : 1);
 		I.LegeAn(EWRPlatz::Rechts2, TEXT("GrossschwertDesEidlosen")); I.LegeAn(EWRPlatz::Modul1, TEXT("Kettenhaken")); I.LegeAn(EWRPlatz::Modul2, TEXT("Glutspeier")); I.LegeAn(EWRPlatz::Talisman1, TEXT("BandDerWaechterin")); I.LegeAn(EWRPlatz::Talisman2, TEXT("Drachenzahn"));
 	}
+	if (BotArt == TEXT("gross")) { FWRInventar& I = Stand->Inv; I.Bereite(true, true); I.LegeAn(EWRPlatz::Rechts2, TEXT("GrossschwertDesEidlosen")); I.Rechts = 1; I.LegeAb(EWRPlatz::Kopf); } // Selbsttest: Kampf mit dem Grossschwert und ohne Helm
 	Wert = Stand->Inv.Werte(); AusdauerMax = Wert.Ausdauer; ManaMax = Wert.Mana;
 	FWRWirt W; TWeakObjectPtr<AWRKampfmodus> M(this);
 	W.Inv = [M]() -> FWRInventar* { return M.IsValid() && M->Stand ? &M->Stand->Inv : nullptr; };
@@ -101,15 +102,15 @@ FWRInventarEingabe AWRKampfmodus::LiesInventar(float D)
 FWRInventarEingabe AWRKampfmodus::BotInventar(float D)
 {
 	FWRInventarEingabe X; static float Uhr = 0; static int32 N = 0; Uhr += D; if (Uhr < .8f) return X; Uhr = 0;
-	// Je Schritt ein Buchstabe: h r l e Richtungen (hoch, runter, links, rechts), o Ok, z zurueck, s Seite, k Reiter, a ablegen, b betrachten, n ordnen, f filtern, w wegwerfen, c Controllerhinweise, P Bild
-	static const FString Plan = TEXT("P" "eP" "oP" "z" "hrrP" "oPrPoP" "rP" "oPz" "eeeP" "rP" "l" "sP" "rP" "bPz" "kP" "rP" "aPoP" "kkP" "kP" "rP" "nnnP" "nnn" "kP" "bPwwPz" "kP" "kkP" "rPoP" "fPff" "cP" "sP" "rrrP" "s" "P" "x");
+	// Je Schritt ein Buchstabe: h r l e Richtungen (hoch, runter, links, rechts), o Ok, z zurueck, s Seite, k Reiter, a ablegen, b betrachten, n ordnen, f filtern, w wegwerfen, c Controllerhinweise, P Bild. Zuletzt isst er ein Aschenkraut
+	static const FString Plan = TEXT("P" "eP" "oP" "z" "hrrP" "oPrPoP" "rP" "oPz" "eeeP" "rP" "l" "sP" "rP" "bPz" "kP" "rP" "aPoP" "kkP" "kP" "rP" "nnnP" "nnn" "kP" "bPwwPz" "kP" "kkP" "rPoP" "fPff" "cP" "sP" "rrrP" "s" "P" "skkkkkrrP" "o");
 	if (N >= Plan.Len()) return X; const TCHAR c = Plan[N++];
 	switch (c)
 	{
 	case 'h': X.bHoch = true; break; case 'r': X.bRunter = true; break; case 'l': X.bLinks = true; break; case 'e': X.bRechts = true; break; case 'o': X.bOk = true; break; case 'z': X.bZurueck = true; break; case 's': X.Seite = 1; break; case 'k': X.Reiter = 1; break;
 	case 'a': X.bAblegen = true; break; case 'b': X.bBetrachten = true; break; case 'n': X.bSortieren = true; break; case 'f': X.bFiltern = true; break; case 'w': X.bWegwerfen = true; break; case 'c': bController = !bController; break;
 	case 'P': Foto(TEXT("Inventar")); Protokoll(FString::Printf(TEXT("INVENTAR %02d %s | Leben %.0f/%.0f Ausdauer %.0f Last %.1f/%.1f Schaden %.2f Kosten %.2f Waffe %d Schild %d"), FotoNr - 1, *Inventar->Zustand(), S.Leben, S.LebenMax, AusdauerMax, Wert.Last, Wert.LastMax, Wert.SchadenMal, Wert.KostenMal, Ritter->bWaffe, SchildDa())); break;
-	case 'x': X.bZu = true; BotLauf = 1; break; default: break;
+	default: break;
 	}
 	return X;
 }
