@@ -84,7 +84,7 @@ private:
 	// Hohe Mauer: begehbare Flaechen (Art 0 eben, 1 Rampe entlang y, 2 Kreis mit Bis.X als Radius), Hindernisse und dichte Koerper fuer die Kamera, alles in cm ab WR::Mauer
 	void BaueMauer(); void MauerLuft(); float BodenMauer(const FVector& P) const; FVector RausMauer(FVector P, float R, bool* bT) const; float SichtMauer(const FVector& A, const FVector& B) const;
 	struct FBoden { FVector2D Von, Bis; float Z0, Z1; uint8 Art; }; TArray<FBoden> MBoden; struct FSaeule { FVector2D M; float R, Z0, Z1; }; TArray<FSaeule> MRund; TArray<FBox> MDicht; TArray<FKreis> MKreise; TArray<FKasten> MKasten; int32 MTuerKasten = 0, MGitterKasten = 0;
-	UPROPERTY() TObjectPtr<UDirectionalLightComponent> Fuell; float FuellMass = 1; // Himmelslicht der Mauer ohne Schatten, damit die Schattenseiten lesbar bleiben
+	UPROPERTY() TObjectPtr<UDirectionalLightComponent> Fuell[2]; float FuellMass = 1; // Himmelslicht der Mauer ohne Schatten, damit die Schattenseiten lesbar bleiben
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> MTuer; UPROPERTY() TObjectPtr<UStaticMeshComponent> MGitter; UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> HimmelMauer; UPROPERTY() TObjectPtr<UPointLightComponent> RaumLicht;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Wuerfe;
 	UPROPERTY() TArray<TObjectPtr<class USpotLightComponent>> Strahlen; // Lichtschaechte im Ringhort

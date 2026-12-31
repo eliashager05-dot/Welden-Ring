@@ -1,8 +1,8 @@
 #pragma once
 #include "CoreMinimal.h"
 
-/** Bilder der Anzeige. Die Reihenfolge gilt auch fuer die Namen T_Sym_* in WRAnzeige.cpp. */
-enum class EWRBild : uint8 { Schwert, Schild, Flasche, Krone, Grossschwert, Zahl };
+/** Bilder der Anzeige. Die Reihenfolge gilt auch fuer die Namen in WRAnzeige.cpp. */
+enum class EWRBild : uint8 { Schwert, Schild, Flasche, Krone, Grossschwert, Kraut, Traene, Splitter, Zahl };
 
 /** Etwas, das in einem Feld des Ausruestungskreuzes liegen kann. */
 struct FWRGegenstand
@@ -12,7 +12,7 @@ struct FWRGegenstand
 
 namespace WRDinge
 {
-	inline constexpr FWRGegenstand Schwert{ TEXT("Ritterschwert"), EWRBild::Schwert }, Schild{ TEXT("Ritterschild"), EWRBild::Schild }, Flasche{ TEXT("Flasche"), EWRBild::Flasche }, Grossschwert{ TEXT("Das Großschwert des Eidlosen"), EWRBild::Grossschwert, true };
+	inline constexpr FWRGegenstand Schwert{ TEXT("Ritterschwert"), EWRBild::Schwert }, Schild{ TEXT("Ritterschild"), EWRBild::Schild }, Flasche{ TEXT("Flasche"), EWRBild::Flasche }, Grossschwert{ TEXT("Das Großschwert des Eidlosen"), EWRBild::Grossschwert, true }, Kraut{ TEXT("Aschenkraut"), EWRBild::Kraut }, Traene{ TEXT("Blasse Träne"), EWRBild::Traene }, Splitter{ TEXT("Seelensplitter"), EWRBild::Splitter };
 }
 
 /** Was der Ritter gerade traegt: rechts, links, unten, oben. Leere Felder sind nullptr. */

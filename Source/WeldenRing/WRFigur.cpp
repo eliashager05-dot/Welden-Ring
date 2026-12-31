@@ -119,7 +119,7 @@ void AWRFigur::Baue(bool bIstKoenig)
 
 void AWRFigur::BaueGegner(int32 Art)
 {
-	LadeClips(); bKoenig = false; bUmhang = false; Mass = Art == 4 ? 1.42f : Art == 5 ? 1.5f : FMath::FRandRange(.98f, 1.05f);
+	LadeClips(); bKoenig = false; bGegner = true; bUmhang = false; Mass = Art == 4 ? 1.42f : Art == 5 ? 1.5f : FMath::FRandRange(.98f, 1.05f);
 	auto Mat = [](const FString& N) { return LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/WR/Welt/Mat/%s.%s"), *N, *N)); };
 	Koerper->SetSkeletalMesh(LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/WR/Welt/SKM_Koerper.SKM_Koerper"))); Koerper->SetRelativeScale3D(FVector(Mass)); Koerper->SetAnimInstanceClass(UWRAnim::StaticClass()); Koerper->InitAnim(true); Koerper->SetForcedLOD(Art >= 4 ? 2 : 3); for (int32 i = 0; i < Koerper->GetNumMaterials(); ++i) Koerper->SetMaterial(i, Mat(Art >= 4 ? TEXT("MI_K_Koerper") : TEXT("MI_G_Koerper")));
 	auto Teil = [&](const FString& N, const FString& Knochen) -> UStaticMeshComponent*
@@ -194,10 +194,31 @@ void AWRFigur::Zerfall(float W)
 	Koerper->SetVisibility(W < .62f); if (W > .25f) Umhang->SetVisibility(false);
 	if (Schwert) Schwert->SetVisibility(W < .97f);
 }
-void AWRFigur::Zuruecksetzen() { Zerfallen = -1; for (UStaticMeshComponent* T : Teile) if (T && T != Flasche) T->SetVisibility(true); Koerper->SetVisibility(true); Umhang->SetVisibility(bUmhang); bUmhangNeu = true; SpurListe.Reset(); if (Flasche) Flasche->SetVisibility(false); }
+void AWRFigur::Zuruecksetzen() { Zerfallen = -1; for (UStaticMeshComponent* T : Teile) if (T && T != Flasche) T->SetVisibility(true); Kleide(); Koerper->SetVisibility(true); Umhang->SetVisibility(bUmhang); bUmhangNeu = true; SpurListe.Reset(); if (Flasche) Flasche->SetVisibility(false); }
 
-void AWRFigur::SetzeHandAb(bool b) { bHandAb = b; Haltung().bHandAb = b; for (UStaticMeshComponent* T : HandTeile) if (T) T->SetVisibility(!b); if (Stumpf) Stumpf->SetVisibility(b && !bProthese); for (UStaticMeshComponent* T : ProthesenTeile) T->SetVisibility(b && bProthese); }
+void AWRFigur::SetzeHandAb(bool b) { bHandAb = b; Haltung().bHandAb = b; Kleide(); if (Stumpf) Stumpf->SetVisibility(b && !bProthese); for (UStaticMeshComponent* T : ProthesenTeile) T->SetVisibility(b && bProthese); }
 void AWRFigur::SetzeProthese(bool b) { bProthese = b; SetzeHandAb(bHandAb); }
+void AWRFigur::ZeigeSchwert(bool b) { if (Schwert) Schwert->SetVisibility(b && bWaffe); }
+void AWRFigur::Kleide()
+{
+	if (bKoenig || bGegner) return; ZeigeSchwert(true); // Gegner der Mauer tragen immer alles
+	for (UStaticMeshComponent* T : Teile) if (T && T != Schwert && T != Flasche && T != Schild && T->GetStaticMesh())
+	{
+		const FString N = T->GetStaticMesh()->GetName(); auto Hat = [&N](const TCHAR* W) { return N.Contains(W); };
+		const int32 Bit = Hat(TEXT("Helm")) ? 0 : Hat(TEXT("Unterarm")) || Hat(TEXT("Hand")) ? 2 : Hat(TEXT("schenkel")) || Hat(TEXT("Schuh")) ? 3 : 1; T->SetVisibility(!(Ohne >> Bit & 1) && !(bHandAb && HandTeile.Contains(T)));
+	}
+	if (Schild) Schild->SetVisibility(bSchild && !bHandAb);
+}
+void AWRFigur::Trage(const TCHAR* Netzname, bool bMitSchild, uint8 OhneTeile)
+{
+	bWaffe = Netzname != nullptr; bSchild = bMitSchild; Ohne = OhneTeile;
+	if (UStaticMesh* M = Netzname ? LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/WR/Welt/Netze/SM_%s.SM_%s"), Netzname, Netzname)) : nullptr; M && Schwert && Schwert->GetStaticMesh() != M)
+	{
+		Schwert->EmptyOverrideMaterials(); Schwert->SetStaticMesh(M); KlingeBis = M->GetBoundingBox().Max.X; KlingeVon = KlingeBis * .16f; SpurListe.Reset();
+		for (int32 i = 0; i < M->GetStaticMaterials().Num(); ++i) if (M->GetStaticMaterials()[i].MaterialSlotName.ToString().StartsWith(TEXT("Glut"))) if (UMaterialInstanceDynamic* D = Schwert->CreateDynamicMaterialInstance(i)) D->SetScalarParameterValue(TEXT("Glut"), .35f);
+	}
+	Kleide();
+}
 
 void AWRFigur::PruefeGriff() { if (Schwert && ++Posen > 5) GriffWeit = FMath::Max(GriffWeit, float(FVector::Dist(Schwert->GetComponentLocation(), Koerper->GetBoneLocation(TEXT("hand_r")))) / Mass); }
 FVector AWRFigur::Knochen(FName N) const { return Koerper->GetBoneLocation(N); }

@@ -3,10 +3,11 @@
 #include "GameFramework/GameModeBase.h"
 #include "WRAusruestung.h"
 #include "WRFigur.h"
+#include "WRInventarMenue.h"
 #include "WRWelt.h"
 #include "WRKampfmodus.generated.h"
 
-class AWRDrache; class AWREffekte; class AWRTon; class ACameraActor; class UWRSpielstand; class UWREinstellungen; class SWRAnzeige;
+class AWRDrache; class AWREffekte; class AWRTon; class ACameraActor; class UWRSpielstand; class UWREinstellungen; class SWRAnzeige; class SWRInventar;
 
 /** Was der Spieler in diesem Bild will, egal ob von Tastatur, Controller oder Testlauf. */
 struct FWREingabe
@@ -14,7 +15,7 @@ struct FWREingabe
 	FVector2D Lauf = FVector2D::ZeroVector; // x rechts, y vorn
 	FVector2D Blick = FVector2D::ZeroVector;
 	bool bBlock = false, bAngriffHalten = false, bSprint = false;
-	bool bLeicht = false, bSchwer = false, bAusweich = false, bParade = false, bTrank = false, bHandeln = false, bZiel = false, bPause = false;
+	bool bLeicht = false, bSchwer = false, bAusweich = false, bParade = false, bTrank = false, bHandeln = false, bZiel = false, bPause = false, bTasche = false, bWaffe = false, bSchnell = false;
 	bool bHoch = false, bRunter = false, bLinks = false, bRechts = false, bOk = false, bWeg = false, bKlick = false;
 };
 
@@ -54,6 +55,7 @@ public:
 	// ---- von der Anzeige gelesen ----
 	FKoerper S, K; ESp SZ = ESp::Auf; EKo KZ = EKo::Schlaf; EAblauf Ablauf = EAblauf::Einblenden;
 	float Mana = 100, ManaMax = 100; // fuer Zauber und Spezialangriffe, noch verbraucht sie nichts
+	float AusdauerMax = 120; FWRWerte Wert; // aus Attributen und Ausruestung, siehe AusruestungAnwenden
 	float Ausdauer = 120, SpurLeben = 1000, SpurKoenig = 4500, KoenigBalken = 0, Schwarz = 1, AblaufUhr = 0, AusdauerFehlt = 0, TrefferRot = 0;
 	int32 Flaschen = 3, Phase = 1, Versuche = 0; bool bZiel = false, bPause = false;
 	FString Hinweis, Ortsname; float OrtUhr = 99; FVector ZielPunkt = FVector::ZeroVector;
@@ -66,6 +68,9 @@ public:
 	int32 PausenSeite = 0, PausenWahl = 0; struct FPunkt { FString Text, Wert; TFunction<void(int32)> Tu; bool bSchieb = false; }; TArray<FPunkt> Punkte; TArray<FBox2D> PunktFlaechen;
 	bool Kritbar() const;
 	bool OhneHand() const;
+	bool SchildDa() const;
+	bool InventarOffen() const;
+	float InventarSicht() const; // 0 zu, 1 ganz da
 	FWRAusruestung Ausruestung() const;
 	bool bController = false; float Weissblende_ = 0; bool bGeladen = false; int32 TestNur = -1; float LadeUhr = 0, LadeRuhe = 0; double LadeAb = 0;
 	void LadeSchritt(float D); void HubBeginn(); float TestMal = 1; bool bTestZweihand = false; // nur im Selbsttest anders als 1
@@ -80,6 +85,18 @@ private:
 	struct FFund { FVector P = FVector::ZeroVector; bool bDa = false; }; TArray<FFund> Funde; UPROPERTY() TArray<TObjectPtr<class UStaticMeshComponent>> FundNetz; UPROPERTY() TArray<TObjectPtr<class UPointLightComponent>> FundLicht;
 	int32 ZielNr = -1, BossNr = -1, KritNr = -1, MauerRast = -1, ReiseSchritt = 0, HiebSchnitt = -1, TestGefallen = 0; uint32 HiebMaske = 0; float ReiseUhr = 0, RauchRest = 0;
 	const FKoerper& ZielK() const; void BetenBeginn(bool bZurueck); void BaueTruppe(); void GegnerNeu(); void MauerOrt(const FVector& P, float Gier, bool bTuerOffen); void MauerWieder(); void GibScherben(int32 Zahl); void MauerAblauf(float D); void SucheZiel(bool bWechsel); void GegnerFrei(FGegner& G, float Geduld); void GegnerSchritt(float H); void TriffGegner(int32 i, float Schaden, float Haltung, const FVector& Punkt, bool bKrit); void KritBeginn(int32 i); void KlingenMauer(float H); void ZeichneMauer(float D, float A); void MauerBilder(); FWREingabe MauerBot(float D);
+	// Inventar und Ausruestung, siehe WRKampfinventar.cpp
+	void InventarBaue();
+	void InventarSchritt(float D);
+	bool InventarErlaubt() const;
+	/** Uebertraegt Ausruestung und Werte auf den Ritter. Nach jeder Aenderung an Stand->Inv aufrufen. */
+	void AusruestungAnwenden(bool bVoll = false);
+	bool Benutze(FName Id);
+	void Wirke(FName Id);
+	FWRInventarEingabe LiesInventar(float D);
+	FWRInventarEingabe BotInventar(float D);
+	void Wechsle(bool bWaffe);
+	TSharedPtr<SWRInventar> Inventar; FName Nimmt; float KrautUhr = 0, InvHalten = 0; int32 InvRichtung = 0; bool bInvZeiger = false, bInvGeaendert = false, bSchildWeg = false;
 	// Ablauf
 	void NeuerVersuch(bool bVorTor);
 	void Gehe(EAblauf A);

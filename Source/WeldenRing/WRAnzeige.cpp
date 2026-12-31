@@ -21,8 +21,8 @@ void SWRAnzeige::Construct(const FArguments& A)
 	Modus = A._Modus; SetCanTick(false); SetVisibility(EVisibility::HitTestInvisible);
 	const FString F = FPlatformMisc::GetEnvironmentVariable(TEXT("WINDIR")) / TEXT("Fonts/"); auto Lade = [&F](const TCHAR* N) -> TSharedPtr<const FCompositeFont> { return FPaths::FileExists(F + N) ? MakeShared<FStandaloneCompositeFont>(NAME_None, F + N, EFontHinting::Default, EFontLoadingPolicy::LazyLoad) : TSharedPtr<FStandaloneCompositeFont>(); };
 	Text = Lade(TEXT("georgia.ttf")); Titel = Lade(TEXT("FELIXTI.TTF")); if (!Titel) Titel = Text; // Felix Titling hat nicht jeder PC
-	static const TCHAR* N[BildZahl] = { TEXT("Schwert"), TEXT("Schild"), TEXT("Flasche"), TEXT("Krone"), TEXT("Grossschwert") };
-	for (int32 i = 0; i < BildZahl; ++i) { UTexture2D* T = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/WR/Welt/Bilder/T_Sym_%s.T_Sym_%s"), N[i], N[i])); Halter[i].Reset(T); Bilder[i].SetResourceObject(T); Bilder[i].ImageSize = FVector2D(256, 256); Bilder[i].DrawAs = ESlateBrushDrawType::Image; }
+	static const TCHAR* N[BildZahl] = { TEXT("Schwert"), TEXT("Schild"), TEXT("Flasche"), TEXT("Krone"), TEXT("Grossschwert"), TEXT("Aschenkraut"), TEXT("BlasseTraene"), TEXT("Seelensplitter") };
+	for (int32 i = 0; i < BildZahl; ++i) { UTexture2D* T = LoadObject<UTexture2D>(nullptr, *(i < int32(EWRBild::Kraut) ? FString::Printf(TEXT("/Game/WR/Welt/Bilder/T_Sym_%s.T_Sym_%s"), N[i], N[i]) : FString::Printf(TEXT("/Game/WR/Welt/Inventar/T_Inv_%s.T_Inv_%s"), N[i], N[i]))); Halter[i].Reset(T); Bilder[i].SetResourceObject(T); Bilder[i].ImageSize = FVector2D(256, 256); Bilder[i].DrawAs = ESlateBrushDrawType::Image; }
 }
 
 int32 SWRAnzeige::PunktUnterMaus() const
@@ -53,11 +53,12 @@ int32 SWRAnzeige::OnPaint(const FPaintArgs&, const FGeometry& G, const FSlateRec
 		F.A = A; Kasten(X, Y, b, h, F, &Zierrat.Fuellung); if (b > 3 && b < w - 1) { ++E; Kasten(X + b - 2, Y, 2, h, FLinearColor(F.R * 1.6f + .10f, F.G * 1.6f + .10f, F.B * 1.6f + .10f, .85f * A)); --E; }
 	};
 
-	const EAblauf Ab = M->Ablauf; const bool bSpiel = Ab == EAblauf::Gruft || Ab == EAblauf::Kampf || ((Ab == EAblauf::Hub || Ab == EAblauf::Mauer) && M->SZ != ESp::Auf && M->SZ != ESp::Film) || (Ab == EAblauf::Auftritt && M->SZ != ESp::Film); static float An = 0; An = FMath::FInterpTo(An, bSpiel ? 1.f : 0.f, FMath::Min(float(FSlateApplication::Get().GetDeltaTime()), .1f), 5); const float A = An; ++E;
+	const EAblauf Ab = M->Ablauf; const bool bSpiel = Ab == EAblauf::Gruft || Ab == EAblauf::Kampf || ((Ab == EAblauf::Hub || Ab == EAblauf::Mauer) && M->SZ != ESp::Auf && M->SZ != ESp::Film) || (Ab == EAblauf::Auftritt && M->SZ != ESp::Film); static float An = 0; An = FMath::FInterpTo(An, bSpiel ? 1.f : 0.f, FMath::Min(float(FSlateApplication::Get().GetDeltaTime()), .1f), 5); const float A = An * (1 - M->InventarSicht()); ++E;
 	if (M->TrefferRot > 0) for (int32 i = 0; i < 14; ++i) // weicher roter Rand
 	{
 		const float d = 12, r = M->TrefferRot * .30f * FMath::Square(1 - i / 14.f), o = i * d; const FLinearColor F(.35f, 0, 0, r); Kasten(o, o, B - 2 * o, d, F); Kasten(o, 1080 - o - d, B - 2 * o, d, F); Kasten(o, o + d, d, 1080 - 2 * (o + d), F); Kasten(B - o - d, o + d, d, 1080 - 2 * (o + d), F);
 	}
+	if (M->InventarSicht() > .98f) return E; // das Inventar deckt alles Weitere ab
 	if (A > .01f)
 	{
 		using namespace WRMass;
@@ -65,7 +66,7 @@ int32 SWRAnzeige::OnPaint(const FPaintArgs&, const FGeometry& G, const FSlateRec
 		const float Lp = M->S.Leben / M->S.LebenMax, Not = Lp > 0 && Lp < .25f ? 1 + .35f * FMath::Sin(FPlatformTime::Seconds() * 6) : 1; // wenig Leben: der Balken pocht
 		Fuelle(WerteX + Leben.X, WerteY + Leben.Y, LebenB, Leben.H, Lp, M->SpurLeben / M->S.LebenMax, FLinearColor(.62f * Not, .030f, .024f), A);
 		Fuelle(WerteX + Mana.X, WerteY + Mana.Y, ManaB, Mana.H, M->Mana / M->ManaMax, 0, FLinearColor(.060f, .19f, .78f), A);
-		Fuelle(WerteX + Ausdauer.X, WerteY + Ausdauer.Y, AusdauerB, Ausdauer.H, M->Ausdauer / 120, 0, FLinearColor(.115f, .42f, .105f), A);
+		Fuelle(WerteX + Ausdauer.X, WerteY + Ausdauer.Y, AusdauerB, Ausdauer.H, M->Ausdauer / M->AusdauerMax, 0, FLinearColor(.115f, .42f, .105f), A);
 		if (M->AusdauerFehlt > 0) { ++E; Kasten(WerteX + Ausdauer.X, WerteY + Ausdauer.Y, AusdauerB, Ausdauer.H, FLinearColor(.9f, .10f, .04f, M->AusdauerFehlt * .5f * A)); } // zu wenig Ausdauer fuer die Aktion
 		// Ausruestungskreuz unten links: rechts Hauptwaffe, links Nebenwaffe, unten Verbrauch, oben Zauber
 		const FWRAusruestung Au = M->Ausruestung(); constexpr float Fm = KreuzR / 2;
@@ -138,8 +139,8 @@ int32 SWRAnzeige::OnPaint(const FPaintArgs&, const FGeometry& G, const FSlateRec
 		float y0 = 330; const bool bWerte = M->PausenSeite == 1;
 		if (M->PausenSeite == 2)
 		{
-			static const TCHAR* Z[][3] = { { TEXT("Laufen"), TEXT("W A S D"), TEXT("Linker Stick") }, { TEXT("Umsehen"), TEXT("Maus"), TEXT("Rechter Stick") }, { TEXT("Leichter Angriff"), TEXT("Linke Maustaste"), TEXT("RB") }, { TEXT("Schwerer Angriff, halten lädt auf"), TEXT("Umschalt + linke Maustaste"), TEXT("RT") }, { TEXT("Blocken"), TEXT("Rechte Maustaste halten"), TEXT("LB") }, { TEXT("Parieren"), TEXT("F"), TEXT("LT") }, { TEXT("Rolle, im Stand Schritt zurück"), TEXT("Leertaste tippen"), TEXT("B tippen") }, { TEXT("Rennen"), TEXT("Leertaste halten"), TEXT("B halten") }, { TEXT("Flasche trinken"), TEXT("R"), TEXT("X") }, { TEXT("Handeln"), TEXT("E"), TEXT("Y") }, { TEXT("Ziel erfassen"), TEXT("Q oder mittlere Maustaste"), TEXT("Rechter Stick drücken") } };
-			y0 = 260; for (const auto& z : Z) { Schreib(z[0], B / 2 - 560, y0, Schrift(false, 20), Hell); Schreib(z[1], B / 2 + 20, y0, Schrift(false, 20), FLinearColor(.80f, .58f, .30f)); Schreib(z[2], B / 2 + 360, y0, Schrift(false, 20), FLinearColor(.50f, .53f, .58f)); y0 += 45; } y0 += 40;
+			static const TCHAR* Z[][3] = { { TEXT("Laufen"), TEXT("W A S D"), TEXT("Linker Stick") }, { TEXT("Umsehen"), TEXT("Maus"), TEXT("Rechter Stick") }, { TEXT("Leichter Angriff"), TEXT("Linke Maustaste"), TEXT("RB") }, { TEXT("Schwerer Angriff, halten lädt auf"), TEXT("Umschalt + linke Maustaste"), TEXT("RT") }, { TEXT("Blocken"), TEXT("Rechte Maustaste halten"), TEXT("LB") }, { TEXT("Parieren"), TEXT("F"), TEXT("LT") }, { TEXT("Rolle, im Stand Schritt zurück"), TEXT("Leertaste tippen"), TEXT("B tippen") }, { TEXT("Rennen"), TEXT("Leertaste halten"), TEXT("B halten") }, { TEXT("Schnellgegenstand benutzen"), TEXT("R"), TEXT("X") }, { TEXT("Waffe, Schnellgegenstand wechseln"), TEXT("Pfeil rechts, Pfeil runter"), TEXT("Steuerkreuz rechts, runter") }, { TEXT("Inventar"), TEXT("Tab oder I"), TEXT("Ansicht") }, { TEXT("Handeln"), TEXT("E"), TEXT("Y") }, { TEXT("Ziel erfassen"), TEXT("Q oder mittlere Maustaste"), TEXT("Rechter Stick drücken") } };
+			y0 = 260; for (const auto& z : Z) { Schreib(z[0], B / 2 - 560, y0, Schrift(false, 20), Hell); Schreib(z[1], B / 2 + 20, y0, Schrift(false, 20), FLinearColor(.80f, .58f, .30f)); Schreib(z[2], B / 2 + 360, y0, Schrift(false, 20), FLinearColor(.50f, .53f, .58f)); y0 += 42; } y0 += 30;
 		}
 		for (int32 i = 0; i < M->Punkte.Num(); ++i)
 		{

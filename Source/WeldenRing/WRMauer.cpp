@@ -164,23 +164,23 @@ void AWRWelt::BaueMauer()
 	for (int32 i = 0; i < 60; ++i) { const float X = R(-60, 200), Y = R(-170, 150); if (X > -16 && X < 128 && Y > -92 && Y < 38) continue; T(TEXT("Baum"), X, Y, -30, R(0, 360), FVector(R(1.4f, 2.6f))); }
 	for (int32 i = 0; i < 26; ++i) { static const float L[][5] = { { 10.6f, -62, 17.4f, -17, -4 }, { -12.5f, -74, 6, -68, -4 }, { 22, -74, 69, -68, -4 }, { 62, -50, 92, -21, -10 }, { 102, -46, 123, -25, -10 }, { 71, -6, 81, 23, -4 }, { 20, 16.4f, 69, 22.6f, -4 } }; const float* l = L[i % 7]; const bool bX = Z.FRand() < .5f; const float X = i % 7 == 0 ? (bX ? l[0] : l[2]) + R(0, .5f) : R(l[0], l[2]), Y = i % 7 == 0 ? R(l[1], l[3]) : (bX ? l[1] : l[3]); T(TEXT("Mauer_Strauch"), X, Y, l[4], R(0, 360), FVector(R(.7f, 1.3f))); }
 
-	Fuell = NewObject<UDirectionalLightComponent>(this); Fuell->SetMobility(EComponentMobility::Movable); Fuell->SetupAttachment(RootComponent); Fuell->SetCastShadows(false); Fuell->SetVolumetricScatteringIntensity(0); Fuell->SetSpecularScale(.25f); Fuell->SetLightColor(FLinearColor(.80f, .80f, .72f)); Fuell->SetWorldRotation(FVector(-.42, -.38, -.82).Rotation()); Fuell->SetIntensity(0); Fuell->SetVisibility(false); Fuell->RegisterComponent();
+	for (int32 i = 0; i < 2; ++i) { UDirectionalLightComponent* F = NewObject<UDirectionalLightComponent>(this); F->SetMobility(EComponentMobility::Movable); F->SetupAttachment(RootComponent); F->SetCastShadows(false); F->SetVolumetricScatteringIntensity(0); F->SetSpecularScale(.25f); F->SetLightColor(FLinearColor(.80f, .80f, .72f)); F->SetWorldRotation((i ? FVector(.68, .34, -.62) : FVector(-.42, -.38, -.82)).Rotation()); F->SetIntensity(0); F->SetVisibility(false); F->RegisterComponent(); Fuell[i] = F; } // von beiden Seiten, sonst bleiben die Flaechen im Gegenlicht schwarz
 	HimmelMauer = UMaterialInstanceDynamic::Create(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/WR/Welt/Mat/M_HimmelMauer.M_HimmelMauer")), this); HimmelMauer->SetVectorParameterValue(TEXT("Sonne"), FLinearColor(Sonne.X, Sonne.Y, Sonne.Z, 0));
 }
 
 /** Schaltet zwischen der Mauer und allen uebrigen Orten um: Himmelskugel, Nebel in Sonnenrichtung, Schattenweite */
 void AWRWelt::SetzeMauer(bool b)
 {
-	if (bMauer == b) return; bMauer = b; Fuell->SetVisibility(b); Himmel->SetWorldLocation(b ? Mauer + FVector(25000, 0, 0) : FVector(6000, 0, 0)); Himmel->SetMaterial(0, b ? HimmelMauer : HimmelMat); Mond->SetDynamicShadowDistanceMovableLight(b ? 26000 : 12000);
+	if (bMauer == b) return; bMauer = b; for (UDirectionalLightComponent* F : Fuell) F->SetVisibility(b); Himmel->SetWorldLocation(b ? Mauer + FVector(25000, 0, 0) : FVector(6000, 0, 0)); Himmel->SetMaterial(0, b ? HimmelMauer : HimmelMat); Mond->SetDynamicShadowDistanceMovableLight(b ? 26000 : 12000);
 	Himmelslicht->SetWorldLocation(b ? Mauer + FVector(3000, 0, 1500) : FVector::ZeroVector); Dunst->SetWorldLocation(b ? Mauer + FVector(0, 0, -2400) : FVector::ZeroVector); Dunst->SetFogHeightFalloff(b ? .035f : .25f); Dunst->SetSecondFogHeightFalloff(b ? .5f : 2.2f); Dunst->SetSecondFogHeightOffset(b ? 0 : -20); Dunst->SetDirectionalInscatteringColor(b ? FLinearColor(.34f, .24f, .11f) : FLinearColor::Black); Dunst->SetDirectionalInscatteringExponent(b ? 5 : 4); Dunst->SetFogMaxOpacity(b ? .80f : 1); Dunst->SetDirectionalInscatteringStartDistance(b ? 4000 : 10000); Himmelslicht->SetLowerHemisphereColor(b ? FLinearColor(.10f, .085f, .055f) : FLinearColor(.004f, .005f, .008f));
 }
 void AWRWelt::MauerLuft()
 {
-	HimmelMauer->SetScalarParameterValue(TEXT("Hell"), .46f); Himmelslicht->SetIntensity(1.5f); Mond->SetWorldRotation((-Sonne).Rotation()); Mond->SetIntensity(6.2f); Mond->SetLightColor(FLinearColor(1, .80f, .52f)); Mond->SetVolumetricScatteringIntensity(1.2f);
+	HimmelMauer->SetScalarParameterValue(TEXT("Hell"), .46f); Himmelslicht->SetIntensity(3.f); Mond->SetWorldRotation((-Sonne).Rotation()); Mond->SetIntensity(6.2f); Mond->SetLightColor(FLinearColor(1, .80f, .52f)); Mond->SetVolumetricScatteringIntensity(1.2f);
 	Dunst->SetFogDensity(.017f); Dunst->SetSecondFogDensity(.035f); Dunst->SetFogInscatteringColor(FLinearColor(.30f, .245f, .145f));
 	// in Startraum und Halle kommt kaum Himmelslicht an
-	if (const APlayerController* P = GetWorld()->GetFirstPlayerController(); P && P->PlayerCameraManager) { const FVector L = (P->PlayerCameraManager->GetCameraLocation() - Mauer) / 100; const bool bDrin = (L.Size2D() < 6.2 && L.Z > -1 && L.Z < 9) || (L.X > 84.6 && L.X < 108.4 && L.Y > -77 && L.Y < -65 && L.Z > -5 && L.Z < 3); FuellMass = FMath::FInterpTo(FuellMass, bDrin ? .22f : 1.f, GetWorld()->GetDeltaSeconds(), 3); }
-	Fuell->SetIntensity(.75f * FuellMass);
+	if (const APlayerController* P = GetWorld()->GetFirstPlayerController(); P && P->PlayerCameraManager) { const FVector L = (P->PlayerCameraManager->GetCameraLocation() - Mauer) / 100; const bool bDrin = (L.Size2D() < 6.2 && L.Z > -1 && L.Z < 9) || (L.X > 84.6 && L.X < 108.4 && L.Y > -77 && L.Y < -65 && L.Z > -5 && L.Z < 3); FuellMass = FMath::FInterpTo(FuellMass, bDrin ? .05f : 1.f, GetWorld()->GetDeltaSeconds(), 3); }
+	Fuell[0]->SetIntensity(1.6f * FuellMass); Fuell[1]->SetIntensity(1.7f * FuellMass);
 	// Tuer im Startraum: MauerTuer 0 zu bis 1 offen. Fallgitter: MauerGitter 0 zu bis 1 oben
 	for (int32 i = 0; i < 2; ++i) MTuer[i]->SetRelativeRotation(FRotator(0, (i ? -90 : 90) + (i ? 1 : -1) * 86 * MauerTuer, 0)); MKasten[MTuerKasten].H = MauerTuer > .6f ? 1e6f : 0; MGitter->SetRelativeLocation(Me(34, 19.46f, -4 + 3.9f * MauerGitter)); MKasten[MGitterKasten].H = MauerGitter > .7f ? 1e6f : -400; RaumLicht->SetIntensity(20 * AscheGlimmen);
 }

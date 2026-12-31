@@ -15,7 +15,9 @@ Souls-like in Unreal Engine 5.9. Fertig sind Vorspann (Bron Studios, Titan Games
 | Parieren | F | LT |
 | Rolle, im Stand Schritt zurück | Leertaste tippen | B tippen |
 | Rennen | Leertaste halten | B halten |
-| Flasche trinken | R | X |
+| Schnellgegenstand benutzen, zum Beispiel die Flasche | R | X |
+| Waffe wechseln, Schnellgegenstand wechseln | Pfeil rechts, Pfeil runter | Steuerkreuz rechts, runter |
+| Inventar | Tab oder I | Ansicht |
 | Handeln | E | Y |
 | König ins Auge fassen | Q oder mittlere Maustaste | Rechten Stick drücken |
 | Pause und Einstellungen | Esc | Start |
@@ -84,6 +86,18 @@ Am Reisestein im Ringhort kniet der Ritter nieder und betet, Rauch steigt auf, n
 ## Stimme des Königs
 
 Vladek sagt im Kampf alle 10 Sekunden eine Zeile, erst alle sechs der Reihe nach, danach zufällig (`AWRKampfmodus::Rede`). Rohfassung: Windows-Stimme Stefan über `Werkzeuge/bau/stimme_roh.ps1`; `stimme.py` macht sie tief. Ins Spiel: `WR_TEIL=ton WR_NUR=S_Vladek1,… sh ue.sh einbau.py`.
+
+## Inventar und Ausrüstung
+
+Tab, I oder die Ansicht-Taste öffnet drei Seiten: Ausrüstung, Inventar, Werte. Die Welt läuft dabei weiter, der Ritter steht. In Zwischenszenen und im Tod geht es nicht auf.
+
+- `WRInventar.h/.cpp`: Katalog, Besitz, 22 Plätze und alle Werte. Kennt weder Anzeige noch Kampf und liegt als `Stand->Inv` im Spielstand. Ein neuer Gegenstand ist ein Eintrag im Katalog und ein Bild `T_Inv_<Id>`. Ins Gepäck kommt er mit `Stand->Inv.Gib(TEXT("Id"), Zahl)`.
+- `WRInventarMenue.h/.cpp`: die Anzeige und ihre Bedienung. Spricht mit dem Spiel nur über `FWRWirt`.
+- `WRKampfinventar.cpp`: Tasten, Wirkung im Kampf, Verbrauch, Selbsttest. Nach jeder Änderung an `Stand->Inv` gehört `AusruestungAnwenden()` dazu.
+
+Ein neuer Ritter in voller Rüstung hat genau die alten Kampfwerte (1000 Leben, 120 Ausdauer, Schaden 1). Die drei Modulplätze der Armprothese öffnen sich mit `Stand->Inv.bProthese = true`. Die vier Module lassen sich einsetzen, tun im Kampf aber noch nichts. Zauber und Stufenaufstieg gibt es noch nicht.
+
+Die Bilder rechnet Blender: `blender -b -P Werkzeuge/bau/inventar_bilder.py -- [Namen]`, Rahmen und Tafeln zeichnet `inventar_rahmen.py`. Ins Spiel: `sh ue.sh inventar_einbau.py`. Test: `-WRBot=inventar -WRProbe` füllt das Gepäck und geht alle Seiten durch.
 
 ## Selbsttest des Kampfes
 

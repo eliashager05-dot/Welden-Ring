@@ -67,8 +67,8 @@ void AWRKampfmodus::GegnerNeu()
 }
 void AWRKampfmodus::MauerOrt(const FVector& P, float Gier, bool bTuerOffen)
 {
-	Ort = WR::EOrt::Mauer; Welt->bHub = false; Welt->SetzeMauer(true); Welt->MauerTuer = bTuerOffen ? 1 : 0; Welt->MauerGitter = Stand->MauerStand & M_GITTER ? 1 : 0; Welt->AscheGlimmen = 0; Ritter->SetzeHandAb(true); Ritter->SetzeProthese(true); Ritter->bSchwertGurt = false; Ritter->Zuruecksetzen(); Ritter->SetzeHandAb(true);
-	S.P = S.Vorher = P; S.Grund = Welt->Bodenhoehe(P, Ort); S.P.Z = S.Vorher.Z = S.Grund; S.Gier = S.GierVorher = Gier; S.V = FVector::ZeroVector; S.Leben = SpurLeben = S.LebenMax; S.Haltung = 100; Ausdauer = 120; Flaschen = 3; HeilRest = Stopp = Beben = LaufTempo = 0; Zeitlupe = 1; Wunsch = EWunsch::Nichts; KFokus = S.P + FVector(0, 0, 120); KGier = Gier; KNick = -6; KWeite = 400;
+	Ort = WR::EOrt::Mauer; Welt->bHub = false; Welt->SetzeMauer(true); Welt->MauerTuer = bTuerOffen ? 1 : 0; Welt->MauerGitter = Stand->MauerStand & M_GITTER ? 1 : 0; Welt->AscheGlimmen = 0; Ritter->bSchwertGurt = false; Ritter->Zuruecksetzen(); Ritter->SetzeHandAb(true); Ritter->SetzeProthese(true); Stand->Inv.bProthese = true; AusruestungAnwenden(true);
+	S.P = S.Vorher = P; S.Grund = Welt->Bodenhoehe(P, Ort); S.P.Z = S.Vorher.Z = S.Grund; S.Gier = S.GierVorher = Gier; S.V = FVector::ZeroVector; S.Leben = SpurLeben = S.LebenMax; S.Haltung = 100; Ausdauer = AusdauerMax; Mana = ManaMax; Flaschen = 3; KrautUhr = 0; Nimmt = NAME_None; HeilRest = Stopp = Beben = LaufTempo = 0; Zeitlupe = 1; Wunsch = EWunsch::Nichts; KFokus = S.P + FVector(0, 0, 120); KGier = Gier; KNick = -6; KWeite = 400;
 	Fx->Leere(); Fx->AscheDichte = .45f; Fx->GlutDichte = 0; FPostProcessSettings& N = Welt->Nach->Settings; N.ColorSaturation = FVector4(.95, .95, .95, 1); GegnerNeu(); Ton->Dunkelfeuer = 0;
 }
 /** Nach dem Tod: am letzten Aschealtar, an dem er gerastet hat */
@@ -77,7 +77,7 @@ void AWRKampfmodus::MauerWieder() { const int32 i = FMath::Clamp(MauerRast, 0, 1
 void AWRKampfmodus::GibScherben(int32 Zahl)
 {
 	// Einzige Stelle, an der Grosse Scherben ins Inventar gehen
-	Fund = Zahl; FundUhr = 0; Speichere(); UE_LOG(LogTemp, Display, TEXT("WR Grosse Scherben: %d"), Zahl); if (!TestOrdner.IsEmpty()) Protokoll(FString::Printf(TEXT("SCHERBEN +%d"), Zahl));
+	Stand->Inv.Gib(TEXT("GrosseScherbe"), Zahl); Fund = Zahl; FundUhr = 0; Speichere(); UE_LOG(LogTemp, Display, TEXT("WR Grosse Scherben: %d"), Zahl); if (!TestOrdner.IsEmpty()) Protokoll(FString::Printf(TEXT("SCHERBEN +%d"), Zahl));
 }
 
 void AWRKampfmodus::MauerAblauf(float D)
@@ -221,7 +221,7 @@ void AWRKampfmodus::GegnerSchritt(float H)
 
 void AWRKampfmodus::TriffGegner(int32 i, float Sch, float Ha, const FVector& Pkt, bool bKrit)
 {
-	FGegner& G = Gegner[i]; FKoerper& X = G.K; if (!G.Lebt()) return; const bool bGross = G.Art >= 4; const FVector R = (S.P - X.P).GetSafeNormal2D(); G.Balken = 0; if (!G.bWach) { G.bWach = true; if (!bGross) Sch *= 1.6f; if (G.Z == EGe::Ruhe || G.Z == EGe::Heim) G.Z = EGe::Hin; if (bGross) { BossNr = i; Ton->Musik(1, 1.5f); } } // Ueberraschungstreffer
+	FGegner& G = Gegner[i]; FKoerper& X = G.K; if (!G.Lebt()) return; Sch *= Wert.SchadenMal; const bool bGross = G.Art >= 4; const FVector R = (S.P - X.P).GetSafeNormal2D(); G.Balken = 0; if (!G.bWach) { G.bWach = true; if (!bGross) Sch *= 1.6f; if (G.Z == EGe::Ruhe || G.Z == EGe::Heim) G.Z = EGe::Hin; if (bGross) { BossNr = i; Ton->Musik(1, 1.5f); } } // Ueberraschungstreffer
 	if (G.Art == 1 && !bKrit && (G.Z == EGe::Hin || G.Z == EGe::Block) && FMath::Abs(Diff(X.Gier, Winkel(R))) < 65) // der Schild faengt den Hieb ab
 	{
 		X.HaltungRuhe = 0; X.Haltung -= Ha; X.Leben -= Sch * .1f; Ton->Eins(TEXT("Block"), 2, .8f, &Pkt); Fx->Funken(Pkt, R + FVector(0, 0, .3), 18); Halt(.04f); Wackel(.1f);
@@ -242,7 +242,7 @@ void AWRKampfmodus::TriffGegner(int32 i, float Sch, float Ha, const FVector& Pkt
 	const bool bHart = Ha > 60 || X.Haltung <= 0; if (X.Haltung <= 0) X.Haltung = X.HaltungMax; if (G.Z == EGe::Angriff && G.Nr >= 0 && G.Art != 3 && !bHart) { const TArray<FVector2f>& F = AWRFigur::Clip(X.Akt).Fenster; if (F.Num() && X.T > F[0].X - .14f && X.T < F[0].Y) return; } // im Schwung laesst er sich nicht mehr aufhalten
 	G.Z = EGe::Treffer; G.Nr = -1; X.P.Z = X.Grund; Truppe[i]->bGespannt = Truppe[i]->bPfeilDa = false; Spiele(X, bHart ? EAkt::R_Taumeln : EAkt::R_Treffer, 1, .05f);
 }
-int32 AWRKampfmodus::KritGegner() const { if (SZ != ESp::Frei) return -1; for (int32 i = 0; i < Gegner.Num(); ++i) { const FGegner& G = Gegner[i]; if (G.Z == EGe::Bruch && G.K.T > .5f && G.K.T < 4.25f && FVector::Dist2D(S.P, G.K.P) < 240 && FMath::Abs(Diff(S.Gier, Winkel(G.K.P - S.P))) < 80) return i; } return -1; }
+int32 AWRKampfmodus::KritGegner() const { if (SZ != ESp::Frei || !Ritter->bWaffe) return -1; for (int32 i = 0; i < Gegner.Num(); ++i) { const FGegner& G = Gegner[i]; if (G.Z == EGe::Bruch && G.K.T > .5f && G.K.T < 4.25f && FVector::Dist2D(S.P, G.K.P) < 240 && FMath::Abs(Diff(S.Gier, Winkel(G.K.P - S.P))) < 80) return i; } return -1; }
 void AWRKampfmodus::KritBeginn(int32 i)
 {
 	FGegner& G = Gegner[i]; KritNr = i; Wunsch = EWunsch::Nichts; SZ = ESp::Kritisch; G.Z = EGe::Kritisch; const FVector V = Vorn(G.K.Gier); S.P = G.K.P + V * 124 * Truppe[i]->Mass; S.P.Z = S.Grund; S.Gier = FRotator::NormalizeAxis(G.K.Gier + 180); Spiele(S, EAkt::R_Kritisch, 1, .12f); S.WegMal = .5f; Spiele(G.K, EAkt::K_Kritgetroffen, 1, .1f);
