@@ -9,7 +9,7 @@ static FString Praefix() { return UWRSpielstand::bTest ? TEXT("Test_") : TEXT("S
 FString UWRSpielstand::Neu(const FString& Name)
 {
 	UWRSpielstand* S = Cast<UWRSpielstand>(UGameplayStatics::CreateSaveGameObject(StaticClass()));
-	S->Name = Name; S->Erstellt = S->Zuletzt = FDateTime::Now();
+	S->Name = Name; S->Inv.Bereite(false, false); S->Erstellt = S->Zuletzt = FDateTime::Now();
 	const FString Slot = Praefix() + FGuid::NewGuid().ToString();
 	return UGameplayStatics::SaveGameToSlot(S, Slot, 0) ? Slot : FString();
 }
@@ -17,7 +17,7 @@ FString UWRSpielstand::Neu(const FString& Name)
 UWRSpielstand* UWRSpielstand::Lade(const FString& Slot)
 {
 	UWRSpielstand* S = Cast<UWRSpielstand>(UGameplayStatics::LoadGameFromSlot(Slot, 0));
-	if (S) { S->Zuletzt = FDateTime::Now(); UGameplayStatics::SaveGameToSlot(S, Slot, 0); }
+	if (S) { S->Inv.Bereite(S->bKrone, S->bGrossschwert); S->Zuletzt = FDateTime::Now(); UGameplayStatics::SaveGameToSlot(S, Slot, 0); }
 	return S;
 }
 

@@ -73,6 +73,18 @@ Ob Sieg oder Niederlage, danach läuft dieselbe Zwischenszene (`AWRKampfmodus::R
 
 Vladek sagt im Kampf alle 10 Sekunden eine Zeile, erst alle sechs der Reihe nach, danach zufällig (`AWRKampfmodus::Rede`). Rohfassung: Windows-Stimme Stefan über `Werkzeuge/bau/stimme_roh.ps1`; `stimme.py` macht sie tief. Ins Spiel: `WR_TEIL=ton WR_NUR=S_Vladek1,… sh ue.sh einbau.py`.
 
+## Inventar und Ausrüstung
+
+Tab, I oder die Ansicht-Taste öffnet drei Seiten: Ausrüstung, Inventar, Werte. Die Welt läuft dabei weiter, der Ritter steht. In Zwischenszenen und im Tod geht es nicht auf.
+
+- `WRInventar.h/.cpp`: Katalog, Besitz, 22 Plätze und alle Werte. Kennt weder Anzeige noch Kampf und liegt als `Stand->Inv` im Spielstand. Ein neuer Gegenstand ist ein Eintrag im Katalog und ein Bild `T_Inv_<Id>`. Ins Gepäck kommt er mit `Stand->Inv.Gib(TEXT("Id"), Zahl)`.
+- `WRInventarMenue.h/.cpp`: die Anzeige und ihre Bedienung. Spricht mit dem Spiel nur über `FWRWirt`.
+- `WRKampfinventar.cpp`: Tasten, Wirkung im Kampf, Verbrauch, Selbsttest. Nach jeder Änderung an `Stand->Inv` gehört `AusruestungAnwenden()` dazu.
+
+Ein neuer Ritter in voller Rüstung hat genau die alten Kampfwerte (1000 Leben, 120 Ausdauer, Schaden 1). Die drei Modulplätze der Armprothese öffnen sich mit `Stand->Inv.bProthese = true`. Die vier Module lassen sich einsetzen, tun im Kampf aber noch nichts. Zauber und Stufenaufstieg gibt es noch nicht.
+
+Die Bilder rechnet Blender: `blender -b -P Werkzeuge/bau/inventar_bilder.py -- [Namen]`, Rahmen und Tafeln zeichnet `inventar_rahmen.py`. Ins Spiel: `sh ue.sh inventar_einbau.py`. Test: `-WRBot=inventar -WRProbe` füllt das Gepäck und geht alle Seiten durch.
+
 ## Selbsttest des Kampfes
 
 `WeldenRing-Win64-Shipping.exe -WRTest=D:/Ordner/m -WRWeiter -WRKampf=D:/Ordner -WRBot=sieg` (die fertige Fassung ignoriert Kartenangaben, der Test geht deshalb durch das Menü) spielt ohne Eingaben, macht Bilder und schreibt `protokoll.txt`. `-WRBot=tod` prüft Niederlage, Zwischenszene und den Neustart aus dem Ringhort, `-WRBot=reich` misst die Reichweite jedes Schlags. `-WRMal=3` verdreifacht den Schaden, damit der Sieg schneller kommt. `-WRNur=7` lässt den König in Phase 2 nur einen Angriff zeigen (6 Flammenwelle, 7 Sprung), `-WRBot=hub` beginnt im Ringhort und läuft ihn einmal ab, `-WRBot=pause` geht das Pausenmenü durch, `-WRBot=titel` kehrt zum Titelbild zurück, `-WROhneBild` misst die Bildrate ohne Aufnahmen.

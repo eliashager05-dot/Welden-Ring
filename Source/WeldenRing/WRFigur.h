@@ -44,6 +44,11 @@ public:
 	/** Nimmt oder gibt die linke Hand samt Schild; den Stumpf deckt ein Verband */
 	void SetzeHandAb(bool b);
 	bool bHandAb = false;
+	/** Was der Ritter traegt: Waffennetz ohne SM_ (nullptr fuer die leere Hand), Schild, und welche Ruestungsteile fehlen (Bits: Kopf, Brust, Haende, Beine) */
+	void Trage(const TCHAR* Waffe, bool bMitSchild, uint8 OhneTeile);
+	/** Schwert zeigen, sofern er eines traegt */
+	void ZeigeSchwert(bool b);
+	bool bWaffe = true, bSchild = true; uint8 Ohne = 0;
 	FRotator Neigung = FRotator::ZeroRotator; // zusaetzliche Lage in Flug und Sturz
 	FVector Knochen(FName Name) const;
 	/** Groesster bisheriger Abstand vom Griff zur Hand in cm, fuer den Selbsttest */
@@ -67,6 +72,7 @@ public:
 
 private:
 	void NachPose();
+	void Kleide();
 	void Umhangschritt(float D);
 	void Spurbau();
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Umhang;

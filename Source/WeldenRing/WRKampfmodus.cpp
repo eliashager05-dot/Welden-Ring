@@ -65,7 +65,7 @@ void AWRKampfmodus::BeginPlay()
 	if (FParse::Value(FCommandLine::Get(), TEXT("WRKampf="), TestOrdner)) { UWRSpielstand::bTest = true; FParse::Value(FCommandLine::Get(), TEXT("WRBot="), BotArt); if (BotArt.IsEmpty()) BotArt = TEXT("sieg"); FApp::SetUnfocusedVolumeMultiplier(1); int32 Saat = 7; FParse::Value(FCommandLine::Get(), TEXT("WRSaat="), Saat); FMath::RandInit(Saat); FMath::SRandInit(Saat); FParse::Value(FCommandLine::Get(), TEXT("WRMal="), TestMal); FParse::Value(FCommandLine::Get(), TEXT("WRNur="), TestNur); }
 	FString Alt; if (FParse::Value(FCommandLine::Get(), TEXT("WRTest="), Alt)) UWRSpielstand::bTest = true;
 	Einst = UWREinstellungen::Lade(); Stand = Slot.IsEmpty() ? nullptr : UWRSpielstand::Lade(Slot);
-	if (!Stand) { Stand = Cast<UWRSpielstand>(UGameplayStatics::CreateSaveGameObject(UWRSpielstand::StaticClass())); Stand->Name = TEXT("Namenloser"); Slot.Reset(); }
+	if (!Stand) { Stand = Cast<UWRSpielstand>(UGameplayStatics::CreateSaveGameObject(UWRSpielstand::StaticClass())); Stand->Name = TEXT("Namenloser"); Stand->Inv.Bereite(false, false); Slot.Reset(); }
 	if (!TestOrdner.IsEmpty()) { Einst->Musik = .25f; Einst->Klang = .3f; }
 
 	FActorSpawnParameters SP; SP.ObjectFlags |= RF_Transient; UWorld* W = GetWorld();
@@ -77,22 +77,22 @@ void AWRKampfmodus::BeginPlay()
 	APlayerController* P = W->GetFirstPlayerController(); UGameViewportClient* V = W->GetGameViewport();
 	if (P) { P->bAutoManageActiveCameraTarget = false; P->SetViewTarget(Kam); P->SetShowMouseCursor(false); P->SetInputMode(FInputModeGameOnly()); }
 	if (V) { V->bDisableWorldRendering = false; Anzeige = SNew(SWRAnzeige).Modus(this); V->AddViewportWidgetContent(Anzeige.ToSharedRef(), 10); FSlateApplication::Get().SetAllUserFocusToGameViewport(); }
-	Abkling.SetNumZeroed(AZahl); Anwenden();
+	InventarBaue(); Abkling.SetNumZeroed(AZahl); Anwenden();
 	NeuerVersuch(false);
 }
 
 /** Der Ritter erwacht im Ringhort: nach der Zwischenszene und bei jedem Spielstand, der den ersten Kampf hinter sich hat. */
 void AWRKampfmodus::HubBeginn()
 {
-	NeuerVersuch(false); KZ = EKo::Fort; Koenig->SetActorHiddenInGame(true); Ort = WR::EOrt::Hub; Welt->bHub = true; Welt->Nebel(0, 0, 0); Ritter->SetzeHandAb(true);
+	NeuerVersuch(false); KZ = EKo::Fort; Koenig->SetActorHiddenInGame(true); Ort = WR::EOrt::Hub; Welt->bHub = true; Welt->Nebel(0, 0, 0); Ritter->SetzeHandAb(true); AusruestungAnwenden(true);
 	S.P = S.Vorher = WR::HubStart; S.Grund = Welt->Bodenhoehe(S.P, Ort); S.P.Z = S.Vorher.Z = S.Grund; SZ = ESp::Auf; KFokus = S.P + FVector(0, 0, 110); KNick = -4; Fx->AscheDichte = .8f; Fx->GlutDichte = .10f;
 	Stand->bHandVerloren = true; Speichere(); Ortsname = TEXT("DER RINGHORT"); OrtUhr = -3.2f; Gehe(EAblauf::Hub);
 }
 
 void AWRKampfmodus::EndPlay(const EEndPlayReason::Type G)
 {
-	if (UGameViewportClient* V = GetWorld()->GetGameViewport(); V && Anzeige) V->RemoveViewportWidgetContent(Anzeige.ToSharedRef());
-	Anzeige.Reset(); Super::EndPlay(G);
+	if (UGameViewportClient* V = GetWorld()->GetGameViewport(); V && Anzeige) { V->RemoveViewportWidgetContent(Anzeige.ToSharedRef()); if (Inventar) V->RemoveViewportWidgetContent(Inventar.ToSharedRef()); }
+	Anzeige.Reset(); Inventar.Reset(); Super::EndPlay(G);
 }
 void AWRKampfmodus::Speichere() { if (!Slot.IsEmpty() && Stand) { Stand->Zuletzt = FDateTime::Now(); UGameplayStatics::SaveGameToSlot(Stand, Slot, 0); } }
 
@@ -118,11 +118,12 @@ void AWRKampfmodus::NeuerVersuch(bool bVorTor)
 {
 	RedeIn = 3; // welche Zeilen schon dran waren, bleibt ueber den Tod hinaus gemerkt
 	auto Voll = [](FKoerper& X, float L, float Ha, const FVector& P, float G) { const int32 N = X.Schnitt + 1; X = FKoerper(); X.Schnitt = N; X.Leben = X.LebenMax = L; X.Haltung = X.HaltungMax = Ha; X.P = X.Vorher = P; X.Gier = X.GierVorher = G; X.Uebergang = 0; };
-	Voll(S, 1000, 100, bVorTor ? WR::VorTor : WR::Start, 0); Voll(K, 4500, 300, WR::KoenigStart, 180);
-	Ausdauer = 120; SpurLeben = 1000; SpurKoenig = 4500; Flaschen = 3; Phase = 1; KoenigBalken = 0; bZiel = false; Wunsch = EWunsch::Nichts; Laden = HeilRest = Stopp = Beben = BlockGewicht = LaufTempo = KoenigTempo = 0; Zeitlupe = 1; bBlock = bRennt = bAufgeladen = false; TrefferRot = 0;
+	Voll(S, Wert.Leben, 100, bVorTor ? WR::VorTor : WR::Start, 0); Voll(K, 4500, 300, WR::KoenigStart, 180);
+	Ausdauer = AusdauerMax; Mana = ManaMax; KrautUhr = 0; Nimmt = NAME_None; SpurLeben = S.LebenMax; SpurKoenig = 4500; Flaschen = 3; Phase = 1; KoenigBalken = 0; bZiel = false; Wunsch = EWunsch::Nichts; Laden = HeilRest = Stopp = Beben = BlockGewicht = LaufTempo = KoenigTempo = 0; Zeitlupe = 1; bBlock = bRennt = bAufgeladen = false; TrefferRot = 0;
 	KZ = EKo::Schlaf; Spiele(K, EAkt::K_Knien, 1, 0); Angriff = Letzter = Vorletzter = -1; for (float& A : Abkling) A = 0; Welle = FWelle(); Ring = FRing(); bWellen = bLandung = bSiegLohn = false; Glut = 1.3f; Koenig->SetActorHiddenInGame(false); Koenig->Zuruecksetzen(); Koenig->Zerfall(0); Koenig->SetzeGlut(Glut); Ritter->Zuruecksetzen(); Ritter->SetzeHandAb(false); Ritter->Neigung = FRotator::ZeroRotator; bRegie = bLiegend = bWurf = false; Welt->bHub = false; Drache->SetActorHiddenInGame(true); for (int32 i = 0; i < 2; ++i) Welt->Wurfteil(i, FTransform::Identity, false);
 	Fx->Leere(); Fx->GlutDichte = 0; Fx->AscheDichte = 1; Welt->TorZu = 0; Welt->AusgangAuf = 0; Welt->Wut = 0; Welt->Tag = 0; Welt->Nebel(0, 0, 1); Ort = WR::EOrt::Gruft; Ton->Dunkelfeuer = 0; Ton->Wind = 1; Ton->Musik(0, 3);
 	if (bVorTor) { SZ = ESp::Frei; Spiele(S, EAkt::Keine); } else { SZ = ESp::Auf; Spiele(S, EAkt::R_Aufstehen, .8f, 0); }
+	AusruestungAnwenden(true);
 	KGier = 0; KNick = -7; KWeite = 420; Film = 0; KFokus = S.P + FVector(0, 0, 148); Hinweis.Reset(); Meldung.Reset();
 	FPostProcessSettings& N = Welt->Nach->Settings; N.bOverride_ColorSaturation = true; N.ColorSaturation = FVector4(.93, .93, .93, 1);
 	Schwarz = 1; Gehe(EAblauf::Einblenden); Ortsname = bVorTor ? FString() : FString(TEXT("DIE GRUFT DER VERGESSENEN")); OrtUhr = -1.2f;
@@ -197,7 +198,7 @@ void AWRKampfmodus::AblaufSchritt(float D)
 		Film_(K.P + FRotator(0, Wi + FMath::Lerp(62.f, 98.f, A) - 60 * Ho, 0).RotateVector(FVector(470 + 90 * Ho, 0, 150 - 50 * Ho)), K.P + FVector(0, 0, 150 - 50 * A + 130 * Ho), FMath::SmoothStep(.0f, 1.2f, T));
 		Glut = T < Auf ? FMath::Lerp(9.f, .6f, FMath::SmoothStep(2.f, 5.f, T)) : FMath::Lerp(.6f, 14.f, Ho); Koenig->SetzeGlut(Glut); LebtAscheUhr += D; if (T > 2.4f && T < 5.f) while (LebtAscheUhr > .03f) { LebtAscheUhr -= .03f; Fx->Asche(Koenig->Knochen(FMath::RandBool() ? TEXT("spine_05") : TEXT("pelvis")) + FMath::VRand() * 55, 20, 2); }
 		if (T - D < 2.6f && T >= 2.6f) Ton->Klang(TEXT("Zerfall"), .7f); if (T - D < 5.2f && T >= 5.2f) Ton->Musik(4);
-		if (T > 7.4f && !bSiegLohn) { bSiegLohn = true; Stand->bKoenigBesiegt = true; Stand->Aschenseelen += 5000; ++Stand->Siege; Stand->bKrone = Stand->bGrossschwert = true; Speichere(); }
+		if (T > 7.4f && !bSiegLohn) { bSiegLohn = true; Stand->bKoenigBesiegt = true; Stand->Aschenseelen += 5000; ++Stand->Siege; Stand->bKrone = Stand->bGrossschwert = true; Stand->Inv.Bereite(true, true); Speichere(); }
 		if (T - D < Auf && T >= Auf) { SZ = ESp::Film; Spiele(S, EAkt::Keine, 1, .3f); LaufTempo = 0; Spiele(K, EAkt::K_Erwachen, 1, .5f); Ton->Musik(3, 1); Ton->Klang(TEXT("Erwachen"), 1, .85f); Meldung = TEXT("Der Eid ist gebrochen. Darum darf Vladek nicht sterben."); MeldungUhr = 0; }
 		if (T > Auf) { Welt->Wut = Ho; Beben = FMath::Max(Beben, .22f * Ho); if (FMath::FRand() < .6f) Fx->Glut(K.P + FMath::VRand() * 160, 20, 2, 240); } else Welt->Wut = FMath::Max(0.f, Welt->Wut - D * .2f);
 		Ton->Dunkelfeuer = Welt->Wut; Fx->GlutDichte = Welt->Wut * .6f; if (T > Auf + 3.4f) Schwarz = FMath::SmoothStep(Auf + 3.4f, Auf + 4.1f, T); if (T > Auf + 4.2f) RegieBeginn(false);
@@ -220,7 +221,7 @@ void AWRKampfmodus::AblaufSchritt(float D)
 
 void AWRKampfmodus::Rasten(const FVector& Altar)
 {
-	SZ = ESp::Rast; S.Gier = Winkel(Altar - S.P); Spiele(S, EAkt::R_Rast, 1, .25f); S.Leben = S.LebenMax; Ausdauer = 120; Flaschen = 3; Ton->Klang(TEXT("Rast"), .8f); Fx->Glut(Altar + FVector(0, 0, 80), 30, 60, 160); Meldung = TEXT("Asche bewahrt deinen Weg. Leben und Flaschen sind erneuert."); MeldungUhr = 0; ++Stand->Rasten; Speichere();
+	SZ = ESp::Rast; S.Gier = Winkel(Altar - S.P); Spiele(S, EAkt::R_Rast, 1, .25f); S.Leben = S.LebenMax; Ausdauer = AusdauerMax; Mana = ManaMax; Flaschen = 3; Ton->Klang(TEXT("Rast"), .8f); Fx->Glut(Altar + FVector(0, 0, 80), 30, 60, 160); Meldung = TEXT("Asche bewahrt deinen Weg. Leben und Flaschen sind erneuert."); MeldungUhr = 0; ++Stand->Rasten; Speichere();
 }
 
 // ---------------------------------------------------------------- Zwischenszene
@@ -324,6 +325,7 @@ void AWRKampfmodus::Tick(float D)
 	if (!TestOrdner.IsEmpty()) TestSchritt(D);
 	if (!bGeladen) { LadeSchritt(D); return; }
 	E = !TestOrdner.IsEmpty() ? Bot(D) : Lies(D);
+	if (!bPause) InventarSchritt(D);
 	Ton->StimmePause(bPause); if (bPause) { PauseSchritt(E); Ton->Schritt(D, KOrt, KDreh.RotateVector(FVector::RightVector), Welt->Feuer); return; }
 	if (E.bPause && Ablauf != EAblauf::Verloren && !bRegie) { bPause = true; PauseBaue(0); if (APlayerController* P = GetWorld()->GetFirstPlayerController()) { P->SetShowMouseCursor(true); P->SetInputMode(FInputModeGameAndUI().SetHideCursorDuringCapture(false)); } return; }
 	if (Ablauf != EAblauf::Kampf && !Satz.IsEmpty()) { Satz.Reset(); Ton->StimmeAus(); }
@@ -398,17 +400,18 @@ bool AWRKampfmodus::Unverwundbar() const
 	if (SZ == ESp::Rolle) return S.T >= RolleAb && S.T <= RolleBis; if (SZ == ESp::Schritt) return S.T >= .03f && S.T <= .30f;
 	return SZ == ESp::Kritisch || SZ == ESp::Tod || SZ == ESp::Nebel || SZ == ESp::Film;
 }
-bool AWRKampfmodus::Kritbar() const { return KZ == EKo::Bruch && K.T > .5f && K.T < 4.25f && SZ == ESp::Frei && FVector::Dist2D(S.P, K.P) < 270 && FMath::Abs(Diff(S.Gier, Winkel(K.P - S.P))) < 80; }
+bool AWRKampfmodus::Kritbar() const { return KZ == EKo::Bruch && K.T > .5f && K.T < 4.25f && SZ == ESp::Frei && Ritter->bWaffe && FVector::Dist2D(S.P, K.P) < 270 && FMath::Abs(Diff(S.Gier, Winkel(K.P - S.P))) < 80; }
 
 void AWRKampfmodus::SpielerSchritt(float H_)
 {
 	const bool bLock = bZiel && KZ != EKo::Fort && KZ != EKo::Tod; const float Zum = Winkel(K.P - S.P); const float Rn = LaufWelt.Size(); const float LW = Rn > .1f ? Winkel(FVector(LaufWelt, 0)) : S.Gier;
-	SeitRolle += H_; AusPause -= H_; if (AusPause <= 0 && Ausdauer < 120 && !bRennt && SZ != ESp::Tod) Ausdauer = FMath::Min(120.f, Ausdauer + 28 * (bBlock ? .4f : 1) * H_);
+	SeitRolle += H_; AusPause -= H_; if (AusPause <= 0 && Ausdauer < AusdauerMax && !bRennt && SZ != ESp::Tod) Ausdauer = FMath::Min(AusdauerMax, Ausdauer + 28 * (bBlock ? .4f : 1) * Wert.Erholung() * (KrautUhr > 0 ? 1.4f : 1) * H_); KrautUhr = FMath::Max(0.f, KrautUhr - H_);
 	S.HaltungRuhe += H_; if (S.HaltungRuhe > 4) S.Haltung = FMath::Min(100.f, S.Haltung + 40 * H_);
 	if (HeilRest > 0) { const float h = FMath::Min(HeilRest, 450 / .55f * H_); HeilRest -= h; S.Leben = FMath::Min(S.LebenMax, S.Leben + h); }
 	auto Will = [this](EWunsch W, float Frist = .15f) { return Wunsch == W && WunschAlter <= (W == EWunsch::Ausweich ? FMath::Max(Frist, .25f) : Frist); };
-	auto Schlage = [&](int32 Nr) { Wunsch = EWunsch::Nichts; if (!Nimm(Leicht[Nr].Kosten)) return false; const bool bNach = SeitRolle < 1.1f; SeitRolle = 9; SZ = ESp::Leicht; Laden = Nr; Spiele(S, Leicht[Nr].A, 1, .07f); SatzRest = bLock ? (bNach ? SatzNachRolle : SatzNormal) : 0; bNachRolle = bNach && bLock; if (bNachRolle) { S.Rate = .8f; NachAb = FVector::Dist2D(S.P, K.P); } return true; };
-	auto Schwer = [&] { Wunsch = EWunsch::Nichts; if (!Nimm(32)) return false; SZ = ESp::Schwer; bAufgeladen = false; Laden = 0; Spiele(S, EAkt::R_Schwer, 1, .1f); return true; };
+	auto Leer = [this] { if (Ritter->bWaffe) return false; Meldung = TEXT("Deine rechte Hand ist leer."); MeldungUhr = 0; return true; };
+	auto Schlage = [&](int32 Nr) { Wunsch = EWunsch::Nichts; if (Leer() || !Nimm(Leicht[Nr].Kosten * Wert.KostenMal)) return false; const bool bNach = SeitRolle < 1.1f; SeitRolle = 9; SZ = ESp::Leicht; Laden = Nr; Spiele(S, Leicht[Nr].A, 1, .07f); SatzRest = bLock ? (bNach ? SatzNachRolle : SatzNormal) : 0; bNachRolle = bNach && bLock; if (bNachRolle) { S.Rate = .8f; NachAb = FVector::Dist2D(S.P, K.P); } return true; };
+	auto Schwer = [&] { Wunsch = EWunsch::Nichts; if (Leer() || !Nimm(32 * Wert.KostenMal)) return false; SZ = ESp::Schwer; bAufgeladen = false; Laden = 0; Spiele(S, EAkt::R_Schwer, 1, .1f); return true; };
 	auto Rest_ = [this](float K_) { return Nimm(Ausdauer >= 4 ? FMath::Min(K_, Ausdauer) : K_); }; // ausweichen geht, solange noch etwas Ausdauer da ist
 	auto Weiche = [&]
 	{
@@ -416,8 +419,8 @@ void AWRKampfmodus::SpielerSchritt(float H_)
 		else { if (!Rest_(SchrittKosten)) return false; SZ = ESp::Schritt; if (bLock) S.Gier = Zum; Spiele(S, EAkt::R_Schritt, 1, .06f); Ton->Klang(TEXT("Schritt1"), .5f); }
 		SeitRolle = 0; ++TestRolle; return true;
 	};
-	auto Pariere = [&] { Wunsch = EWunsch::Nichts; if (OhneHand()) { Meldung = TEXT("Ohne die linke Hand hältst du keinen Schild."); MeldungUhr = 0; return false; } if (!Nimm(15)) return false; SZ = ESp::Parade; Spiele(S, EAkt::R_Parade, 1, .05f); Ton->Eins(TEXT("Schwung"), 3, .35f); return true; };
-	auto Trinke = [&] { Wunsch = EWunsch::Nichts; if (Flaschen <= 0) { Meldung = TEXT("Die Flaschen sind leer."); MeldungUhr = 0; return false; } SZ = ESp::Trank; bGeheilt = false; Spiele(S, EAkt::R_Trank, 1, .12f); if (Ritter->Flasche) { Ritter->Flasche->SetVisibility(true); Ritter->Schwert->SetVisibility(false); } return true; };
+	auto Pariere = [&] { Wunsch = EWunsch::Nichts; if (!SchildDa()) { Meldung = OhneHand() ? TEXT("Ohne die linke Hand hältst du keinen Schild.") : TEXT("Du hältst keinen Schild."); MeldungUhr = 0; return false; } if (!Nimm(15)) return false; SZ = ESp::Parade; Spiele(S, EAkt::R_Parade, 1, .05f); Ton->Eins(TEXT("Schwung"), 3, .35f); return true; };
+	auto Trinke = [&] { Wunsch = EWunsch::Nichts; if (Nimmt.IsNone()) Nimmt = Stand->Inv.Auf(Stand->Inv.SchnellPlatz()); const bool bFl = Nimmt == TEXT("Flasche"); if (Nimmt.IsNone() || (bFl ? Flaschen : Stand->Inv.Zahl(Nimmt)) <= 0) { Meldung = bFl ? TEXT("Die Flaschen sind leer.") : TEXT("Es liegt kein Gegenstand bereit."); MeldungUhr = 0; Nimmt = NAME_None; return false; } SZ = ESp::Trank; bGeheilt = false; Spiele(S, EAkt::R_Trank, 1, .12f); if (Ritter->Flasche && (bFl || Nimmt == TEXT("BlasseTraene"))) { Ritter->Flasche->SetVisibility(true); Ritter->ZeigeSchwert(false); } return true; };
 	auto Frei = [&](float U = .15f) { SZ = ESp::Frei; Spiele(S, EAkt::Keine, 1, U); LaufTempo = 0; };
 	bBlock = false; const bool bWarRennt = bRennt; bRennt = false;
 
@@ -429,13 +432,13 @@ void AWRKampfmodus::SpielerSchritt(float H_)
 	{
 	case ESp::Frei:
 	{
-		bBlock = E.bBlock && Ausdauer > 0 && !OhneHand(); BlockZeit += bBlock ? H_ : -H_ * .4f; BlockZeit = FMath::Clamp(BlockZeit, 0.f, 6.f);
+		bBlock = E.bBlock && Ausdauer > 0 && SchildDa(); BlockZeit += bBlock ? H_ : -H_ * .4f; BlockZeit = FMath::Clamp(BlockZeit, 0.f, 6.f);
 		if (Will(EWunsch::Leicht) && Kritbar())
 		{
 			Wunsch = EWunsch::Nichts; SZ = ESp::Kritisch; KZ = EKo::Kritisch; const FVector V = Vorn(K.Gier); S.P = K.P + V * 232; S.P.Z = 0; S.Gier = FRotator::NormalizeAxis(K.Gier + 180); Spiele(S, EAkt::R_Kritisch, 1, .12f); S.WegMal = .55f; Spiele(K, EAkt::K_Kritgetroffen, 1, .1f); return;
 		}
 		if (Will(EWunsch::Ausweich) && Weiche()) return; if (Will(EWunsch::Leicht) && Schlage(0)) return; if (Will(EWunsch::Schwer) && Schwer()) return; if (Will(EWunsch::Parade) && Pariere()) return; if (Will(EWunsch::Trank) && Trinke()) return;
-		bRennt = E.bSprint && Rn > .5f && Ausdauer > (bWarRennt ? 0 : 12) && !bBlock; if (bRennt && Ablauf == EAblauf::Kampf) { Ausdauer = FMath::Max(0.f, Ausdauer - 13 * H_); AusPause = .5f; }
+		bRennt = E.bSprint && !Wert.Ueberladen() && Rn > .5f && Ausdauer > (bWarRennt ? 0 : 12) && !bBlock; if (bRennt && Ablauf == EAblauf::Kampf) { Ausdauer = FMath::Max(0.f, Ausdauer - 13 * H_); AusPause = .5f; }
 		const float Soll = Rn < .1f ? 0 : bRennt ? 610 : bBlock ? 175 : Rn < .55f ? 165 : bLock ? 335 : 385; LaufTempo = FMath::FInterpConstantTo(LaufTempo, Soll, H_, Soll > LaufTempo ? 1500 : 2200);
 		if (Rn > .1f || LaufTempo > 5)
 		{
@@ -472,9 +475,9 @@ void AWRKampfmodus::SpielerSchritt(float H_)
 	case ESp::Parade: if (T < .1f && bLock) Drehe(S, Zum, 700 * H_); if (T > .52f && Will(EWunsch::Ausweich) && Weiche()) return; if (T > .56f && Will(EWunsch::Leicht) && Schlage(0)) return; if (T >= Ende) Frei(); break;
 	case ESp::Trank:
 	{
-		if (!bGeheilt && T >= .72f) { bGeheilt = true; --Flaschen; HeilRest = 450; Ton->Klang(TEXT("Trank"), .8f); Fx->Glut(S.P + FVector(0, 0, 120), 38, 34, 90); Fx->Blitz(S.P + Vorn(S.Gier) * 40 + FVector(0, 0, 160), FLinearColor(1, .66f, .25f), 45, .8f); }
+		if (!bGeheilt && T >= .72f) { bGeheilt = true; Wirke(Nimmt); Nimmt = NAME_None; Ton->Klang(TEXT("Trank"), .8f); Fx->Glut(S.P + FVector(0, 0, 120), 38, 34, 90); Fx->Blitz(S.P + Vorn(S.Gier) * 40 + FVector(0, 0, 160), FLinearColor(1, .66f, .25f), 45, .8f); }
 		if (T > .72f && T < 1.25f && FMath::RandRange(0, 7) == 0) Fx->Glut(S.P + FVector(0, 0, 90), 45, 1, 110);
-		if (T > 1.2f && Ritter->Flasche && Ritter->Flasche->IsVisible()) { Ritter->Flasche->SetVisibility(false); Ritter->Schwert->SetVisibility(true); }
+		if (T > 1.2f && Ritter->Flasche && Ritter->Flasche->IsVisible()) { Ritter->Flasche->SetVisibility(false); Ritter->ZeigeSchwert(true); }
 		if (Rn > .1f) { S.P += FVector(LaufWelt, 0) * 95 * H_; S.Gang += 95 * H_ / 230; if (!bLock) Drehe(S, LW, 200 * H_); } if (T >= 1.27f && Will(EWunsch::Ausweich) && Weiche()) return; if (T >= Ende) Frei(.2f); break;
 	}
 	case ESp::Treffer: if (T >= .34f && Will(EWunsch::Ausweich) && Weiche()) return; if (T >= Ende) Frei(); break;
@@ -483,7 +486,7 @@ void AWRKampfmodus::SpielerSchritt(float H_)
 	case ESp::Auf: if (T >= Ende - .05f) Frei(.25f); break;
 	default: break;
 	}
-	if (SZ != ESp::Trank && Ritter->Flasche && Ritter->Flasche->IsVisible()) { Ritter->Flasche->SetVisibility(false); Ritter->Schwert->SetVisibility(true); }
+	if (SZ != ESp::Trank && Ritter->Flasche && Ritter->Flasche->IsVisible()) { Ritter->Flasche->SetVisibility(false); Ritter->ZeigeSchwert(true); }
 }
 
 AWRKampfmodus::EErgebnis AWRKampfmodus::TriffSpieler(float Sch, float Feuer, float Kraft, bool bPar, const FVector& Von, const FVector& Pkt, bool bKurz)
@@ -493,8 +496,9 @@ AWRKampfmodus::EErgebnis AWRKampfmodus::TriffSpieler(float Sch, float Feuer, flo
 	if (SZ == ESp::Parade && bPar && S.T >= .12f && S.T <= .30f && W < 75)
 	{
 		++TestParade; Ton->Klang(TEXT("Parade"), 1); Fx->Funken(Hier + FVector(0, 0, 20), R + FVector(0, 0, .4), 60, true, 1.2f); Halt(.09f); Wackel(.35f); Fx->Blitz(Hier, FLinearColor(1, .8f, .4f), 420, .35f);
-		KZ = EKo::Zurueck; Angriff = -1; Spiele(K, EAkt::K_Zurueck, 1, .06f); K.Gier = Winkel(S.P - K.P); Ausdauer = FMath::Min(120.f, Ausdauer + 15); TriffKoenig(0, 110, Hier, false); return EErgebnis::Parade;
+		KZ = EKo::Zurueck; Angriff = -1; Spiele(K, EAkt::K_Zurueck, 1, .06f); K.Gier = Winkel(S.P - K.P); Ausdauer = FMath::Min(AusdauerMax, Ausdauer + 15); TriffKoenig(0, 110, Hier, false); return EErgebnis::Parade;
 	}
+	Sch *= FMath::Lerp(Wert.Erlitten.W[0], Wert.Erlitten.W[2], FMath::Clamp(Feuer, 0.f, 1.f)); // die Ruestung faengt einen Teil ab
 	if ((bBlock || (SZ == ESp::Block && E.bBlock)) && W < 60 && Ausdauer > 0)
 	{
 		const float Durch = Sch * ((1 - Feuer) * .05f + Feuer * .35f); S.Leben -= Durch; Ausdauer -= Kraft; AusPause = .7f; ++TestSchlag; Ton->Eins(TEXT("Block"), 2, .9f); Fx->Funken(Hier, R, 26); Halt(.05f); Wackel(.12f + Kraft * .003f); S.P -= R * Kraft * .35f;
@@ -516,7 +520,7 @@ AWRKampfmodus::EErgebnis AWRKampfmodus::TriffSpieler(float Sch, float Feuer, flo
 
 void AWRKampfmodus::TriffKoenig(float Sch, float Ha, const FVector& Pkt, bool bKrit)
 {
-	if (KZ == EKo::Tod || KZ == EKo::Fort || KZ == EKo::Phase) return;
+	if (KZ == EKo::Tod || KZ == EKo::Fort || KZ == EKo::Phase) return; Sch *= Wert.SchadenMal; // Waffe, Attribute und Talismane
 	const FVector R = (S.P - K.P).GetSafeNormal2D();
 	if (Sch > 0)
 	{
@@ -745,6 +749,7 @@ FWREingabe AWRKampfmodus::Lies(float D)
 	// Leertaste: kurz tippen rollt, halten rennt
 	const bool bL = An(EKeys::SpaceBar) || An(EKeys::Gamepad_FaceButton_Right); if (bL) { LeerDruck += D; X.bSprint = LeerDruck > .2f && X.Lauf.SizeSquared() > .2; } else { if (bLeerGehalten && LeerDruck <= .24f) X.bAusweich = true; LeerDruck = 0; } bLeerGehalten = bL;
 	X.bParade = Neu(EKeys::F) || Neu(EKeys::Gamepad_LeftTrigger); X.bTrank = Neu(EKeys::R) || Neu(EKeys::Gamepad_FaceButton_Left); X.bHandeln = Neu(EKeys::E) || Neu(EKeys::Gamepad_FaceButton_Top); X.bZiel = Neu(EKeys::Q) || Neu(EKeys::MiddleMouseButton) || Neu(EKeys::Gamepad_RightThumbstick); X.bPause = Neu(EKeys::Escape) || Neu(EKeys::Gamepad_Special_Right);
+	X.bTasche = Neu(EKeys::Tab) || Neu(EKeys::I) || Neu(EKeys::Gamepad_Special_Left); X.bWaffe = Neu(EKeys::Right) || Neu(EKeys::Gamepad_DPad_Right); X.bSchnell = Neu(EKeys::Down) || Neu(EKeys::Gamepad_DPad_Down);
 	X.bHoch = Neu(EKeys::Up) || Neu(EKeys::W) || Neu(EKeys::Gamepad_DPad_Up); X.bRunter = Neu(EKeys::Down) || Neu(EKeys::S) || Neu(EKeys::Gamepad_DPad_Down); X.bLinks = Neu(EKeys::Left) || Neu(EKeys::A) || Neu(EKeys::Gamepad_DPad_Left); X.bRechts = Neu(EKeys::Right) || Neu(EKeys::D) || Neu(EKeys::Gamepad_DPad_Right); X.bOk = Neu(EKeys::Enter) || Neu(EKeys::Gamepad_FaceButton_Bottom); X.bWeg = Neu(EKeys::Escape) || Neu(EKeys::Gamepad_FaceButton_Right); X.bKlick = Neu(EKeys::LeftMouseButton);
 	return X;
 }

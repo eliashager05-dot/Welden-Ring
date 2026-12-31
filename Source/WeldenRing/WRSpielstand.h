@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/SaveGame.h"
+#include "WRInventar.h"
 #include "WRSpielstand.generated.h"
 
 /** Ein gespeichertes Spiel. Neue Felder kommen hier dazu. */
@@ -21,6 +22,7 @@ public:
 	UPROPERTY() int32 Tode = 0;
 	UPROPERTY() int32 Siege = 0;
 	UPROPERTY() int32 Rasten = 0;
+	UPROPERTY() FWRInventar Inv; // Besitz und Ausruestung, siehe WRInventar.h
 
 	/** Legt einen neuen Spielstand an und gibt seinen Slot zurueck, leer bei einem Schreibfehler. */
 	static FString Neu(const FString& Name);
