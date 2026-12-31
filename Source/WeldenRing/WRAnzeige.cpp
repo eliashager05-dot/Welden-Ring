@@ -23,6 +23,7 @@ void SWRAnzeige::Construct(const FArguments& A)
 	Text = Lade(TEXT("georgia.ttf")); Titel = Lade(TEXT("FELIXTI.TTF")); if (!Titel) Titel = Text; // Felix Titling hat nicht jeder PC
 	static const TCHAR* N[BildZahl] = { TEXT("Schwert"), TEXT("Schild"), TEXT("Flasche"), TEXT("Krone"), TEXT("Grossschwert"), TEXT("Aschenkraut"), TEXT("BlasseTraene"), TEXT("Seelensplitter"), TEXT("HomewardMedaillon"), TEXT("Vogelkoeder") };
 	for (int32 i = 0; i < BildZahl; ++i) { UTexture2D* T = LoadObject<UTexture2D>(nullptr, *(i < int32(EWRBild::Kraut) ? FString::Printf(TEXT("/Game/WR/Welt/Bilder/T_Sym_%s.T_Sym_%s"), N[i], N[i]) : FString::Printf(TEXT("/Game/WR/Welt/Inventar/T_Inv_%s.T_Inv_%s"), N[i], N[i]))); Halter[i].Reset(T); Bilder[i].SetResourceObject(T); Bilder[i].ImageSize = FVector2D(256, 256); Bilder[i].DrawAs = ESlateBrushDrawType::Image; }
+	for (const TCHAR* K : { TEXT("Feuer"), TEXT("Aufstieg"), TEXT("Stufe"), TEXT("Seelen"), TEXT("Bedarf"), TEXT("Attribute"), TEXT("Attr0"), TEXT("Attr1"), TEXT("Attr2"), TEXT("Attr3"), TEXT("Attr4"), TEXT("Attr5"), TEXT("Attr6") }) if (UTexture2D* T = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/WR/Welt/Bilder/T_Sym_%s.T_Sym_%s"), K, K))) { DingHalter.Emplace(T); TUniquePtr<FSlateBrush> Q = MakeUnique<FSlateBrush>(); Q->SetResourceObject(T); Q->ImageSize = FVector2D(128, 128); Q->DrawAs = ESlateBrushDrawType::Image; Dinge.Add(FName(*(FString(TEXT("Sym_")) + K)), MoveTemp(Q)); }
 	for (const FWRDing& D : WRKatalog::Alle()) if (UTexture2D* T = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/WR/Welt/Inventar/T_Inv_%s.T_Inv_%s"), *D.Id.ToString(), *D.Id.ToString()))) { DingHalter.Emplace(T); TUniquePtr<FSlateBrush> Q = MakeUnique<FSlateBrush>(); Q->SetResourceObject(T); Q->ImageSize = FVector2D(256, 256); Q->DrawAs = ESlateBrushDrawType::Image; Dinge.Add(D.Id, MoveTemp(Q)); }
 }
 
@@ -41,6 +42,40 @@ void SWRAnzeige::MaleMenue(const AWRKampfmodus& M, float B, TFunctionRef<void(fl
 		for (int32 i = 0; i < Q.Zeilen.Num(); ++i) { const float X = x + 40 + i * 500, Y = y + h - 72; const bool bW = i == Q.Wahl; Flaechen.Add(FBox2D(FVector2D(X, Y), FVector2D(X + 480, Y + 52))); Kasten(X, Y, 480, 52, bW ? Mit(FLinearColor(.36f, .15f, .04f, .55f)) : Mit(FLinearColor(.05f, .045f, .04f, .6f)), nullptr); if (bW) Kasten(X, Y, 3, 52, Mit(Glut), nullptr); ++E; Schreib(Q.Zeilen[i].Text, X + 240, Y + 11, false, 20, Mit(bW ? FLinearColor(1, .80f, .50f) : FLinearColor(.56f, .54f, .50f)), .5f); }
 		return;
 	}
+	if (Q.Art == EM::Feuer || Q.Art == EM::Stufen)
+	{
+		// Linke Tafel wie in alten Rittergeschichten: Zeichen und Titel oben, Zeilen in der Mitte, Tasten ganz unten. Rechts sieht man den Ritter am Feuer
+		const bool bS = Q.Art == EM::Stufen; const float w = 640, x = 120, y = 60, h = 960; const FLinearColor Rahmen(.30f, .25f, .17f), Text_(.80f, .77f, .70f), Matt(.52f, .49f, .43f), Warm(1, .78f, .46f), Rot(.86f, .13f, .07f); auto Bild = [&](const TCHAR* K, float X, float Y, float g, FLinearColor F) { if (const FSlateBrush* Br = DingBild(FName(K))) Kasten(X, Y, g, g, F, Br); };
+		for (int32 i = 1; i <= 16; ++i) Kasten(0, 0, x + w + i * 14, 1080, FLinearColor(0, 0, 0, .024f * a), nullptr); ++E; Kasten(x, y, w, h, FLinearColor(.010f, .0095f, .009f, .90f * a), nullptr); ++E;
+		auto Rand = [&](float X, float Y, float W, float H_, FLinearColor F) { Kasten(X, Y, W, 1.5f, F, nullptr); Kasten(X, Y + H_ - 1.5f, W, 1.5f, F, nullptr); Kasten(X, Y, 1.5f, H_, F, nullptr); Kasten(X + W - 1.5f, Y, 1.5f, H_, F, nullptr); }; Rand(x, y, w, h, Mit(Rahmen)); Rand(x + 7, y + 7, w - 14, h - 14, Mit(Rahmen, .35f));
+		Bild(bS ? TEXT("Sym_Aufstieg") : TEXT("Sym_Feuer"), x + 28, y + 22, 58, Mit(FLinearColor(1, 1, 1))); Schreib(Q.Titel, x + 104, y + 29, false, 27, Mit(FLinearColor(.90f, .87f, .80f)), 0); Kasten(x + 24, y + 92, w - 48, 1.5f, Mit(Rahmen), nullptr);
+		/** Leuchtender Balken hinter der gewaehlten Zeile, zu den Seiten auslaufend */
+		auto Wahl = [&](float X, float Y, float W, float H_) { for (int32 i = 0; i < 16; ++i) Kasten(X + W * i / 36, Y, W * (1 - i / 18.f), H_, Mit(FLinearColor(.62f, .24f, .045f), i ? .062f : .30f), nullptr); Kasten(X, Y, W, 1.5f, Mit(FLinearColor(1, .56f, .20f), .85f), nullptr); Kasten(X, Y + H_ - 1.5f, W, 1.5f, Mit(FLinearColor(1, .56f, .20f), .85f), nullptr); ++E; };
+		if (!bS)
+		{
+			for (int32 i = 0; i < Q.Zeilen.Num(); ++i) { const float Y = y + 128 + i * 62; Flaechen.Add(FBox2D(FVector2D(x + 24, Y), FVector2D(x + w - 24, Y + 52))); const bool bW = i == Q.Wahl; if (bW) Wahl(x + 24, Y, w - 48, 52); Schreib(Q.Zeilen[i].Text, x + w / 2, Y + 10, false, 21, Mit(bW ? FLinearColor(1, .93f, .80f) : Text_), .5f); }
+			Schreib(Tausend(M.Stand->Aschenseelen), x + w - 40, y + h - 160, false, 22, Mit(FLinearColor(.95f, .84f, .62f)), 1); Bild(TEXT("Sym_Seelen"), x + 32, y + h - 164, 36, Mit(FLinearColor(1, 1, 1))); Schreib(TEXT("Seelen"), x + 80, y + h - 158, false, 18, Mit(Text_), 0);
+		}
+		else
+		{
+			const auto& U = M.Aufstieg; const float X1 = x + w - 196, X2 = x + w - 66, Pf = x + w - 160; auto Zeile = [&](const TCHAR* K, const FString& T, const FString& Alt, const FString& Neu, float Y, FLinearColor Fa, FLinearColor Fn, float Gr) { Bild(K, x + 34, Y - 2, 34, Mit(FLinearColor(1, 1, 1))); Schreib(T, x + 82, Y + 3, false, Gr, Mit(Fa), 0); if (!Alt.IsEmpty()) { Schreib(Alt, X1, Y + 3, false, Gr, Mit(Text_), 1); Schreib(TEXT("»"), Pf, Y + 2, false, Gr, Mit(Matt), 0); } Schreib(Neu, X2, Y + 3, false, Gr, Mit(Fn), 1); };
+			Kasten(x + 24, y + 106, w - 48, 138, Mit(FLinearColor(.035f, .032f, .028f), .6f), nullptr); ++E; const FLinearColor Neu_ = U.Neu ? Warm : Text_;
+			Zeile(TEXT("Sym_Stufe"), TEXT("Stufe"), FString::FromInt(U.Jetzt.Stufe), FString::FromInt(U.Dann.Stufe), y + 116, Text_, Neu_, 18); Zeile(TEXT("Sym_Seelen"), TEXT("Seelen"), Tausend(M.Stand->Aschenseelen), Tausend(M.Stand->Aschenseelen - U.Preis), y + 159, Text_, Neu_, 18); Zeile(TEXT("Sym_Bedarf"), TEXT("Benötigte Seelen"), FString(), Tausend(U.Naechst), y + 202, Text_, U.bReicht ? Text_ : Rot, 18);
+			Bild(TEXT("Sym_Attribute"), x + 30, y + 262, 38, Mit(FLinearColor(1, 1, 1))); Schreib(TEXT("Attribute"), x + 82, y + 266, false, 19, Mit(FLinearColor(.88f, .80f, .62f)), 0); Kasten(x + 24, y + 306, w - 48, 1.5f, Mit(Rahmen), nullptr);
+			for (int32 i = 0; i < 8; ++i) { const float Y = y + (i < 7 ? 316 + i * 48 : 756); Flaechen.Add(FBox2D(FVector2D(x + 24, Y), FVector2D(x + w - 24, Y + 46))); }
+			for (int32 i = 0; i < 7; ++i) { const float Y = y + 316 + i * 48; Flaechen.Add(FBox2D(FVector2D(X2 - 74, Y), FVector2D(X2 - 34, Y + 46))); Flaechen.Add(FBox2D(FVector2D(X2 + 4, Y), FVector2D(X2 + 42, Y + 46))); }
+			for (int32 i = 0; i < 7; ++i)
+			{
+				const float Y = y + 316 + i * 48; const bool bW = i == Q.Wahl, bN = U.Dann.Attribute[i] > U.Jetzt.Attribute[i]; if (bW) Wahl(x + 24, Y, w - 48, 46); static const TCHAR* K[7] = { TEXT("Sym_Attr0"), TEXT("Sym_Attr1"), TEXT("Sym_Attr2"), TEXT("Sym_Attr3"), TEXT("Sym_Attr4"), TEXT("Sym_Attr5"), TEXT("Sym_Attr6") };
+				Zeile(K[i], Q.Zeilen[i].Text, FString::FromInt(U.Jetzt.Attribute[i]), FString::FromInt(U.Dann.Attribute[i]), Y + 7, bW ? FLinearColor(1, .93f, .80f) : Text_, bN ? Warm : Text_, 19); if (bW) { Schreib(TEXT("‹"), X2 - 54, Y + 5, false, 24, Mit(bN ? FLinearColor(1, .93f, .80f) : Matt), .5f); Schreib(TEXT("›"), X2 + 20, Y + 5, false, 24, Mit(U.bReicht ? FLinearColor(1, .93f, .80f) : Matt), .5f); }
+			}
+			Kasten(x + 24, y + 662, w - 48, 82, Mit(FLinearColor(.035f, .032f, .028f), .6f), nullptr); ++E; const int32 r = M.Stand->Inv.Rechts ? 1 : 0; const struct { const TCHAR* N; float A, B; } We[4] = { { TEXT("Leben"), U.Jetzt.Leben, U.Dann.Leben }, { TEXT("Ausdauer"), U.Jetzt.Ausdauer, U.Dann.Ausdauer }, { TEXT("Mana"), U.Jetzt.Mana, U.Dann.Mana }, { TEXT("Angriff"), U.Jetzt.Angriff[r], U.Dann.Angriff[r] } };
+			for (int32 i = 0; i < 4; ++i) { const float X = x + 40 + (i % 2) * 290, Y = y + 672 + (i / 2) * 34; const bool bN = We[i].B > We[i].A + .5f; Schreib(We[i].N, X, Y, false, 15, Mit(Matt), 0); Schreib(bN ? FString::Printf(TEXT("%.0f » %.0f"), We[i].A, We[i].B) : FString::Printf(TEXT("%.0f"), We[i].A), X + 258, Y, false, 15, Mit(bN ? Warm : Text_), 1); }
+			const bool bW = Q.Wahl == 7; if (bW) Wahl(x + 170, y + 756, w - 340, 46); else Rand(x + 170, y + 756, w - 340, 46, Mit(U.Neu ? FLinearColor(.75f, .48f, .20f) : Rahmen)); Schreib(TEXT("Bestätigen"), x + w / 2, y + 764, false, 20, Mit(U.Neu ? FLinearColor(1, .90f, .72f) : Matt), .5f);
+		}
+		Kasten(x + 24, y + h - 104, w - 48, 1.5f, Mit(Rahmen), nullptr); const FString Info = !Q.Text.IsEmpty() ? Q.Text : Q.Zeilen.IsValidIndex(Q.Wahl) ? Q.Zeilen[Q.Wahl].Info : FString(); Schreib(Info, x + 32, y + h - 92, false, 15.5f, Mit(FLinearColor(.80f, .72f, .56f)), 0);
+		const TCHAR* Tasten = bS ? (M.bController ? TEXT("[Steuerkreuz] Stufe    [X] Bestätigen    [B] Zurück") : TEXT("[A] [D] Stufe    [Enter] Bestätigen    [Esc] Zurück")) : (M.bController ? TEXT("[A] Wählen    [B] Aufstehen") : TEXT("[Enter] Wählen    [Esc] Aufstehen")); Schreib(Tasten, x + 32, y + h - 48, false, 14.5f, Mit(Matt), 0); return;
+	}
 	const float w = 760, x = 96, Zh = 66; const int32 N = Q.Zeilen.Num(); const float h = 190 + N * Zh + 150, y = FMath::Max(40.f, 520 - h / 2); Kasten(0, 0, B, 1080, FLinearColor(0, 0, 0, .28f * a), nullptr); Kasten(x, y, w, h, FLinearColor(.006f, .005f, .005f, .86f * a), nullptr); Kasten(x, y, w, 1.5f, Mit(Gold), nullptr); Kasten(x, y + h - 1.5f, w, 1.5f, Mit(Gold), nullptr); ++E;
 	Schreib(Q.Titel, x + 40, y + 26, true, 27, Mit(Hell), 0); Schreib(Tausend(M.Stand->Aschenseelen), x + w - 40, y + 24, false, 22, Mit(FLinearColor(.95f, .84f, .62f)), 1); Schreib(TEXT("ASCHENSEELEN"), x + w - 40, y + 56, true, 9, Mit(Gold), 1); Absatz(Q.Text, x + 40, y + 88, w - 80, 17, Mit(FLinearColor(.62f, .58f, .50f)), 28); Kasten(x + 40, y + 154, w - 80, 1.5f, Mit(Gold, .5f), nullptr);
 	for (int32 i = 0; i < N; ++i)
@@ -56,7 +91,7 @@ void SWRAnzeige::MaleMenue(const AWRKampfmodus& M, float B, TFunctionRef<void(fl
 int32 SWRAnzeige::PunktUnterMaus() const
 {
 	const FVector2D M = FVector2D(Lage.AbsoluteToLocal(FSlateApplication::Get().GetCursorPos())) / FMath::Max(Mass, .01f);
-	for (int32 i = 0; i < Flaechen.Num(); ++i) if (Flaechen[i].IsInside(M)) return i; return -1;
+	for (int32 i = Flaechen.Num() - 1; i >= 0; --i) if (Flaechen[i].IsInside(M)) return i; return -1; // spaetere liegen oben
 }
 
 int32 SWRAnzeige::OnPaint(const FPaintArgs&, const FGeometry& G, const FSlateRect&, FSlateWindowElementList& L, int32 E, const FWidgetStyle&, bool) const
@@ -85,6 +120,17 @@ int32 SWRAnzeige::OnPaint(const FPaintArgs&, const FGeometry& G, const FSlateRec
 	if (M->TrefferRot > 0) for (int32 i = 0; i < 14; ++i) // weicher roter Rand
 	{
 		const float d = 12, r = M->TrefferRot * .30f * FMath::Square(1 - i / 14.f), o = i * d; const FLinearColor F(.35f, 0, 0, r); Kasten(o, o, B - 2 * o, d, F); Kasten(o, 1080 - o - d, B - 2 * o, d, F); Kasten(o, o + d, d, 1080 - 2 * (o + d), F); Kasten(B - o - d, o + d, d, 1080 - 2 * (o + d), F);
+	}
+	if (const float g = M->EinschlagBild() * M->Einst->Einschlag; g > .01f && M->Einschlag.Uhr < 1) if (APlayerController* Pc = M->GetWorld()->GetFirstPlayerController()) // Strahlen vom Treffer weg, laengs der Klinge am laengsten
+	{
+		FVector2D Q, Q2; int32 vx, vy; Pc->GetViewportSize(vx, vy); const auto& I = M->Einschlag;
+		if (vy > 0 && Pc->ProjectWorldLocationToScreen(I.P, Q, false))
+		{
+			const FVector2f O(Q.X / vy * 1080, Q.Y / vy * 1080); float Wi = 0; if (Pc->ProjectWorldLocationToScreen(I.P + I.R * 40, Q2, false)) Wi = FMath::Atan2(Q2.Y - Q.Y, Q2.X - Q.X); FRandomStream Zu(int32(I.P.X * 7 + I.P.Y * 13 + I.P.Z)); const float k = I.Kraft, Weit = .55f + .45f * FMath::Min(1.f, I.Uhr / FMath::Max(I.Dauer, .01f)); const int32 N = 9 + int32(13 * k);
+			auto Strahl = [&](float w, float a, float b, float d, FLinearColor F) { const FVector2f R(FMath::Cos(w), FMath::Sin(w)); for (int32 j = 0; j < 9; ++j) { TArray<FVector2f> Pu; Pu.Add((O + R * a) * S); Pu.Add((O + R * FMath::Lerp(a, b, 1 - j / 9.f)) * S); FSlateDrawElement::MakeLines(L, E, G.ToPaintGeometry(), MoveTemp(Pu), ESlateDrawEffect::None, F, true, FMath::Max(1.f, d * (j + .6f) / 9 * S)); } };
+			for (int32 i = 0; i < N; ++i) { const float w = Wi + (i + Zu.FRandRange(-.35f, .35f)) * 2 * PI / N, Laengs = FMath::Pow(FMath::Abs(FMath::Cos(w - Wi)), 3.f), a = (14 + 46 * k) * Zu.FRandRange(.7f, 1.5f), b = a + (60 + 330 * k) * (.35f + .9f * Laengs) * Zu.FRandRange(.6f, 1.2f) * Weit; Strahl(w, a, b, (2.f + 7 * k) * Zu.FRandRange(.5f, 1.2f), i % 4 == 3 ? FLinearColor(.01f, .008f, .008f, .8f * g) : FLinearColor(1, .97f, .92f, .85f * g)); }
+			++E; for (int32 v = 0; v < 2; ++v) Strahl(Wi + v * PI, 0, (110 + 420 * k) * Weit, 5 + 13 * k, I.bKrit ? FLinearColor(1, .16f, .08f, g) : FLinearColor(1, 1, 1, g)); ++E;
+		}
 	}
 	if (M->InventarSicht() > .98f) return E; // das Inventar deckt alles Weitere ab
 	if (A > .01f)

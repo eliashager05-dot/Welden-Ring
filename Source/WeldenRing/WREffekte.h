@@ -17,7 +17,7 @@ public:
 	void Leere();
 
 	void Funken(const FVector& Ort, const FVector& Richtung, int32 Zahl, bool bGold = false, float Kraft = 1);
-	void Blut(const FVector& Ort, const FVector& Richtung, int32 Zahl, float Boden);
+	void Blut(const FVector& Ort, const FVector& Richtung, int32 Zahl, float Boden, float Kraft = 1);
 	void Staub(const FVector& Ort, int32 Zahl, float Weite, float Groesse);
 	void Glut(const FVector& Ort, float Weite, int32 Zahl, float Auf = 120);
 	void Asche(const FVector& Ort, float Weite, int32 Zahl);

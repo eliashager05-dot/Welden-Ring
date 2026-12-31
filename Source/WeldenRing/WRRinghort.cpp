@@ -17,7 +17,6 @@ namespace
 	int32 StufenPreis(int32 Stufe) { const int32 n = FMath::Max(0, Stufe - 9); return 400 + 60 * n + 5 * n * n; }
 	FVector Vorn(float G) { return FRotator(0, G, 0).Vector(); }
 	float Richtung(const FVector& V) { return FMath::RadiansToDegrees(FMath::Atan2(V.Y, V.X)); }
-	FString Pfeil(const TCHAR* N, float A, float B) { return FMath::Abs(A - B) < .01f ? FString() : FString::Printf(TEXT("%s %.0f auf %.0f.  "), N, A, B); }
 }
 
 // ---------------------------------------------------------------- Menues
@@ -39,6 +38,7 @@ void AWRKampfmodus::Rede(const TCHAR* Wer, const FVector& O, TArray<FRede> Z, TF
 
 void AWRKampfmodus::MenueSchritt(float D, const FWREingabe& X)
 {
+	if (APlayerController* P = GetWorld()->GetFirstPlayerController(); P && bMenueZeiger) P->SetShowMouseCursor(!bController);
 	Menue.Uhr += D; if (SZ == ESp::Tod || bRegie) { MenueZu(); return; } if (Menue.Uhr < .18f) return;
 	if (Menue.Art == EMenue::Rede)
 	{
@@ -48,10 +48,11 @@ void AWRKampfmodus::MenueSchritt(float D, const FWREingabe& X)
 	}
 	const int32 N = Menue.Zeilen.Num(), Alt = Menue.Wahl; if (!N) { MenueZu(); return; } const bool bQuer = Menue.Art == EMenue::Frage;
 	if (bQuer ? X.bLinks : X.bHoch) Menue.Wahl = (Menue.Wahl + N - 1) % N; if (bQuer ? X.bRechts : X.bRunter) Menue.Wahl = (Menue.Wahl + 1) % N;
-	const int32 Maus = Anzeige && !bController ? Anzeige->PunktUnterMaus() : -1; if (Maus >= 0 && Maus < N && X.Blick.SizeSquared() > .0001) Menue.Wahl = Maus; if (Menue.Wahl != Alt) Ton->Klang(TEXT("Wahl"), .5f);
+	const int32 Maus = Anzeige && !bController && TestOrdner.IsEmpty() ? Anzeige->PunktUnterMaus() : -1; if (Maus >= 0 && Maus < N && (X.bMaus || X.bKlick)) Menue.Wahl = Maus; if (Menue.Wahl != Alt) Ton->Klang(TEXT("Wahl"), .5f);
 	if (X.bWeg || X.bPause) { Ton->Klang(TEXT("Ok"), .4f); if (Menue.Art == EMenue::Stufen) FeuerMenue(); else if (Menue.Art == EMenue::Feuer) Aufstehen(); else if (bQuer) { const auto F = Menue.Zeilen.Last().Tu; F(0); } else MenueZu(); return; }
-	if (!Menue.Zeilen.IsValidIndex(Menue.Wahl)) return; const FZeile Z = Menue.Zeilen[Menue.Wahl]; const bool bOk = X.bOk || X.bHandeln || (X.bKlick && Maus == Menue.Wahl), bSchieb = Menue.Art == EMenue::Stufen && (X.bLinks || X.bRechts); if ((!bOk && !bSchieb) || !Z.Tu) return;
-	if (!Z.bGeht && !X.bLinks) { Ton->Klang(TEXT("Block1"), .25f, .7f); return; } if (Menue.Art != EMenue::Laden && Menue.Art != EMenue::Schmiede) Ton->Klang(TEXT("Ok"), .45f); Z.Tu(bSchieb && X.bLinks ? -1 : bSchieb ? 1 : 0);
+	if (Menue.Art == EMenue::Stufen) { StufenSchritt(X, Maus); return; }
+	if (!Menue.Zeilen.IsValidIndex(Menue.Wahl)) return; const FZeile Z = Menue.Zeilen[Menue.Wahl]; const bool bOk = X.bOk || X.bHandeln || (X.bKlick && Maus == Menue.Wahl); if (!bOk || !Z.Tu) return;
+	if (!Z.bGeht) { Ton->Klang(TEXT("Block1"), .25f, .7f); return; } if (Menue.Art != EMenue::Laden && Menue.Art != EMenue::Schmiede) Ton->Klang(TEXT("Ok"), .45f); Z.Tu(0);
 }
 
 bool AWRKampfmodus::Bezahle(int32 N) { if (Stand->Aschenseelen < N) return false; Stand->Aschenseelen -= N; return true; }
@@ -77,11 +78,21 @@ void AWRKampfmodus::VolkSchritt(float D)
 	Volk->bSchmiedHoertZu = bHub && MenueOffen() && RedeOrt.Equals(WR::Schmiede(440, 0), 5) && SchmiedUhr <= 0; Volk->bKoederDa = !(Stand->MauerStand & 128);
 	const FVector Schulter = Ritter->Knochen(TEXT("upperarm_l")) + FRotator(0, S.Gier, 0).RotateVector(FVector(-3, 1, 25)); const bool bUnruhig = SZ == ESp::Rolle || SZ == ESp::Schritt || SZ == ESp::Tod || SZ == ESp::Taumel || SZ == ESp::Kritisch || (SZ == ESp::Auf && S.T < 1.4f) || Ablauf == EAblauf::Medaillon || (Ritter->IsHidden() && RedeFilm <= 0);
 	Volk->Schritt(D, bHub, bMauer, S.P + FVector(0, 0, 160), Schulter, S.Gier, bUnruhig, *Ton, *Fx);
+	FeuerBild(D);
 	// Beim Sprechen rueckt die Kamera an die Figur heran
 	RedeFilm = FMath::FInterpConstantTo(RedeFilm, bRedeFilm && MenueOffen() ? 1 : 0, D, 2.2f); if (RedeFilm > 0 && bHub && Ablauf == EAblauf::Hub)
 	{
 		const FVector Hin = (RedeOrt - S.P).GetSafeNormal2D(), Quer(-Hin.Y, Hin.X, 0); const bool bSitzt = RedeOrt.Equals(WR::Haendler, 5); const float d = FVector::Dist2D(RedeOrt, S.P); FilmOrt = S.P + Hin * FMath::Max(-10.f, d - 235) + Quer * 78 + FVector(0, 0, bSitzt ? 128 : 160); FilmBlick = RedeOrt + Quer * -14 + FVector(0, 0, bSitzt ? 86 : 143); Film = FMath::SmoothStep(0.f, 1.f, RedeFilm);
 	}
+}
+
+/** Am Leuchtfeuer: Ritter und Feuer stehen in der rechten Bildhaelfte, links liegt das Menue */
+void AWRKampfmodus::FeuerBild(float D)
+{
+	const bool bAn = SZ == ESp::Rast && (Menue.Art == EMenue::Feuer || Menue.Art == EMenue::Stufen); FeuerFilm = FMath::FInterpConstantTo(FeuerFilm, bAn ? 1 : 0, D, bAn ? 1.3f : 2.2f); if (FeuerFilm <= 0 || (Ablauf != EAblauf::Hub && Ablauf != EAblauf::Mauer)) return;
+	if (bAn) FeuerOrt = S.P + Vorn(S.Gier) * 85; const FVector Vor = Vorn(S.Gier), Mitte = FeuerOrt + FVector(0, 0, 78); FVector Best = Mitte; float Weit = 0;
+	for (const float g : { 118.f, -118.f, 70.f, -70.f }) { const FVector Z = Mitte + Vorn(S.Gier + g) * 480 + FVector(0, 0, 42); const float w = Welt->Sicht(Mitte + FVector(0, 0, 40), Z, Ort); if (w > Weit + .12f) { Weit = w; Best = FMath::Lerp(Mitte + FVector(0, 0, 40), Z, w * .95f); } }
+	const FVector Hin = (Mitte - Best).GetSafeNormal2D(), Quer(-Hin.Y, Hin.X, 0); FilmOrt = Best; FilmBlick = Mitte - Quer * FVector::Dist2D(Mitte, Best) * .23f; Film = FMath::SmoothStep(0.f, 1.f, FeuerFilm);
 }
 
 // ---------------------------------------------------------------- Maiden
@@ -170,23 +181,35 @@ void AWRKampfmodus::Schmiede(int32 Wahl)
 void AWRKampfmodus::Aufstehen() { MenueZu(); if (SZ == ESp::Rast) { SZ = ESp::Auf; Spiele(S, EAkt::R_Aufstehen, 1.4f, .2f); } }
 void AWRKampfmodus::FeuerMenue(int32 Wahl)
 {
-	MenueAuf(EMenue::Feuer, TEXT("LEUCHTFEUER"), TEXT("Die Klinge im Feuer ist warm. Leben und Flaschen sind erneuert."), Wahl); for (int32& P : StufenPlan) P = 0; const int32 St = Stand->Inv.Werte().Stufe; FZeile A, B;
-	A.Text = TEXT("Aufleveln"); A.Wert = FString::Printf(TEXT("Stufe %d"), St); A.Info = FString::Printf(TEXT("Gib Aschenseelen ins Feuer und werde stärker. Die nächste Stufe kostet %d."), StufenPreis(St)); A.Tu = [this](int32) { Stufen(); }; B.Text = TEXT("Aufstehen"); B.Tu = [this](int32) { Aufstehen(); }; Menue.Zeilen = { A, B };
+	MenueAuf(EMenue::Feuer, TEXT("Leuchtfeuer"), FString(), Wahl); for (int32& P : StufenPlan) P = 0; const int32 St = Stand->Inv.Werte().Stufe; FZeile A, B;
+	A.Text = TEXT("Aufleveln"); A.Info = FString::Printf(TEXT("Stufe %d. Die nächste kostet %d Seelen."), St, StufenPreis(St)); A.Tu = [this](int32) { Stufen(); }; B.Text = TEXT("Aufstehen"); B.Info = TEXT("Leben und Flaschen sind erneuert."); B.Tu = [this](int32) { Aufstehen(); }; Menue.Zeilen = { A, B };
 }
-/** Punkte werden erst geplant und beim Bestaetigen bezahlt */
+/** Links und rechts legen fest, auf welche Stufe jedes Attribut soll. Erst Enter oder X bezahlt, und zwar von jeder Zeile aus. */
 void AWRKampfmodus::Stufen(int32 Wahl)
 {
-	FWRInventar Mit = Stand->Inv; int32 Neu = 0, Preis = 0; for (int32 i = 0; i < 7; ++i) { Mit.Attribute[i] += StufenPlan[i]; Neu += StufenPlan[i]; } const FWRWerte V = Stand->Inv.Werte(), N = Mit.Werte(); for (int32 i = 0; i < Neu; ++i) Preis += StufenPreis(V.Stufe + i); const int32 Naechst = StufenPreis(V.Stufe + Neu); const bool bReicht = Stand->Aschenseelen >= Preis + Naechst;
-	MenueAuf(EMenue::Stufen, TEXT("AUFLEVELN"), Neu ? FString::Printf(TEXT("Stufe %d auf %d für %d Seelen."), V.Stufe, V.Stufe + Neu, Preis) : FString::Printf(TEXT("Stufe %d. Die nächste kostet %d Seelen."), V.Stufe, Naechst), Wahl);
+	FAufstieg& A = Aufstieg; A = FAufstieg(); FWRInventar Mit = Stand->Inv; for (int32 i = 0; i < 7; ++i) { Mit.Attribute[i] += StufenPlan[i]; A.Neu += StufenPlan[i]; } A.Jetzt = Stand->Inv.Werte(); A.Dann = Mit.Werte();
+	for (int32 i = 0; i < A.Neu; ++i) A.Preis += StufenPreis(A.Jetzt.Stufe + i); A.Naechst = StufenPreis(A.Jetzt.Stufe + A.Neu); A.bReicht = Stand->Aschenseelen >= A.Preis + A.Naechst; MenueAuf(EMenue::Stufen, TEXT("Aufleveln"), FString(), Wahl);
 	static const TCHAR* Wozu[7] = { TEXT("Mehr Leben."), TEXT("Mehr Ausdauer und Traglast."), TEXT("Schwere Waffen treffen härter."), TEXT("Leichte Klingen treffen härter."), TEXT("Mehr Mana."), TEXT("Stärkt Wunder. Noch spricht keines zu dir."), TEXT("Stärkt Verborgenes. Noch zeigt es sich nicht.") };
-	const int32 r = Stand->Inv.Rechts ? 1 : 0; const FString Folge = Pfeil(TEXT("Leben"), V.Leben, N.Leben) + Pfeil(TEXT("Ausdauer"), V.Ausdauer, N.Ausdauer) + Pfeil(TEXT("Mana"), V.Mana, N.Mana) + Pfeil(TEXT("Angriff"), V.Angriff[r], N.Angriff[r]);
-	for (int32 i = 0; i < 7; ++i)
-	{
-		FZeile Z; Z.Text = WRKatalog::AttributName(EWRAttribut(i)); Z.Wert = StufenPlan[i] ? FString::Printf(TEXT("‹  %d  +%d  ›"), V.Attribute[i] + StufenPlan[i], StufenPlan[i]) : FString::FromInt(V.Attribute[i]); Z.bGeht = bReicht || StufenPlan[i] > 0; Z.Info = FString(Wozu[i]) + TEXT(" ") + (Folge.IsEmpty() && !bReicht ? FString(TEXT("Dafür fehlen dir Aschenseelen.")) : Folge);
-		Z.Tu = [this, i, bReicht](int32 R) { if (R < 0) StufenPlan[i] = FMath::Max(0, StufenPlan[i] - 1); else if (bReicht) ++StufenPlan[i]; Stufen(i); }; Menue.Zeilen.Add(Z);
-	}
-	FZeile B; B.Text = TEXT("Bestätigen"); B.bGeht = Neu > 0; B.Wert = Neu ? FString::Printf(TEXT("%d Seelen"), Preis) : FString(); B.Info = Folge;
-	B.Tu = [this, Preis, Neu](int32) { if (!Neu || !Bezahle(Preis)) return; for (int32 i = 0; i < 7; ++i) { Stand->Inv.Attribute[i] += StufenPlan[i]; StufenPlan[i] = 0; } AusruestungAnwenden(true); Speichere(); Ton->Klang(TEXT("Aufwerten"), .7f, .8f); Fx->Glut(S.P + FVector(0, 0, 90), 40, 50, 170); Fx->Blitz(S.P + FVector(0, 0, 130), FLinearColor(1, .6f, .24f), 60, .9f); if (!TestOrdner.IsEmpty()) Protokoll(FString::Printf(TEXT("STUFE %d, Leben %.0f, Seelen %d"), Wert.Stufe, S.LebenMax, Stand->Aschenseelen)); Stufen(0); }; Menue.Zeilen.Add(B);
+	for (int32 i = 0; i < 7; ++i) { FZeile Z; Z.Text = WRKatalog::AttributName(EWRAttribut(i)); Z.bGeht = A.bReicht || StufenPlan[i] > 0; Z.Info = Wozu[i]; Menue.Zeilen.Add(Z); }
+	FZeile B; B.Text = TEXT("Bestätigen"); B.bGeht = A.Neu > 0; B.Info = A.Neu ? FString::Printf(TEXT("%d Seelen für %d %s."), A.Preis, A.Neu, A.Neu == 1 ? TEXT("Stufe") : TEXT("Stufen")) : FString(TEXT("Wähle zuerst, was du steigern willst.")); Menue.Zeilen.Add(B);
+}
+void AWRKampfmodus::Plane(int32 i, int32 R)
+{
+	if (i < 0 || i > 6) return; if (R > 0 ? !Aufstieg.bReicht : StufenPlan[i] <= 0) { Ton->Klang(TEXT("Block1"), .22f, .7f); if (R > 0) Menue.Text = TEXT("Dafür fehlen dir Seelen."); return; }
+	StufenPlan[i] += R > 0 ? 1 : -1; Ton->Klang(TEXT("Wahl"), .6f, R > 0 ? 1.15f : .9f); Stufen(i);
+}
+void AWRKampfmodus::StufenFest()
+{
+	const int32 Neu = Aufstieg.Neu; if (!Neu || !Bezahle(Aufstieg.Preis)) { Ton->Klang(TEXT("Block1"), .25f, .7f); Menue.Text = Aufstieg.bReicht ? TEXT("Wähle zuerst mit links und rechts, was du steigern willst.") : TEXT("Dafür fehlen dir Seelen."); return; }
+	for (int32 i = 0; i < 7; ++i) { Stand->Inv.Attribute[i] += StufenPlan[i]; StufenPlan[i] = 0; } AusruestungAnwenden(true); Speichere(); Ton->Klang(TEXT("Aufwerten"), .7f, .8f); Fx->Glut(S.P + FVector(0, 0, 90), 40, 50, 170); Fx->Blitz(S.P + FVector(0, 0, 130), FLinearColor(1, .6f, .24f), 60, .9f);
+	if (!TestOrdner.IsEmpty()) Protokoll(FString::Printf(TEXT("STUFE %d, Leben %.0f, Seelen %d"), Wert.Stufe, S.LebenMax, Stand->Aschenseelen)); const int32 Zeile = FMath::Min(Menue.Wahl, 6); Stufen(Zeile); Menue.Text = FString::Printf(TEXT("Du bist jetzt Stufe %d."), Wert.Stufe);
+}
+/** Flaechen fuer die Maus: 0 bis 6 Attribute, 7 Bestaetigen, danach je Attribut ein Pfeil zurueck und einer vor */
+void AWRKampfmodus::StufenSchritt(const FWREingabe& X, int32 Maus)
+{
+	if (Maus >= 8 && Maus < 22 && (X.bMaus || X.bKlick)) Menue.Wahl = (Maus - 8) / 2; const int32 W = Menue.Wahl;
+	if (X.bKlick && Maus >= 8) { Plane((Maus - 8) / 2, Maus % 2 ? 1 : -1); return; } if (X.bLinks || X.bRechts || X.Rad) { Plane(W, X.bRechts || X.Rad > 0 ? 1 : -1); return; }
+	if (X.bOk || X.bFest || (X.bKlick && Maus == 7)) StufenFest();
 }
 
 // ---------------------------------------------------------------- Homeward-Medaillon

@@ -232,8 +232,8 @@ void AWRKampfmodus::TriffGegner(int32 i, float Sch, float Ha, const FVector& Pkt
 	}
 	else
 	{
-		X.Leben -= Sch * TestMal; Halt(bKrit ? .09f : Sch > 150 ? .07f : .045f); Wackel(bKrit ? .6f : Sch * .0011f); if (bKrit) Ton->Klang(TEXT("Kritisch"), 1); else Ton->Eins(TEXT("Treffer"), 3, .85f, &Pkt); Fx->Funken(Pkt, R + FVector(0, 0, .3), bGross ? 14 : 7); Fx->Blut(Pkt, R, bKrit ? 30 : 11, X.Grund + 1);
-		const FVector Ax = FVector::CrossProduct(FVector::UpVector, FRotator(0, -X.Gier + 90, 0).RotateVector(-R)); X.Stoss += Ax * FMath::Min(16.f, Sch * .08f);
+		X.Leben -= Sch * TestMal; Wucht(i, Sch, Pkt, R, bKrit, X.Leben <= 0, X.Grund + 1);
+		const FVector Ax = FVector::CrossProduct(FVector::UpVector, FRotator(0, -X.Gier + 90, 0).RotateVector(-R)); X.Stoss += Ax * FMath::Min(24.f, Sch * .12f);
 	}
 	if (X.Leben <= 0)
 	{
@@ -261,6 +261,7 @@ void AWRKampfmodus::KlingenMauer(float H)
 	{
 		FVector G, Sp; Ritter->Klinge(S.P, S.Gier, AWRFigur::Clip(S.Akt).WaffeBei(S.T), G, Sp); const TArray<FVector2f>& F = AWRFigur::Clip(S.Akt).Fenster; const bool bAn = F.Num() && S.T >= F[0].X && S.T <= F[0].Y; if (HiebSchnitt != S.Schnitt) { HiebSchnitt = S.Schnitt; HiebMaske = 0; }
 		if (F.Num() && S.T > F[0].X - .06f && S.T < F[0].Y + .05f) Ritter->SpurPunkt(G, Sp, bAufgeladen ? .5f : .28f);
+		if (S.bKlinge && !Sp.Equals(S.KlingeS, .5)) HiebR = (Sp - S.KlingeS).GetSafeNormal();
 		if (bAn && S.bKlinge) for (int32 i = 0; i < Gegner.Num(); ++i)
 		{
 			FGegner& Q = Gegner[i]; if (!Q.Lebt() || (HiebMaske & (1u << i)) || FVector::DistSquared(Q.K.P, S.P) > 160000) continue; const float M = Truppe[i]->Mass; FVector Wo; if (!Trifft(S.KlingeG, S.KlingeS, G, Sp, Q.K.P + FVector(0, 0, 25 * M), Q.K.P + FVector(0, 0, (Q.Z == EGe::Bruch ? 105 : 155) * M), 34 * M + 10, Wo)) continue; if (Welt->Sicht(S.P + FVector(0, 0, 120), Q.K.P + FVector(0, 0, 120), Ort) < .9f) continue;
@@ -298,7 +299,7 @@ void AWRKampfmodus::ZeichneMauer(float D, float A)
 		const FGArt& Ar = Arten[G.Art]; FWRHaltung& Ha = F.Haltung(); Ha.Unten.Reset(); Ha.Schnitt = X.Schnitt; Ha.Uebergang = FMath::Max(X.Uebergang, .001f); Ha.Stoss = X.Stoss; Ha.KopfGroesse = 1; Ha.ObenGewicht = 0; auto Kreislauf = [&](EAkt C, double t, float g) { if (g > .01f) Ha.Unten.Add({ AWRFigur::Clip(C).Folge, t * AWRFigur::Clip(C).Laenge, g, true }); };
 		if (X.Akt != EAkt::Keine) { const FWRClip& C = AWRFigur::Clip(X.Akt); Ha.Unten.Add({ C.Folge, C.FolgeZeit(X.T), 1, false }); }
 		else { const float v = FMath::Abs(G.Tempo), g = FMath::Clamp(v / 90, 0.f, 1.f), l = Ar.LaufA == Ar.GehA ? 0 : FMath::Clamp((v - 170) / 100, 0.f, 1.f); Kreislauf(Ar.Ruhe, (Zeit + i * 1.7) / AWRFigur::Clip(Ar.Ruhe).Laenge, 1 - g); Kreislauf(Ar.GehA, FMath::Fmod(X.Gang, 1.), g * (1 - l)); Kreislauf(Ar.LaufA, FMath::Fmod(X.Gang, 1.), g * l); }
-		F.Boden = X.Grund; F.Zeige(FMath::Lerp(X.Vorher, X.P, A), X.GierVorher + Diff(X.GierVorher, X.Gier) * A, D);
+		F.Boden = X.Grund; F.Zeige(FMath::Lerp(X.Vorher, X.P, A) + Zittern(i), X.GierVorher + Diff(X.GierVorher, X.Gier) * A, D);
 		if (G.Waechter < 0 && G.Z != EGe::Tod && (G.Balken < 5 || (bZiel && ZielNr == i))) Balkenliste.Add({ F.Knochen(TEXT("head")) + FVector(0, 0, 38), X.Leben / X.LebenMax, G.Spur / X.LebenMax, G.Balken < 4 ? 1.f : bZiel && ZielNr == i ? 1.f : 5 - G.Balken });
 	}
 	for (int32 i = 0; i < Pfeile.Num(); ++i) { const bool b = Pfeile[i].Alter < 9 && Ort == WR::EOrt::Mauer; PfeilNetz[i]->SetVisibility(b); if (b) PfeilNetz[i]->SetWorldLocationAndRotation(Pfeile[i].P, Pfeile[i].V.Rotation()); }
@@ -327,6 +328,7 @@ FWREingabe AWRKampfmodus::MauerBot(float D)
 	{
 		const FGegner& G = Gegner[g]; if (bTod) { if (Best > 200) Hin(G.K.P); return X; } if (bZiel && ZielNr != g && Warte < 0) { ZielNr = g; } if (!bZiel) { ZielNr = g; bZiel = true; } if (G.Z == EGe::Bruch) { if (KritGegner() >= 0 && Warte < 0) { X.bLeicht = true; Warte = .5f; } else if (Best > 170) Hin(G.K.P); return X; }
 		float Bis = 9; for (const FGegner& Q : Gegner) if (Q.Z == EGe::Angriff && Q.Nr >= 0 && Q.Art != 3 && FVector::Dist(Q.K.P, S.P) < 520) { const TArray<FVector2f>& F = AWRFigur::Clip(Q.K.Akt).Fenster; for (const FVector2f& f : F) if (Q.K.T < f.X) { Bis = FMath::Min(Bis, f.X - Q.K.T); break; } }
+		static float Halte = 0; Halte -= D; if (TestGefallen % 3 == 1 && Bis < .5f && Ausdauer > 30) Halte = .9f; if (Halte > 0) { X.bBlock = true; return X; } if (TestGefallen % 3 == 2 && TestParade < 6 && Bis < .22f && Bis > .1f && Warte < 0) { X.bParade = true; Warte = .8f; static int32 PN = 0; if (++PN < 4) Protokoll(FString::Printf(TEXT("  PARADE gedrueckt, Schild da %d, Prothese %d"), SchildDa(), Ritter->bProthese)); return X; } if (static ESp Vor = ESp::Frei; SZ != Vor) { Vor = SZ; if (SZ == ESp::Parade) Protokoll(TEXT("  PARADE laeuft")); }
 		if (Bis < .17f && Ausdauer > 20 && Warte < 0) { X.Lauf = FVector2D(FMath::RandBool() ? 1 : -1, .1); X.bAusweich = true; Warte = .42f; return X; } if (Best > (G.Art >= 4 ? 215 : 175)) Hin(G.K.P); else if (Bis > .42f && Ausdauer > 30 && Warte < 0) { X.bLeicht = true; Warte = .24f; } return X;
 	}
 	bZiel = false; if (Weg >= N) return X; const FVector Z = Me(P[Weg][0], P[Weg][1]); const float d = FVector::Dist2D(Z, S.P);

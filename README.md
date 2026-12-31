@@ -14,7 +14,7 @@ Souls-like in Unreal Engine 5.9. Fertig sind Vorspann (Bron Studios, Titan Games
 | Blocken | Rechte Maustaste halten | LB |
 | Parieren | F | LT |
 | Rolle, im Stand Schritt zurück | Leertaste tippen | B tippen |
-| Rennen | Leertaste halten | B halten |
+| Rennen, kostet keine Ausdauer | Leertaste halten | B halten |
 | Schnellgegenstand benutzen, zum Beispiel die Flasche | R | X |
 | Waffe wechseln, Schnellgegenstand wechseln | Pfeil rechts, Pfeil runter | Steuerkreuz rechts, runter |
 | Inventar | Tab oder I | Ansicht |
@@ -36,7 +36,7 @@ Kniet der König nach gebrochener Haltung, löst ein leichter Angriff von vorn d
 | `Source/WeldenRing/WRWelt.*` | Gruft, Kathedrale, Vorderhof, Ringhort (Hub), Licht, Nebel, feste Hindernisse |
 | `Source/WeldenRing/WRMauer.cpp` | die Hohe Mauer: Aufbau der Karte, begehbare Flächen, Hindernisse, Licht |
 | `Source/WeldenRing/WRGegner.cpp` | Reise über den Stein, Gegner, Pfeile, Minibosse, Scherben. Alle Werte stehen oben |
-| `Source/WeldenRing/WRDrache.*` | der Drache: Flügel, Hals, Schwanz und Krallen bewegt das Programm |
+| `Source/WeldenRing/WRDrache.*` | Sunfyre, der Drache: Flügel, Hals, Schwanz und Krallen bewegt das Programm |
 | `Source/WeldenRing/WRFigur.*`, `WRAnim.*` | Ritter und König mit Rüstung und Klinge, der König mit Umhang |
 | `Source/WeldenRing/WRVolk.*` | Maiden, Händler, Schmied und Rabe: Bewegung und Klang |
 | `Source/WeldenRing/WRRinghort.cpp` | Gespräche, Laden, Schmiede, Aufleveln, Homeward-Medaillon. Preise stehen oben |
@@ -71,9 +71,15 @@ Die Werte stehen in `WRKampfmodus.cpp` unter „Ausweichen und Nachsetzen“: Un
 
 `Werkzeuge/rolltest.ps1 -Exe <Spiel>/WeldenRing.exe` prüft das ohne Fenster und schneller als in Echtzeit: Ein Testspieler rollt nur und schlägt nach dem letzten Schlag zurück. Im Protokoll steht, wie viele Schläge trafen und ob der Gegenschlag ankam.
 
+## Schwerthaltung und Treffer
+
+Der Ritter läuft je nach Ausrüstung anders (`AWRKampfmodus::Trage`): mit Schild (`R_*`), mit Einhänder ohne Schild und Klinge schräg nach unten (`E_*`) oder mit dem Zweihänder über der Schulter (`Z_*`, auch eigene Hiebe). `anim.py L` rechnet die beiden letzten, `abstand.py R|L` meldet, wo sich Arme, Klinge und Körper berühren.
+
+Jeder Treffer des Ritters läuft durch `AWRKampfmodus::Wucht`: kurzer Stillstand, helles Bild, Ruck der Kamera, Klang, Blut und Vibration, alles nach Schwere des Hiebs. „Trefferblitz“ und „Kamerawackeln“ lassen sich in den Einstellungen abschwächen. `ton.py hiebe` berechnet die Klänge.
+
 ## Nach dem Kampf: Vorderhof, Drache, Ringhort
 
-Ob Sieg oder Niederlage, danach läuft dieselbe Zwischenszene (`AWRKampfmodus::RegieSchritt`, alle Zeiten stehen in `namespace RG`): Vladek schlägt dem Ritter die linke Hand ab und schleudert ihn durch das Tor in den Vorderhof. Als er zum letzten Hieb ausholt, greift der Drache den Ritter und trägt ihn in den Ringhort. Nach einem Sieg steht Vladek wieder auf, weil ihn der gebrochene Eid nicht sterben lässt. Der Spielstand merkt sich das (`bHandVerloren`) und beginnt fortan im Ringhort. Am Schrein links vor dem Startpunkt lässt sich der Kampf in der Erinnerung wiederholen, dort noch mit beiden Händen. Wer die Szene schon kennt, überspringt sie mit E.
+Ob Sieg oder Niederlage, danach läuft dieselbe Zwischenszene (`AWRKampfmodus::RegieSchritt`, alle Zeiten stehen in `namespace RG`): Vladek schlägt dem Ritter die linke Hand ab und schleudert ihn durch das Tor in den Vorderhof. Als er zum letzten Hieb ausholt, packt der goldene Drache Sunfyre den Ritter an beiden Unterarmen und trägt ihn in den Ringhort. Die Beine des Drachen greifen dabei per Rechnung nach den Armen (`AWRDrache::GreifZiel`, `Greifen`), der Ritter hängt an `Drache->Griff()`. Nach einem Sieg steht Vladek wieder auf, weil ihn der gebrochene Eid nicht sterben lässt. Der Spielstand merkt sich das (`bHandVerloren`) und beginnt fortan im Ringhort. Am Schrein links vor dem Startpunkt lässt sich der Kampf in der Erinnerung wiederholen, dort noch mit beiden Händen. Wer die Szene schon kennt, überspringt sie mit E.
 
 `Werkzeuge/bau/ringhort.py` baut Halle, Hofmauer und Hand, `drache.py` den Drachen samt Knochen. Ins Spiel: `WR_TEIL=hub,netze,drache sh ue.sh einbau.py`. Die Maße der Halle stehen in `ringhort.py` und gleich noch einmal in `namespace RH` in `WRWelt.cpp`.
 
@@ -82,6 +88,8 @@ Ob Sieg oder Niederlage, danach läuft dieselbe Zwischenszene (`AWRKampfmodus::R
 Beim ersten Gespräch gibt die Maiden dem Ritter die Armprothese und das Homeward-Medaillon. Vorher antwortet der Reisestein nicht. Das Medaillon liegt im Schnellzugriff, verbraucht sich nicht und trägt ihn in den Ringhort oder zum Leuchtfeuer der letzten Rast (`Stand->LetztesFeuer`), aber nur in Ringhort und Hoher Mauer und nur, solange kein Gegner in der Nähe wach ist.
 
 Leuchtfeuer sind die Rastpunkte: ein Lagerfeuer mit einem Schwert darin. Dort füllen sich Leben und Flaschen, und mit Aschenseelen steigt der Ritter auf (`StufenPreis`).
+
+Beim Aufleveln wählt man mit hoch und runter ein Attribut und legt mit links und rechts (Steuerkreuz, Stick, A und D, Mausrad oder Pfeile) die Zielstufe fest. Enter oder X bestätigt von jeder Zeile aus, erst dann werden Seelen bezahlt (`Stufen`, `StufenSchritt`, `StufenFest` in `WRRinghort.cpp`). `Werkzeuge/bau/menue_bilder.py` berechnet die Zeichen.
 
 Der Händler hat anfangs nichts zu verkaufen und bittet darum, nach seinem Raben zu suchen. Der Vogelköder liegt neben der Asche, in der der Ritter auf der Hohen Mauer erwacht. Der Rabe sitzt auf dem Leichenbaum im toten Ende hinter dem ersten Wehrgang (`WR::RabeWild`) und verrät sich nur durch sein Krächzen. Der Köder wirkt nur in seiner Nähe; danach sitzt er auf der Schulter, bis der Ritter mit dem Händler spricht. Dann öffnet der Laden (`Waren`). Der Schmied in der Kammer hinter der Hallenwand hebt Waffen mit Kleinen Scherben bis +3. Den Stand halten `Haendler` und `Rabe` im Spielstand fest.
 

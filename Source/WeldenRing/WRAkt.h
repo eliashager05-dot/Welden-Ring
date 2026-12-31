@@ -5,6 +5,7 @@ enum class EAkt : uint8
 	Keine,
 #define WR_AKTION(N, D, S, ...) N,
 #include "WRAktionenR.inc"
+#include "WRAktionenL.inc"
 #include "WRAktionenK.inc"
 #include "WRAktionenM.inc"
 #undef WR_AKTION

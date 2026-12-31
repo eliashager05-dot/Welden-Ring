@@ -132,11 +132,10 @@ float3 S=normalize(Sonne.xyz); float s=saturate(dot(d,S)); float3 t=lerp(float3(
     sage('Materialien fertig')
 SLOT = dict(Stein='MI_Stein', Metall='MI_Metall', Gold='MI_Gold', Glut='MI_Glut', Wachs='MI_Wachs', Knochen='MI_Knochen', Stoff='MI_Banner', Holz='MI_Holz', Leder='MI_R_Leder', Kette='MI_R_Kette')
 SONDER = {'Glas_Saal': 'MI_Glas_Saal', 'Glas_Gruft': 'MI_Glas_Gruft', 'Glas_Rose': 'MI_Glas_Rose', 'Nebelwand': 'M_Nebelwand', 'Gelaende': 'MI_Erde', 'Grasbueschel': 'M_Gras', 'Spinnweb': 'MI_Web'}
-if 'hub' in TEIL: # Ringhort, Vorderhof und Drache; einzeln, damit die uebrigen Materialien unberuehrt bleiben
+if 'hub' in TEIL: # Ringhort und Vorderhof; einzeln, damit die uebrigen Materialien unberuehrt bleiben
     S3 = lambda n: dict(Farbe=f'T_{n}_D', Normale=f'T_{n}_N', Maske=f'T_{n}_M'); F = 'M_Flaeche'; bew = dict(Bewegt=1, Streuung=.5, Grossraum=.7)
     abl('MI_Hub', F, S3('Stein'), Ton=(.27, .28, .29, 1), Kante=.8, Kantenfarbe=(.36, .36, .34, 1)); abl('MI_HubBoden', F, S3('Stein'), Ton=(.24, .25, .27, 1), Nass=.95, Kante=.6); abl('MI_HubGold', F, S3('Metall'), Ton=(.50, .32, .11, 1), Kantenfarbe=(.95, .66, .26, 1), Kantenmetall=1, Kante=1., Rauheit=.9); abl('MI_HubGlut', F, S3('Stein'), Ton=(.12, .08, .07, 1), Glut=7., Glutfarbe=(1, .36, .06, 1)); abl('MI_Pfeiler', F, S3('Stein'), Ton=(.055, .055, .06, 1), Kante=.9, Kantenfarbe=(.22, .21, .2, 1), Rauheit=.75)
     abl('MI_Wasser', F, S3('Stein'), Ton=(.008, .010, .012, 1), Rauheit=.05, Normalkraft=.02, Streuung=0., Ritze=0., Grossraum=0., Kante=0.); abl('MI_Verband', F, S3('Stoff'), Ton=(.42, .20, .15, 1), **bew)
-    abl('MI_D_Haut', F, S3('Leder'), Ton=(.13, .12, .13, 1), Kante=.8, Kantenfarbe=(.24, .20, .18, 1), Rauheit=.8, Kacheln=1.5, Normalkraft=1.5, **bew); abl('MI_D_Flughaut', F, S3('Leder'), Ton=(.26, .075, .05, 1), Kante=.6, Kantenfarbe=(.10, .05, .045, 1), **bew); abl('MI_D_Horn', F, S3('Stein'), Ton=(.42, .37, .29, 1), Kacheln=2., **bew); abl('MI_D_Glut', F, S3('Stein'), Ton=(.1, .06, .04, 1), Glut=16., Glutfarbe=(1, .34, .05, 1), **bew)
     # Schwebende Zeichenkreise. Werte je Karte: 0 Samen, 1 Helligkeit
     m = Mat('M_Zeichen', two_sided=True, blend_mode=unreal.BlendMode.BLEND_ADDITIVE, shading_model=unreal.MaterialShadingModel.MSM_UNLIT); uv = m.e('TextureCoordinate')
     c = m.hlsl(RAUSCH + '''float2 p=UV*2-1; float r=length(p); float z=Samen; float h0=R.h(float2(z,1)),h1=R.h(float2(z,2)),h2=R.h(float2(z,3)); float a=atan2(p.y,p.x)+T*(h0-.5)*.12+z*2.4; p=r*float2(cos(a),sin(a)); float v=0; float w=max(fwidth(r)*1.2,.0045);
@@ -202,15 +201,45 @@ if 'netze' in TEIL:
             s.set_editor_property('material_interface', unreal.load_asset(f'{W}/Mat/{mi}')); neu.append(s)
         a.set_editor_property('static_materials', neu); ns = a.get_editor_property('nanite_settings'); ns.set_editor_property('enabled', k not in ('Nebelwand', 'Banner', 'Flasche', 'Mauer_Fahne') and not k.startswith('Glas_')); a.set_editor_property('nanite_settings', ns); EL.save_loaded_asset(a); b = a.get_bounding_box(); sage(n, [str(x.get_editor_property('material_slot_name')) for x in neu], [round(x) for x in (b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z)])
     sage('Netze fertig, Fehler:', fehlt)
-if 'drache' in TEIL:
+if 'drache' in TEIL: # Sunfyre: eigene Bilder, eigene Stoffe, Netz mit drei Stufen. Braucht keinen anderen Teil
+    SC, SN, SM = ST.SAMPLERTYPE_COLOR, ST.SAMPLERTYPE_NORMAL, ST.SAMPLERTYPE_MASKS
+    for f in sorted(glob.glob(B + 'drache/tex/T_D_*.png')):
+        n = os.path.basename(f)[:-4]
+        if n.endswith('_H'): continue
+        t = lade(f, W + '/Bilder', n)
+        if not t: sage('FEHLER', n); continue
+        for k, v in (dict(srgb=False, compression_settings=TC.TC_NORMALMAP, lod_group=unreal.TextureGroup.TEXTUREGROUP_CHARACTER_NORMAL_MAP) if n[-2:] == '_N' else dict(srgb=False, compression_settings=TC.TC_MASKS, lod_group=unreal.TextureGroup.TEXTUREGROUP_CHARACTER) if n[-2:] == '_M' else dict(srgb=True, compression_settings=TC.TC_BC7, lod_group=unreal.TextureGroup.TEXTUREGROUP_CHARACTER)).items(): t.set_editor_property(k, v)
+        EL.save_loaded_asset(t); sage('Bild', n)
+    DB = lambda n: dict(Farbe=f'T_D_{n}_D', Normale=f'T_D_{n}_N', Maske=f'T_D_{n}_M')
+    def dreifach(m, n): uv = m.e('TextureCoordinate'); return m.t('Farbe', f'T_D_{n}_D', SC, uv), m.t('Normale', f'T_D_{n}_N', SN, uv), m.t('Maske', f'T_D_{n}_M', SM, uv)
+    # Gold: Schiller am flachen Rand in Gruenblau, etwas Eigenlicht aus der Grundfarbe, damit es im Dunkeln Gold bleibt
+    m = Mat('M_D_Gold'); d, n, k = dreifach(m, 'Schuppen')
+    c = m.hlsl('float f=1-saturate(dot(normalize(N),normalize(V))); float r=f*f*f; float3 ir=lerp(Schiller.rgb,Schiller2.rgb,saturate(.5+.5*sin(f*7+M.g*9))); float s=saturate(r*Schillern*M.b); Rau=clamp(M.g*Rauheit,.08,1); Met=saturate(M.b*Metall); Ao=lerp(1,M.r,.85); Licht=D*M.r*(Eigenlicht*(.45+1.6*r)); return lerp(D*Ton.rgb,ir,s);', dict(D=(d, 'RGB'), M=(k, 'RGB'), N=m.e('PixelNormalWS'), V=m.e('CameraVectorWS'), Ton=m.f('Ton', 1, 1, 1, 1), Schiller=m.f('Schiller', .16, .62, .56, 1), Schiller2=m.f('Schiller2', .95, .62, .30, 1), Schillern=m.z('Schillern', .38), Rauheit=m.z('Rauheit', 1), Metall=m.z('Metall', 1), Eigenlicht=m.z('Eigenlicht', .03)), 'float3', (('Rau', 'float'), ('Met', 'float'), ('Ao', 'float'), ('Licht', 'float3')))
+    for a, p in (('return', 'BASE_COLOR'), ('Rau', 'ROUGHNESS'), ('Met', 'METALLIC'), ('Ao', 'AMBIENT_OCCLUSION'), ('Licht', 'EMISSIVE_COLOR')): m.an((c, a), p)
+    m.an(m.hlsl('return normalize(float3(N.xy*Kraft,N.z));', dict(N=(n, 'RGB'), Kraft=m.z('Normalkraft', 1)), 'float3'), 'NORMAL'); m.fertig('SKELETAL_MESH')
+    # Flughaut: eine Lage, von beiden Seiten sichtbar, Licht scheint durch (Maske B), Adern und Knochen bleiben dunkel
+    m = Mat('M_D_Flughaut', two_sided=True, shading_model=unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE); d, n, k = dreifach(m, 'Flug')
+    c = m.hlsl('float f=1-saturate(abs(dot(normalize(N),normalize(V)))); float r=f*f*f; Rau=clamp(M.g*Rauheit,.1,1); Ao=lerp(1,M.r,.7); Durch=pow(saturate(D),1.25)*Durchfarbe.rgb*(M.b*Durchlass); Licht=D*M.b*Eigenlicht; return lerp(D,Schiller.rgb,saturate(r*Schillern));', dict(D=(d, 'RGB'), M=(k, 'RGB'), N=m.e('PixelNormalWS'), V=m.e('CameraVectorWS'), Schiller=m.f('Schiller', .40, .62, .64, 1), Schillern=m.z('Schillern', .30), Durchfarbe=m.f('Durchfarbe', 1.25, .92, .86, 1), Durchlass=m.z('Durchlass', 1.5), Rauheit=m.z('Rauheit', 1), Eigenlicht=m.z('Eigenlicht', .012)), 'float3', (('Rau', 'float'), ('Ao', 'float'), ('Durch', 'float3'), ('Licht', 'float3')))
+    for a, p in (('return', 'BASE_COLOR'), ('Rau', 'ROUGHNESS'), ('Ao', 'AMBIENT_OCCLUSION'), ('Durch', 'SUBSURFACE_COLOR'), ('Licht', 'EMISSIVE_COLOR')): m.an((c, a), p)
+    m.an((n, 'RGB'), 'NORMAL'); m.fertig('SKELETAL_MESH')
+    m = Mat('M_D_Auge'); d, n, k = dreifach(m, 'Auge'); c = m.hlsl('Rau=M.g; return D*M.b*Glut;', dict(D=(d, 'RGB'), M=(k, 'RGB'), Glut=m.z('Glut', .5)), 'float3', (('Rau', 'float'),)); m.an((d, 'RGB'), 'BASE_COLOR'); m.an((c, 'return'), 'EMISSIVE_COLOR'); m.an((c, 'Rau'), 'ROUGHNESS'); m.an((n, 'RGB'), 'NORMAL'); m.fertig('SKELETAL_MESH')
+    abl('MI_D_Schuppen', 'M_D_Gold', DB('Schuppen')); abl('MI_D_Bauch', 'M_D_Gold', DB('Bauch')); abl('MI_D_Kopf', 'M_D_Gold', DB('Kopf'), Schillern=.28); abl('MI_D_Horn', 'M_D_Gold', DB('Horn'), Schillern=.06, Eigenlicht=.015); abl('MI_D_Flughaut', 'M_D_Flughaut', DB('Flug')); abl('MI_D_Auge', 'M_D_Auge', DB('Auge'))
+    # Das alte Netz samt Skelett loescht ue.sh vor dem Start. Im laufenden Editor geloescht, bleiben seine Slots im neuen haengen
     op = unreal.FbxImportUI(); op.import_mesh = True; op.import_as_skeletal = True; op.import_materials = False; op.import_textures = False; op.import_animations = False; op.create_physics_asset = False; op.automated_import_should_detect_type = False; op.mesh_type_to_import = unreal.FBXImportType.FBXIT_SKELETAL_MESH; d = op.skeletal_mesh_import_data
     for k, v in dict(convert_scene=True, force_front_x_axis=False, import_uniform_scale=1., vertex_color_import_option=unreal.VertexColorImportOption.REPLACE, normal_import_method=unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS).items(): d.set_editor_property(k, v)
-    a = lade(B + 'fbx/SKM_Drache.fbx', W + '/Drache', 'SKM_Drache', op, unreal.FbxFactory()); neu = []
+    a = lade(B + 'fbx/SKM_Drache.fbx', W + '/Drache', 'SKM_Drache', op, unreal.FbxFactory())
+    for i in (1, 2):
+        if unreal.SkeletalMeshEditorSubsystem.import_lod(a, i, B + f'fbx/SKM_Drache_LOD{i}.fbx') != i: sage('FEHLER LOD', i)
+    try:
+        su = unreal.get_editor_subsystem(unreal.SkeletalMeshEditorSubsystem)
+        for i, g in ((1, .28), (2, .08)): su.set_lod_properties(a, i, {'ScreenSize': f'(Default={g})'})
+    except Exception as e: sage('LOD-Groessen nicht gesetzt', e)
+    neu = []
     for s in a.get_editor_property('materials'): o = str(s.get_editor_property('material_slot_name')).split('.')[0]; s.set_editor_property('material_interface', unreal.load_asset(f'{W}/Mat/MI_D_{o}')); neu.append(s); sage('Drache', o)
-    a.set_editor_property('materials', neu); EL.save_loaded_asset(a); EL.save_loaded_asset(a.get_editor_property('skeleton')); b = a.get_bounds(); sage('Drache Mitte', b.origin, 'halbe Groesse', b.box_extent, a.get_editor_property('skeleton').get_name())
+    a.set_editor_property('materials', neu); EL.save_loaded_asset(a); EL.save_loaded_asset(a.get_editor_property('skeleton')); b = a.get_bounds(); sage('Drache Mitte', b.origin, 'halbe Groesse', b.box_extent, a.get_editor_property('skeleton').get_name(), 'LODs', unreal.SkeletalMeshEditorSubsystem.get_lod_count(a))
 if 'anim' in TEIL:
     sk = unreal.load_asset('/Game/Characters/Mannequins/Meshes/SK_Mannequin'); me = unreal.load_asset('/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple'); REF = json.load(open(B + 'skelett.json'))['ref']
-    for wer in 'RKM':
+    for wer in 'RLKM':
         if not os.path.exists(B + f'anim_{wer}.json'): continue
         D = json.load(open(B + f'anim_{wer}.json')); NA = D['namen']
         for n, c in D['clips'].items():

@@ -33,6 +33,7 @@ void AWRFigur::LadeClips()
 	};
 #define WR_AKTION(N, D, S, ...) Neu(EAkt::N, TEXT(#N), D, S, __VA_ARGS__);
 #include "WRAktionenR.inc"
+#include "WRAktionenL.inc"
 #include "WRAktionenK.inc"
 #include "WRAktionenM.inc"
 #undef WR_AKTION
@@ -207,7 +208,7 @@ void AWRFigur::Kleide()
 		const FString N = T->GetStaticMesh()->GetName(); auto Hat = [&N](const TCHAR* W) { return N.Contains(W); };
 		const int32 Bit = Hat(TEXT("Helm")) ? 0 : Hat(TEXT("Unterarm")) || Hat(TEXT("Hand")) ? 2 : Hat(TEXT("schenkel")) || Hat(TEXT("Schuh")) ? 3 : 1; T->SetVisibility(!(Ohne >> Bit & 1) && !(bHandAb && HandTeile.Contains(T)));
 	}
-	if (Schild) Schild->SetVisibility(bSchild && !bHandAb);
+	if (Schild) { const bool b = bSchild && (!bHandAb || bProthese); Schild->SetVisibility(b); Schild->SetUsingAbsoluteScale(bHandAb); Schild->SetRelativeScale3D(FVector(bHandAb ? Mass : 1.f)); } // die Handwurzel ist ohne Hand auf nichts geschrumpft, der Schild am Eisen nicht
 }
 void AWRFigur::Trage(const TCHAR* Netzname, bool bMitSchild, uint8 OhneTeile)
 {
@@ -220,7 +221,7 @@ void AWRFigur::Trage(const TCHAR* Netzname, bool bMitSchild, uint8 OhneTeile)
 	Kleide();
 }
 
-void AWRFigur::PruefeGriff() { if (Schwert && ++Posen > 5) GriffWeit = FMath::Max(GriffWeit, float(FVector::Dist(Schwert->GetComponentLocation(), Koerper->GetBoneLocation(TEXT("hand_r")))) / Mass); }
+void AWRFigur::PruefeGriff() { if (bSchwertGurt) Posen = 0; else if (Schwert && ++Posen > 5) GriffWeit = FMath::Max(GriffWeit, float(FVector::Dist(Schwert->GetComponentLocation(), Koerper->GetBoneLocation(TEXT("hand_r")))) / Mass); }
 FVector AWRFigur::Knochen(FName N) const { return Koerper->GetBoneLocation(N); }
 FVector AWRFigur::KlingenPunkt(float A) const
 {

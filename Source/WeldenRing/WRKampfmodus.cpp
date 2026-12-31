@@ -295,17 +295,25 @@ void AWRKampfmodus::RegieSchritt(float D)
 	if (t > -3.4f)
 	{
 		const FVector P = Flugbahn.Eval(t), Fa = Flugbahn.EvalDerivative(t); const FRotator R = Fa.Rotation(); const float Kurve = Diff(R.Yaw, Flugbahn.EvalDerivative(t + .35f).Rotation().Yaw) / .35f; Drache->SetActorHiddenInGame(false);
-		Drache->Biegung = FMath::Clamp(Kurve * .8f, -45.f, 45.f); Drache->Beine = FMath::SmoothStep(-1.5f, -.4f, t); Drache->Krallen = FMath::SmoothStep(-.10f, .10f, t); Drache->Maul = FMath::SmoothStep(-2.6f, -2.2f, t) * (1 - FMath::SmoothStep(-1.3f, -.9f, t)) + FMath::SmoothStep(1.9f, 2.2f, t) * (1 - FMath::SmoothStep(3.2f, 3.6f, t)); Drache->Blick = 40 * FMath::SmoothStep(-1.6f, -.8f, t) * (1 - FMath::SmoothStep(.0f, .7f, t));
+		Drache->Biegung = FMath::Clamp(Kurve * .8f, -45.f, 45.f); Drache->Beine = FMath::SmoothStep(-1.5f, -.4f, t); Drache->Krallen = FMath::SmoothStep(-.06f, .06f, t); Drache->Maul = FMath::SmoothStep(-2.6f, -2.2f, t) * (1 - FMath::SmoothStep(-1.3f, -.9f, t)) + FMath::SmoothStep(1.9f, 2.2f, t) * (1 - FMath::SmoothStep(3.2f, 3.6f, t)); Drache->Blick = 40 * FMath::SmoothStep(-1.6f, -.8f, t) * (1 - FMath::SmoothStep(.0f, .7f, t));
 		Drache->Kraft = t < -.9f ? .30f : t < .2f ? FMath::Lerp(.30f, 1.f, FMath::SmoothStep(-.9f, -.2f, t)) : t < 4.6f ? 1.f : .65f; Drache->Tempo = t < 2.5f ? 1.35f : 1.05f;
-		const float Nick = FMath::Clamp(R.Pitch * (t < 0 ? .7f : .8f), -32.f, 32.f) * (1 - .8f * FMath::Exp(-FMath::Square(t / .35f))); Drache->Zeige(P, FRotator(Nick, R.Yaw, FMath::Clamp(Kurve * .55f, -34.f, 34.f)), Z);
+		const float Nick = FMath::Clamp(R.Pitch * (t < 0 ? .7f : .8f), -32.f, 32.f) * (1 - .8f * FMath::Exp(-FMath::Square(t / .35f))); const FRotator Lage(Nick, R.Yaw, FMath::Clamp(Kurve * .55f, -34.f, 34.f));
+		// Die Klauen schliessen sich um beide Unterarme. Ab da haengt der Ritter an ihnen: seine Lage folgt den Klauen, und die Klauen folgen jedem Bild genau seinen Armen
+		auto Arm = [this](const TCHAR* Se, FVector& Achse) { const FVector A = Ritter->Knochen(*FString::Printf(TEXT("lowerarm_%s"), Se)), B = Ritter->Knochen(*FString::Printf(TEXT("hand_%s"), Se)); Achse = (B - A).GetSafeNormal(); return FMath::Lerp(A, B, .55f); };
+		FVector Ac[2]; const FVector Ar[2] = { Arm(TEXT("l"), Ac[0]), Arm(TEXT("r"), Ac[1]) }, RO = Ritter->GetActorLocation(); const FQuat RQ = Ritter->GetActorQuat(); FQuat Neu = RQ; FVector NO = RO;
+		if (t >= 0)
+		{
+			const FVector Klaue = FTransform(Lage, P).TransformPosition(Drache->GetActorTransform().InverseTransformPosition(Drache->Griff())); const float a = FMath::SmoothStep(.05f, .8f, t), Zugleich = FMath::SmoothStep(0.f, .35f, t);
+			if (Bei(Griff)) { Spiele(S, EAkt::R_Getragen, 1, .22f); Ritter->bSchwertGurt = true; Haengt = RO - Klaue; Ton->Klang(TEXT("Block1"), .7f, .6f); Ton->Eins(TEXT("Hieb"), 4, .7f); } S.T = FMath::Fmod(t, AWRFigur::Clip(EAkt::R_Getragen).Dauer); S.Rate = 0;
+			S.Gier = S.GierVorher = 180 + Diff(180, R.Yaw) * a; Ritter->Neigung = FRotator(FMath::Lerp(84.f, -17.f, a) + 7 * FMath::Sin(t * 2.7f) * a - Nick * .25f * a, 0, (6 * FMath::Sin(t * 1.9f + .6f) + FMath::Clamp(Kurve * .3f, -16.f, 16.f)) * a);
+			Neu = FRotator(0, S.Gier, 0).Quaternion() * Ritter->Neigung.Quaternion(); NO = Klaue - Neu.RotateVector(RQ.UnrotateVector((Ar[0] + Ar[1]) * .5 - RO)); NO = FMath::Lerp(Klaue + Haengt, NO, Zugleich); if (t < .8f) NO.Z = FMath::Max(NO.Z, 8.); RegieP = NO;
+		}
+		for (int32 i = 0; i < 2; ++i) { Drache->GreifZiel[i] = NO + Neu.RotateVector(RQ.UnrotateVector(Ar[i] - RO)); Drache->GreifAchse[i] = Neu.RotateVector(RQ.UnrotateVector(Ac[i])); } Drache->Greifen = FMath::SmoothStep(-.35f, .06f, t);
+		Drache->Zeige(P, Lage, Z);
+		if (!TestOrdner.IsEmpty() && t > .5f && int32(V * 2) != int32(U * 2)) Protokoll(FString::Printf(TEXT("  GETRAGEN %.1f s: Klaue zum Arm links %.0f cm, rechts %.0f cm"), t, FVector::Dist(Drache->Fussmitte(0), Drache->GreifZiel[0]), FVector::Dist(Drache->Fussmitte(1), Drache->GreifZiel[1])));
 		if (Drache->bSchlag) { Ton->Klang(TEXT("SchwungK1"), t < 1.5f ? 1 : .6f, .42f); if (P.Z < 900) Fx->Staub(FVector(P.X, P.Y, 5), 26, 700, 110); }
 		if (Bei(Griff - 2.5f)) { Ton->Klang(TEXT("Erwachen"), 1, .55f); Ton->Klang(TEXT("Knurren1"), 1, .45f); Ton->Musik(1, 1); } if (Bei(Griff + 2.f)) { Ton->Klang(TEXT("Knurren2"), .9f, .5f); Ton->Klang(TEXT("Erwachen"), .6f, .62f); }
 		if (t > -1 && t < .6f) Beben = FMath::Max(Beben, .4f);
-		if (t >= 0) // der Ritter haengt an der Brust in den Krallen
-		{
-			if (Bei(Griff)) Haengt = Ritter->GetActorQuat().UnrotateVector(Ritter->Knochen(TEXT("spine_03")) - Ritter->GetActorLocation()); const float a = FMath::SmoothStep(0.f, .5f, t); S.Gier = S.GierVorher = 180 + Diff(180, R.Yaw + 180) * a;
-			Ritter->Neigung = FRotator(FMath::Lerp(84.f, 58.f, a) + 9 * FMath::Sin(t * 3.1f) * a, 0, 14 * FMath::Sin(t * 2.3f) * a); RegieP = Drache->Griff() - (FRotator(0, S.Gier, 0).Quaternion() * Ritter->Neigung.Quaternion()).RotateVector(Haengt);
-		}
 	}
 	if (Bei(Weg)) Gehe(EAblauf::Flug);
 
@@ -319,7 +327,7 @@ void AWRKampfmodus::RegieSchritt(float D)
 	else if (U < Griff - 1.45f) Bild(FVector(9830, 640, 70), FVector(9740, 0, 175));
 	else if (U < Griff + .5f) { const float f = FMath::SmoothStep(-1.3f, -.35f, t); Bild(FVector(10480, 880, 150), FMath::Lerp(FMath::Lerp(FVector(9800, 0, 230), D0, .62f), FVector(9900, 0, 240), f)); }
 	else if (t < 1.9f) Bild(FVector(9250, -1050, 210), FMath::Lerp(FVector(9950, 300, 320), D0, FMath::SmoothStep(.45f, 1.0f, t)));
-	else if (t < 3.9f) Bild(D0 + Df * 640 + Dr * 560 - Oben * 250, Drache->Griff() + Df * 60 + Oben * 60);
+	else if (t < 3.9f) Bild(D0 + Df * 760 + Dr * 380 - Oben * 330, Drache->Griff() + Df * 40 - Oben * 25); // von schraeg vorn, damit beide Arme und der ganze Ritter zu sehen sind
 	else Bild(D0 - Df * (2100 + (t - 3.9f) * 120) + Dr * 420 - Oben * 260, D0 + Df * 1500 + Oben * 330);
 	if (U > Ende) HubBeginn();
 }
@@ -365,11 +373,20 @@ void AWRKampfmodus::LadeSchritt(float D)
 	if ((LadeUhr > 5.8f && LadeRuhe > 1.f) || Echt > 40)
 	{
 		UE_LOG(LogWRK, Display, TEXT("Vorbereitet nach %.1f s"), LadeUhr); if (!TestOrdner.IsEmpty()) Protokoll(FString::Printf(TEXT("GELADEN nach %.1f s, offen %u"), Echt, PipelineStateCache::NumActivePrecacheRequests())); bGeladen = true;
-		if (Stand->bHandVerloren || Stand->bKoenigBesiegt || BotArt == TEXT("hub") || BotArt == TEXT("ringhort") || BotArt.StartsWith(TEXT("mauer"))) HubBeginn(); else NeuerVersuch(BotArt == TEXT("rolle"));
+		if (Stand->bHandVerloren || Stand->bKoenigBesiegt || BotArt == TEXT("hub") || BotArt == TEXT("haltung") || BotArt == TEXT("ringhort") || BotArt.StartsWith(TEXT("mauer"))) HubBeginn(); else NeuerVersuch(BotArt == TEXT("rolle"));
 	}
 }
 
-void AWRKampfmodus::Spiele(FKoerper& X, EAkt A, float R, float U, float T) { X.Akt = A; X.T = T; X.Rate = R; X.Uebergang = U; ++X.Schnitt; X.Getroffen = 0; X.WegMal = 1; X.bKlinge = false; }
+/** Mit dem Grossschwert hat der Ritter eigene Hiebe und Treffer, die von der Schulter kommen und dorthin zurueckkehren; Zeiten und Fenster sind dieselben */
+static EAkt Beidhaendig(EAkt A)
+{
+	switch (A)
+	{
+	case EAkt::R_Leicht1: return EAkt::Z_Leicht1; case EAkt::R_Leicht2: return EAkt::Z_Leicht2; case EAkt::R_Leicht3: return EAkt::Z_Leicht3; case EAkt::R_Schwer: return EAkt::Z_Schwer; case EAkt::R_Kritisch: return EAkt::Z_Kritisch;
+	case EAkt::R_Treffer: return EAkt::Z_Treffer; case EAkt::R_Taumeln: return EAkt::Z_Taumeln; case EAkt::R_Schritt: return EAkt::Z_Schritt; default: return A;
+	}
+}
+void AWRKampfmodus::Spiele(FKoerper& X, EAkt A, float R, float U, float T) { if (&X == &S && Tragart == 2) { A = Beidhaendig(A); U = FMath::Max(U, .10f); } X.Akt = A; X.T = T; X.Rate = R; X.Uebergang = U; ++X.Schnitt; X.Getroffen = 0; X.WegMal = 1; X.bKlinge = false; }
 void AWRKampfmodus::Vor(FKoerper& X, float H_, float M)
 {
 	if (X.Akt == EAkt::Keine) return; const FWRClip& C = AWRFigur::Clip(X.Akt); const float N = X.T + H_ * X.Rate; const FVector W = C.WegBei(N) - C.WegBei(X.T);
@@ -402,7 +419,11 @@ void AWRKampfmodus::Sim(float H_)
 }
 
 // ---------------------------------------------------------------- Spieler
-bool AWRKampfmodus::OhneHand() const { return Ritter && Ritter->bHandAb; }
+const AWRKampfmodus::FTrage& AWRKampfmodus::Trage() const
+{
+	static const FTrage Arten[3] = { { EAkt::R_Ruhe, EAkt::R_Geh0, EAkt::R_Lauf0, EAkt::R_Sprint }, { EAkt::E_Ruhe, EAkt::E_Geh0, EAkt::E_Lauf0, EAkt::E_Sprint }, { EAkt::Z_Ruhe, EAkt::Z_Geh0, EAkt::Z_Lauf0, EAkt::Z_Sprint } }; return Arten[Tragart];
+}
+bool AWRKampfmodus::OhneHand() const { return Ritter && Ritter->bHandAb && !Ritter->bProthese; }
 FWRAusruestung AWRKampfmodus::Ausruestung() const
 {
 	FWRAusruestung A; const FWRInventar& I = Stand->Inv; const FWRDing* W = I.Ding(I.RechterPlatz());
@@ -419,7 +440,7 @@ bool AWRKampfmodus::Kritbar() const { if (Ort == WR::EOrt::Mauer) return KritGeg
 void AWRKampfmodus::SpielerSchritt(float H_)
 {
 	const FKoerper& Zi = ZielK(); const bool bLock = bZiel && ZielDa(); const float Zum = Winkel(Zi.P - S.P); const float Rn = LaufWelt.Size(); const float LW = Rn > .1f ? Winkel(FVector(LaufWelt, 0)) : S.Gier;
-	SeitRolle += H_; AusPause -= H_; if (AusPause <= 0 && Ausdauer < AusdauerMax && !bRennt && SZ != ESp::Tod) Ausdauer = FMath::Min(AusdauerMax, Ausdauer + 28 * (bBlock ? .4f : 1) * Wert.Erholung() * (KrautUhr > 0 ? 1.4f : 1) * H_); KrautUhr = FMath::Max(0.f, KrautUhr - H_);
+	SeitRolle += H_; AusPause -= H_; if (AusPause <= 0 && Ausdauer < AusdauerMax && SZ != ESp::Tod) Ausdauer = FMath::Min(AusdauerMax, Ausdauer + 28 * (bBlock ? .4f : 1) * Wert.Erholung() * (KrautUhr > 0 ? 1.4f : 1) * H_); KrautUhr = FMath::Max(0.f, KrautUhr - H_);
 	S.HaltungRuhe += H_; if (S.HaltungRuhe > 4) S.Haltung = FMath::Min(100.f, S.Haltung + 40 * H_);
 	if (HeilRest > 0) { const float h = FMath::Min(HeilRest, 450 / .55f * H_); HeilRest -= h; S.Leben = FMath::Min(S.LebenMax, S.Leben + h); }
 	auto Will = [this](EWunsch W, float Frist = .15f) { return Wunsch == W && WunschAlter <= (W == EWunsch::Ausweich ? FMath::Max(Frist, .25f) : Frist); };
@@ -433,10 +454,10 @@ void AWRKampfmodus::SpielerSchritt(float H_)
 		else { if (!Rest_(SchrittKosten)) return false; SZ = ESp::Schritt; if (bLock) S.Gier = Zum; Spiele(S, EAkt::R_Schritt, 1, .06f); Ton->Klang(TEXT("Schritt1"), .5f); }
 		SeitRolle = 0; ++TestRolle; return true;
 	};
-	auto Pariere = [&] { Wunsch = EWunsch::Nichts; if (!SchildDa()) { Meldung = OhneHand() ? TEXT("Ohne die linke Hand hältst du keinen Schild.") : TEXT("Du hältst keinen Schild."); MeldungUhr = 0; return false; } if (!Nimm(15)) return false; SZ = ESp::Parade; Spiele(S, EAkt::R_Parade, 1, .05f); Ton->Eins(TEXT("Schwung"), 3, .35f); return true; };
+	auto Pariere = [&] { Wunsch = EWunsch::Nichts; if (!SchildDa()) { Meldung = OhneHand() ? TEXT("Ohne die linke Hand hältst du keinen Schild.") : TEXT("Du hältst keinen Schild."); MeldungUhr = 0; return false; } SZ = ESp::Parade; Spiele(S, EAkt::R_Parade, 1, .05f); Ton->Eins(TEXT("Schwung"), 3, .35f); return true; };
 	auto Trinke = [&] { Wunsch = EWunsch::Nichts; if (Nimmt.IsNone()) Nimmt = Stand->Inv.Auf(Stand->Inv.SchnellPlatz()); if (Nimmt == TEXT("HomewardMedaillon")) { Nimmt = NAME_None; Medaillon(); return false; } const bool bFl = Nimmt == TEXT("Flasche"); if (Nimmt.IsNone() || (bFl ? Flaschen : Stand->Inv.Zahl(Nimmt)) <= 0) { Meldung = bFl ? TEXT("Die Flaschen sind leer.") : TEXT("Es liegt kein Gegenstand bereit."); MeldungUhr = 0; Nimmt = NAME_None; return false; } SZ = ESp::Trank; bGeheilt = false; Spiele(S, EAkt::R_Trank, 1, .12f); if (Ritter->Flasche && (bFl || Nimmt == TEXT("BlasseTraene"))) { Ritter->Flasche->SetVisibility(true); Ritter->ZeigeSchwert(false); } return true; };
 	auto Frei = [&](float U = .15f) { SZ = ESp::Frei; Spiele(S, EAkt::Keine, 1, U); LaufTempo = 0; };
-	bBlock = false; const bool bWarRennt = bRennt; bRennt = false;
+	bBlock = false; bRennt = false;
 
 	const float Vort = S.T; if (SZ == ESp::Schwer && !bAufgeladen && Vort >= .42f && E.bAngriffHalten && Laden < 1.5f) { Laden += H_; if (Laden > .12f && FMath::RandRange(0, 9) == 0) Fx->Glut(Ritter->KlingenPunkt(Zf(.2f, 1)), 4, 1, 40); if (Laden >= 1.5f) { if (Ausdauer >= 13) { Ausdauer -= 13; bAufgeladen = true; Ton->Klang(TEXT("Funken"), .8f); Fx->Blitz(Ritter->KlingenPunkt(.7f), FLinearColor(1, .55f, .2f), 90, .3f); } else Laden = 9; } }
 	else if (S.Akt != EAkt::Keine) Vor(S, H_, Ritter->Mass);
@@ -453,13 +474,13 @@ void AWRKampfmodus::SpielerSchritt(float H_)
 			Wunsch = EWunsch::Nichts; SZ = ESp::Kritisch; KZ = EKo::Kritisch; const FVector V = Vorn(K.Gier); S.P = K.P + V * 232; S.P.Z = 0; S.Gier = FRotator::NormalizeAxis(K.Gier + 180); Spiele(S, EAkt::R_Kritisch, 1, .12f); S.WegMal = .55f; Spiele(K, EAkt::K_Kritgetroffen, 1, .1f); return;
 		}
 		if (Will(EWunsch::Ausweich) && Weiche()) return; if (Will(EWunsch::Leicht) && Schlage(0)) return; if (Will(EWunsch::Schwer) && Schwer()) return; if (Will(EWunsch::Parade) && Pariere()) return; if (Will(EWunsch::Trank) && Trinke()) return;
-		bRennt = E.bSprint && !Wert.Ueberladen() && Rn > .5f && Ausdauer > (bWarRennt ? 0 : 12) && !bBlock; if (bRennt && (Ablauf == EAblauf::Kampf || (Ablauf == EAblauf::Mauer && Gegner.ContainsByPredicate([](const FGegner& G) { return G.bWach && G.Lebt(); })))) { Ausdauer = FMath::Max(0.f, Ausdauer - 13 * H_); AusPause = .5f; }
+		bRennt = E.bSprint && !Wert.Ueberladen() && Rn > .5f && !bBlock; // Rennen kostet nichts, nur Ausweichen und Schlagen
 		const float Soll = Rn < .1f ? 0 : bRennt ? 610 : bBlock ? 175 : Rn < .55f ? 165 : bLock ? 335 : 385; LaufTempo = FMath::FInterpConstantTo(LaufTempo, Soll, H_, Soll > LaufTempo ? 1500 : 2200);
 		if (Rn > .1f || LaufTempo > 5)
 		{
 			if (bLock && !bRennt) { Drehe(S, Zum, 620 * H_); const float R_ = Rn > .1f ? LW : S.Gier + LaufWinkel; LaufWinkel = FRotator::NormalizeAxis(LaufWinkel + FMath::Clamp(Diff(LaufWinkel, R_ - S.Gier), -900 * H_, 900 * H_)); S.P += Vorn(S.Gier + LaufWinkel) * LaufTempo * H_; }
 			else { if (Rn > .1f) Drehe(S, LW, 640 * H_); LaufWinkel = FMath::FInterpTo(LaufWinkel, 0, H_, 12); S.P += Vorn(S.Gier) * LaufTempo * H_; }
-			const float Sch = AWRFigur::Clip(bRennt ? EAkt::R_Sprint : LaufTempo > 260 ? EAkt::R_Lauf0 : EAkt::R_Geh0).Schritt * Ritter->Mass; const double Alt = S.Gang; S.Gang += LaufTempo * H_ / Sch;
+			const float Sch = AWRFigur::Clip(bRennt ? Trage().Renn : LaufTempo > 260 ? Trage().Lauf : Trage().Geh).Schritt * Ritter->Mass; const double Alt = S.Gang; S.Gang += LaufTempo * H_ / Sch;
 			if (FMath::FloorToInt(Alt * 2 + .5) != FMath::FloorToInt(S.Gang * 2 + .5)) { Ton->Eins(TEXT("Schritt"), 4, bRennt ? .5f : bBlock ? .2f : .34f); if (bRennt) Fx->Staub(S.P, 2, 24, 16); }
 		}
 		else if (bLock) Drehe(S, Zum, 360 * H_);
@@ -479,12 +500,12 @@ void AWRKampfmodus::SpielerSchritt(float H_)
 		if (T - H_ < AWRFigur::Clip(L.A).Fenster[0].X && T >= AWRFigur::Clip(L.A).Fenster[0].X) Ton->Eins(TEXT("Schwung"), 3, .6f);
 		if (T >= L.Weg && Will(EWunsch::Ausweich) && Weiche()) return; if (T >= L.Weg && Will(EWunsch::Parade) && Pariere()) return;
 		if (T >= L.Weiter) { if (Will(EWunsch::Leicht) && N < 2 && Schlage(N + 1)) return; if (Will(EWunsch::Schwer) && Schwer()) return; if (N == 2 && T > .66f && Will(EWunsch::Leicht) && Schlage(0)) return; if (E.bBlock && T > L.Weiter + .08f) { Frei(); return; } }
-		if (T >= FMath::Min(Ende, .65f + N * .04f)) Frei(); break;
+		if (T >= (Tragart == 2 ? Ende - .05f : FMath::Min(Ende, .65f + N * .04f)) || (Tragart == 2 && T > .70f + N * .04f && Rn > .3f)) Frei(Tragart == 2 ? .28f : .15f); break;
 	}
 	case ESp::Schwer:
 		if (T < .44f) Drehe(S, bLock ? Zum : LW, 420 * H_); if (T - H_ < .5f && T >= .5f) Ton->Klang(TEXT("SchwungK1"), .55f, 1.35f);
 		if (T >= .86f && Will(EWunsch::Ausweich) && Weiche()) return; if (T >= .98f && Will(EWunsch::Leicht) && Schlage(0)) return; if (T >= Ende) Frei(); break;
-	case ESp::Kritisch: if (T - H_ < .5f && T >= .5f) { Halt(.09f); if (Ort == WR::EOrt::Mauer) TriffGegner(KritNr, 550, 0, Ritter->KlingenPunkt(.8f), true); else TriffKoenig(550, 0, Ritter->KlingenPunkt(.8f), true); } if (T >= 2.05f) Frei(.25f); break;
+	case ESp::Kritisch: if (T - H_ < .5f && T >= .5f) { Halt(.09f); if (Ort == WR::EOrt::Mauer) TriffGegner(KritNr, 550, 0, Ritter->KlingenPunkt(.8f), true); else TriffKoenig(550, 0, Ritter->KlingenPunkt(.8f), true); } if (T >= (Tragart == 2 ? 2.2f : 2.05f)) Frei(.28f); break;
 	case ESp::Rolle: if (T >= RolleWeiter) { if (Will(EWunsch::Ausweich, RollePuffer) && Weiche()) return; if (Will(EWunsch::Leicht, RollePuffer) && Schlage(0)) return; if (Will(EWunsch::Schwer, RollePuffer) && Schwer()) return; } if (T >= .67f) Frei(.12f); break;
 	case ESp::Schritt: if (T > .34f) { if (Will(EWunsch::Ausweich, RollePuffer) && Weiche()) return; if (Will(EWunsch::Leicht, RollePuffer) && Schlage(0)) return; } if (T >= .48f) Frei(.12f); break;
 	case ESp::Parade: if (T < .1f && bLock) Drehe(S, Zum, 700 * H_); if (T > .52f && Will(EWunsch::Ausweich) && Weiche()) return; if (T > .56f && Will(EWunsch::Leicht) && Schlage(0)) return; if (T >= Ende) Frei(); break;
@@ -524,7 +545,7 @@ AWRKampfmodus::EErgebnis AWRKampfmodus::TriffSpieler(float Sch, float Feuer, flo
 	}
 	else
 	{
-		if (BotArt == TEXT("rolle")) Protokoll(FString::Printf(TEXT("  GETROFFEN von Angriff %d bei %.2f: Zustand %d, Zeit %.2f, Ausdauer %.0f, Abstand %.0f"), Angriff, K.T, int32(SZ), S.T, Ausdauer, FVector::Dist2D(S.P, K.P))); S.Leben -= Sch; ++TestTreffer; HeilRest = 0; Ton->Eins(TEXT("Treffer"), 3, 1); Fx->Blut(Hier, -R, 16, S.Grund + 1); if (Feuer > 0) { Fx->Glut(Hier, 30, 24, 120); Fx->Blitz(Hier, FLinearColor(1, .3f, .06f), 160, .3f); } Halt(FMath::Clamp(.04f + Sch * .00015f, .04f, .09f)); Wackel(.25f + Sch * .0012f); TrefferRot = 1; S.Stoss = FVector(0, 0, 0);
+		if (BotArt == TEXT("rolle")) Protokoll(FString::Printf(TEXT("  GETROFFEN von Angriff %d bei %.2f: Zustand %d, Zeit %.2f, Ausdauer %.0f, Abstand %.0f"), Angriff, K.T, int32(SZ), S.T, Ausdauer, FVector::Dist2D(S.P, K.P))); S.Leben -= Sch; ++TestTreffer; HeilRest = 0; Ton->Eins(TEXT("Treffer"), 3, .55f); Ton->Eins(Sch >= 250 ? TEXT("Wucht") : TEXT("Hieb"), 3, .9f); { const FVector q = KDreh.UnrotateVector(-R); Ruck += FVector2D(-.6, q.Y * 1.4) * FMath::Clamp(Sch / 220, .5f, 1.6f); } Fx->Blut(Hier, -R, 16, S.Grund + 1); if (Feuer > 0) { Fx->Glut(Hier, 30, 24, 120); Fx->Blitz(Hier, FLinearColor(1, .3f, .06f), 160, .3f); } Halt(FMath::Clamp(.04f + Sch * .00015f, .04f, .09f)); Wackel(.25f + Sch * .0012f); TrefferRot = 1; S.Stoss = FVector(0, 0, 0);
 		if (S.Leben > 0) { S.Gier = FMath::Abs(Diff(S.Gier, Winkel(R))) < 100 ? Winkel(R) : S.Gier; S.Haltung = 100; const bool bHart = Sch >= 300; SZ = bHart ? ESp::Taumel : ESp::Treffer; Spiele(S, bHart ? EAkt::R_Taumeln : EAkt::R_Treffer, bHart ? 1.35f : bKurz ? 1.4f : 1, .05f); }
 	}
 	if (S.Leben <= 0)
@@ -534,14 +555,25 @@ AWRKampfmodus::EErgebnis AWRKampfmodus::TriffSpieler(float Sch, float Feuer, flo
 	return EErgebnis::Treffer;
 }
 
+void AWRKampfmodus::Wucht(int32 Wen, float Sch, const FVector& Pkt, const FVector& R, bool bKrit, bool bTot, float Boden)
+{
+	const float k = bKrit ? 1 : FMath::Clamp((Sch / FMath::Max(Wert.SchadenMal, .1f) - 60) / 250 + (Tragart == 2 ? .15f : 0) + (bTot ? .15f : 0), .15f, .95f); const FVector Quer = HiebR.IsNearlyZero() ? -R : HiebR; // Quer: so zieht die Klinge durch
+	Einschlag.Uhr = 0; Einschlag.Kraft = k; Einschlag.Dauer = FMath::Lerp(.034f, .085f, k); Einschlag.P = Pkt; Einschlag.R = Quer; Einschlag.Wen = Wen; Einschlag.bKrit = bKrit; Halt(bKrit ? .17f : FMath::Lerp(.05f, .13f, k)); Wackel(FMath::Lerp(.22f, .62f, k));
+	const FVector q = KDreh.UnrotateVector(Quer); Ruck += FVector2D(q.Z, q.Y) * FMath::Lerp(.7f, 2.6f, k); Zoom = FMath::Max(Zoom, FMath::Lerp(1.4f, 6.5f, k));
+	if (bKrit) Ton->Klang(TEXT("HiebTief"), 1); else if (k > .42f) Ton->Eins(TEXT("Wucht"), 3, 1, &Pkt); else Ton->Eins(TEXT("Hieb"), 4, .95f, &Pkt);
+	Fx->Blut(Pkt, R + FVector(0, 0, .1), 8 + int32(22 * k), Boden, 1 + .5f * k); Fx->Blut(Pkt, Quer + R * .35, 8 + int32(34 * k), Boden, 1.3f + .9f * k); Fx->Funken(Pkt, Quer + R * .5, 3 + int32(7 * k), false, .8f);
+	if (static int32 Zahl = 0; !TestOrdner.IsEmpty() && FotoNr < 145 && (bKrit || Zahl++ % 5 == 0)) Foto(bKrit ? TEXT("TrefferKrit") : k > .42f ? TEXT("TrefferSchwer") : TEXT("Treffer"));
+	if (APlayerController* P = GetWorld()->GetFirstPlayerController(); P && bController && Einst->Wackeln > .01f) P->PlayDynamicForceFeedback(FMath::Lerp(.35f, 1.f, k) * Einst->Wackeln, FMath::Lerp(.08f, .24f, k), true, true, true, true);
+}
+
 void AWRKampfmodus::TriffKoenig(float Sch, float Ha, const FVector& Pkt, bool bKrit)
 {
 	if (KZ == EKo::Tod || KZ == EKo::Fort || KZ == EKo::Phase) return; Sch *= Wert.SchadenMal; // Waffe, Attribute und Talismane
 	const FVector R = (S.P - K.P).GetSafeNormal2D();
 	if (Sch > 0)
 	{
-		K.Leben -= Sch * TestMal; Halt(bKrit ? .09f : Sch > 250 ? .085f : Sch > 150 ? .07f : .045f); Wackel(bKrit ? .6f : Sch * .0011f); if (bKrit) Ton->Klang(TEXT("Kritisch"), 1); else Ton->Eins(TEXT("Treffer"), 3, .85f, &Pkt);
-		Fx->Funken(Pkt, R + FVector(0, 0, .3), bKrit ? 50 : 14, bKrit); Fx->Blut(Pkt, R, bKrit ? 34 : 9, 1); if (Phase == 2 || bKrit) Fx->Glut(Pkt, 20, 14, 140); const FVector Ax = FVector::CrossProduct(FVector::UpVector, FRotator(0, -K.Gier + 90, 0).RotateVector(-R)); K.Stoss += Ax * FMath::Min(14.f, Sch * .05f);
+		K.Leben -= Sch * TestMal; Wucht(-2, Sch, Pkt, R, bKrit, K.Leben <= 0, 1);
+		if (Phase == 2 || bKrit) Fx->Glut(Pkt, 20, 14, 140); const FVector Ax = FVector::CrossProduct(FVector::UpVector, FRotator(0, -K.Gier + 90, 0).RotateVector(-R)); K.Stoss += Ax * FMath::Min(20.f, Sch * .075f);
 	}
 	K.HaltungRuhe = 0; const bool bOffen = KZ == EKo::Bruch || KZ == EKo::Kritisch; if (!bOffen) K.Haltung -= Ha;
 	if (K.Leben <= 0)
@@ -664,6 +696,7 @@ void AWRKampfmodus::Klingen(float H_)
 	{
 		FVector G, Sp; Lage(S, *Ritter, G, Sp); const TArray<FVector2f>& F = AWRFigur::Clip(S.Akt).Fenster; const bool bAn = F.Num() && S.T >= F[0].X && S.T <= F[0].Y;
 		if (F.Num() && S.T > F[0].X - .06f && S.T < F[0].Y + .05f) Ritter->SpurPunkt(G, Sp, bAufgeladen ? .5f : .28f);
+		if (S.bKlinge && !Sp.Equals(S.KlingeS, .5)) HiebR = (Sp - S.KlingeS).GetSafeNormal();
 		if (bAn && S.bKlinge && !(S.Getroffen & 1) && KZ != EKo::Fort && KZ != EKo::Tod && KZ != EKo::Schlaf)
 		{
 			FVector Wo; const float Mass = Koenig->Mass; if (KlingeTrifft(S.KlingeG, S.KlingeS, G, Sp, K.P + FVector(0, 0, 25 * Mass), K.P + FVector(0, 0, (KZ == EKo::Bruch ? 105 : 160) * Mass), 36 * Mass + 8, Wo)) { S.Getroffen |= 1; if (KZ != EKo::Phase && KZ != EKo::Erwacht) { if (SZ == ESp::Leicht) TriffKoenig(95, Leicht[int32(Laden)].Haltung, Wo, false); else TriffKoenig(bAufgeladen ? 300 : 190, bAufgeladen ? 125 : 62, Wo, false); } else { Fx->Funken(Wo, S.P - K.P, 20); Ton->Eins(TEXT("Block"), 2, .5f); } }
@@ -717,10 +750,10 @@ void AWRKampfmodus::HaltungSetzen(AWRFigur& F, FKoerper& X, bool bK, float Z)
 		const float v = KoenigTempo, G = FMath::Clamp(v / 150, 0.f, 1.f); if (KZ == EKo::Anlauf) { const float r = FMath::Clamp((v - 250) / 300, 0.f, 1.f); A.Unten.Add({ AWRFigur::Clip(EAkt::K_Renn).Folge, FMath::Fmod(X.Gang, 1.) * AWRFigur::Clip(EAkt::K_Renn).Laenge, r, true }); Laeufe(EAkt::K_Geh0, 1, 0, X.Gang, 1 - r); return; }
 		if (G < 1) A.Unten.Add({ AWRFigur::Clip(EAkt::K_Ruhe).Folge, Ruhe, 1 - G, true }); if (G > 0) Laeufe(EAkt::K_Geh0, 1, FMath::RadiansToDegrees(FMath::Atan2(KLauf.Y, KLauf.X)), X.Gang, G); return;
 	}
-	const bool bTrank = SZ == ESp::Trank; BlockGewicht = FMath::FInterpConstantTo(BlockGewicht, bBlock && SZ == ESp::Frei ? 1.f : 0.f, Z, 9);
+	const FTrage& Tr = Trage(); const bool bTrank = SZ == ESp::Trank; BlockGewicht = FMath::FInterpConstantTo(BlockGewicht, bBlock && SZ == ESp::Frei ? 1.f : 0.f, Z, 9);
 	if (X.Akt != EAkt::Keine && !bTrank) { const FWRClip& C = AWRFigur::Clip(X.Akt); A.Unten.Add({ C.Folge, C.FolgeZeit(X.T), 1, false }); if (BlockGewicht > 0) { A.Oben = { AWRFigur::Clip(EAkt::R_Block).Folge, 0, 1, false }; A.ObenGewicht = BlockGewicht; } return; }
 	const float v = bTrank ? LaufWelt.Size() * 95 : LaufTempo, G = FMath::Clamp(v / 110, 0.f, 1.f), L = FMath::Clamp((v - 190) / 90, 0.f, 1.f), R = FMath::Clamp((v - 430) / 120, 0.f, 1.f); const float Wi = bTrank && v > 1 ? Winkel(FVector(LaufWelt, 0)) - S.Gier : LaufWinkel;
-	if (G < 1) A.Unten.Add({ AWRFigur::Clip(EAkt::R_Ruhe).Folge, Ruhe, 1 - G, true }); if (G * (1 - L) > 0) Laeufe(EAkt::R_Geh0, 2, Wi, X.Gang, G * (1 - L)); if (L * (1 - R) > 0) Laeufe(EAkt::R_Lauf0, 2, Wi, X.Gang, L * (1 - R)); if (R > 0) A.Unten.Add({ AWRFigur::Clip(EAkt::R_Sprint).Folge, FMath::Fmod(X.Gang, 1.) * AWRFigur::Clip(EAkt::R_Sprint).Laenge, R, true });
+	if (G < 1) A.Unten.Add({ AWRFigur::Clip(Tr.Ruhe).Folge, Ruhe, 1 - G, true }); if (G * (1 - L) > 0) Laeufe(Tr.Geh, 2, Wi, X.Gang, G * (1 - L)); if (L * (1 - R) > 0) Laeufe(Tr.Lauf, 2, Wi, X.Gang, L * (1 - R)); if (R > 0) A.Unten.Add({ AWRFigur::Clip(Tr.Renn).Folge, FMath::Fmod(X.Gang, 1.) * AWRFigur::Clip(Tr.Renn).Laenge, R, true });
 	if (bTrank) { const FWRClip& C = AWRFigur::Clip(EAkt::R_Trank); A.Oben = { C.Folge, C.FolgeZeit(X.T), 1, false }; A.ObenGewicht = 1; } else if (BlockGewicht > 0) { A.Oben = { AWRFigur::Clip(EAkt::R_Block).Folge, 0, 1, false }; A.ObenGewicht = BlockGewicht; }
 }
 
@@ -729,7 +762,7 @@ void AWRKampfmodus::Zeichne(float Z, float A)
 	if (bRegie) S.P = S.Vorher = RegieP + FVector(0, 0, S.Akt == EAkt::Keine || bLiegend ? 0 : AWRFigur::Clip(S.Akt).WegBei(S.T).Z * Ritter->Mass); Fx->Grund = Ort == WR::EOrt::Mauer ? S.Grund : 0; Ritter->Boden = Ort == WR::EOrt::Hub || Ort == WR::EOrt::Mauer ? S.Grund : Ablauf == EAblauf::Flug ? -1e5f : 0;
 	HaltungSetzen(*Ritter, S, false, Z); if (KZ != EKo::Fort) HaltungSetzen(*Koenig, K, true, Z);
 	const FVector Zug = Ablauf == EAblauf::Flug ? -Drache->GetActorForwardVector() * 900 : Ort == WR::EOrt::Hof ? FVector(-160, 60, 0) : Ort == WR::EOrt::Mauer && S.P.X > WR::Mauer.X + 600 ? FVector(-70, 110, 0) : FVector(-26, 12, 0); Ritter->Wind = Zug; Koenig->Wind = FVector(-30, 15, Phase == 2 ? 90 : 0);
-	Ritter->Zeige(FMath::Lerp(S.Vorher, S.P, A), S.GierVorher + Diff(S.GierVorher, S.Gier) * A, Z); if (KZ != EKo::Fort) Koenig->Zeige(FMath::Lerp(K.Vorher, K.P, A), K.GierVorher + Diff(K.GierVorher, K.Gier) * A, Z);
+	Ritter->Zeige(FMath::Lerp(S.Vorher, S.P, A), S.GierVorher + Diff(S.GierVorher, S.Gier) * A, Z); if (KZ != EKo::Fort) Koenig->Zeige(FMath::Lerp(K.Vorher, K.P, A) + Zittern(-2), K.GierVorher + Diff(K.GierVorher, K.Gier) * A, Z);
 	if (Phase == 2 && KZ != EKo::Fort && KZ != EKo::Tod && Z > 0 && (KZ != EKo::Phase || K.T > 2.4f)) { LebtAscheUhr += Z; while (LebtAscheUhr > .008f) { LebtAscheUhr -= .008f; const float a = FMath::FRand(); Fx->Flamme(Koenig->KlingenPunkt(a) + FMath::VRand() * 5, FVector::ZeroVector, FMath::Lerp(17.f, 11.f, a)); } }
 	Welt->Schritt(Z, KOrt); Fx->Schritt(Z, KOrt, KFokus + KDreh.Vector() * 500 - FVector(0, 0, 100)); if (Truppe.Num()) ZeichneMauer(Z, A); if (Ort != WR::EOrt::Mauer) ZielPunkt = Koenig->Knochen(TEXT("spine_04"));
 }
@@ -747,7 +780,13 @@ void AWRKampfmodus::Kamera(float D, float A, const FWREingabe& In)
 	FVector O = Sch - R.Vector() * FMath::Min(KWeite, T + 6); FRotator B = R; float Fov = Einst->Sichtfeld + (bRennt ? 4 : 0);
 	if (Film > 0) { const float f = FMath::SmoothStep(0.f, 1.f, Film); O = FMath::Lerp(O, FilmOrt, f); B = FQuat::Slerp(B.Quaternion(), (FilmBlick - O).Rotation().Quaternion(), f).Rotator(); Fov = FMath::Lerp(Fov, 58.f, f); }
 	Beben = FMath::Max(0.f, Beben - D * 1.5f); const float w = Beben * Beben * Einst->Wackeln; const double t = GetWorld()->GetTimeSeconds() * 19; O += B.RotateVector(FVector(0, FMath::PerlinNoise1D(t) * 20, FMath::PerlinNoise1D(t + 40) * 20)) * w; B.Pitch += FMath::PerlinNoise1D(t + 80) * 3.2f * w; B.Yaw += FMath::PerlinNoise1D(t + 120) * 3.2f * w; B.Roll = FMath::PerlinNoise1D(t + 160) * 2.4f * w;
-	KFov = FMath::FInterpTo(KFov, Fov, D, 5); KOrt = O; KDreh = B; Kam->SetActorLocationAndRotation(O, B); Kam->GetCameraComponent()->SetFieldOfView(KFov);
+	KFov = FMath::FInterpTo(KFov, Fov, D, 5); KOrt = O; KDreh = B; // der Ruck eines Treffers kommt obendrauf und klingt schnell ab
+	Einschlag.Uhr += D; if (Stopp <= 0) { Ruck *= FMath::Exp(-10 * D); Zoom *= FMath::Exp(-8 * D); } B.Pitch += Ruck.X * Einst->Wackeln; B.Yaw += Ruck.Y * Einst->Wackeln; Kam->SetActorLocationAndRotation(O, B); Kam->GetCameraComponent()->SetFieldOfView(KFov - Zoom * Einst->Wackeln);
+	{ // helles Bild: fuer einen Augenblick fast nur Schwarz und Weiss, hart im Kontrast
+		UCameraComponent* C = Kam->GetCameraComponent(); FPostProcessSettings& N = C->PostProcessSettings; const float g = EinschlagBild() * FMath::Lerp(.45f, 1.f, Einschlag.Kraft) * Einst->Einschlag; C->PostProcessBlendWeight = g;
+		N.bOverride_ColorSaturation = N.bOverride_ColorContrast = N.bOverride_ColorGain = N.bOverride_VignetteIntensity = true; N.ColorSaturation = FVector4(.04, .04, .04, 1); N.ColorContrast = FVector4(1.65, 1.65, 1.65, 1); N.ColorGain = Einschlag.bKrit ? FVector4(1.9, 1.25, 1.15, 1) : FVector4(1.6, 1.6, 1.6, 1); N.VignetteIntensity = 1.1f;
+		if (g <= .01f && FeuerFilm > 0) { C->PostProcessBlendWeight = FMath::SmoothStep(0.f, 1.f, FeuerFilm); N.ColorSaturation = FVector4(.93, .93, .93, 1); N.ColorContrast = FVector4(1, 1, 1, 1); N.ColorGain = FVector4(.42, .42, .44, 1); N.VignetteIntensity = .7f; } // so nah am Feuer waere alles ueberstrahlt
+	}
 	Ritter->SetActorHiddenInGame((FVector::Dist(O, KFokus) < 62 && Film < .1f) || RedeFilm > .45f); Ton->Wind = Ablauf == EAblauf::Flug ? 2.f : Ort == WR::EOrt::Hof ? 1.5f : Ort == WR::EOrt::Hub ? .35f : Ort == WR::EOrt::Mauer ? 1.5f : 1; Ton->Schritt(D, O, B.RotateVector(FVector::RightVector), Welt->Feuer);
 }
 
@@ -766,7 +805,12 @@ FWREingabe AWRKampfmodus::Lies(float D)
 	const bool bL = An(EKeys::SpaceBar) || An(EKeys::Gamepad_FaceButton_Right); if (bL) { LeerDruck += D; X.bSprint = LeerDruck > .2f && X.Lauf.SizeSquared() > .2; } else { if (bLeerGehalten && LeerDruck <= .24f) X.bAusweich = true; LeerDruck = 0; } bLeerGehalten = bL;
 	X.bParade = Neu(EKeys::F) || Neu(EKeys::Gamepad_LeftTrigger); X.bTrank = Neu(EKeys::R) || Neu(EKeys::Gamepad_FaceButton_Left); X.bHandeln = Neu(EKeys::E) || Neu(EKeys::Gamepad_FaceButton_Top); X.bZiel = Neu(EKeys::Q) || Neu(EKeys::MiddleMouseButton) || Neu(EKeys::Gamepad_RightThumbstick); X.bPause = Neu(EKeys::Escape) || Neu(EKeys::Gamepad_Special_Right);
 	X.bTasche = Neu(EKeys::Tab) || Neu(EKeys::I) || Neu(EKeys::Gamepad_Special_Left); X.bWaffe = Neu(EKeys::Right) || Neu(EKeys::Gamepad_DPad_Right); X.bSchnell = Neu(EKeys::Down) || Neu(EKeys::Gamepad_DPad_Down);
-	X.bHoch = Neu(EKeys::Up) || Neu(EKeys::W) || Neu(EKeys::Gamepad_DPad_Up); X.bRunter = Neu(EKeys::Down) || Neu(EKeys::S) || Neu(EKeys::Gamepad_DPad_Down); X.bLinks = Neu(EKeys::Left) || Neu(EKeys::A) || Neu(EKeys::Gamepad_DPad_Left); X.bRechts = Neu(EKeys::Right) || Neu(EKeys::D) || Neu(EKeys::Gamepad_DPad_Right); X.bOk = Neu(EKeys::Enter) || Neu(EKeys::Gamepad_FaceButton_Bottom); X.bWeg = Neu(EKeys::Escape) || Neu(EKeys::Gamepad_FaceButton_Right); X.bKlick = Neu(EKeys::LeftMouseButton);
+	{ // Menues: Steuerkreuz, Tasten oder linker Stick; gehalten wiederholt es sich nach einer kurzen Pause
+		const bool bQuer = FMath::Abs(Ls.X) > FMath::Abs(Ls.Y); const int32 R = An(EKeys::Up) || An(EKeys::W) || An(EKeys::Gamepad_DPad_Up) || (!bQuer && Ls.Y > .55) ? 1 : An(EKeys::Down) || An(EKeys::S) || An(EKeys::Gamepad_DPad_Down) || (!bQuer && Ls.Y < -.55) ? 2 : An(EKeys::Left) || An(EKeys::A) || An(EKeys::Gamepad_DPad_Left) || (bQuer && Ls.X < -.55) ? 3 : An(EKeys::Right) || An(EKeys::D) || An(EKeys::Gamepad_DPad_Right) || (bQuer && Ls.X > .55) ? 4 : 0;
+		bool bLos = false; if (R != MenRichtung) { MenRichtung = R; MenHalten = .36f; bLos = R != 0; } else if (R && (MenHalten -= D) <= 0) { MenHalten += .10f; bLos = true; } if (bLos) { X.bHoch = R == 1; X.bRunter = R == 2; X.bLinks = R == 3; X.bRechts = R == 4; }
+		static FVector2D Zeiger = FVector2D::ZeroVector; const FVector2D Jetzt = FSlateApplication::Get().GetCursorPos(); X.bMaus = (Jetzt - Zeiger).SizeSquared() > 2; Zeiger = Jetzt; X.Rad = (Neu(EKeys::MouseScrollUp) ? 1 : 0) - (Neu(EKeys::MouseScrollDown) ? 1 : 0); X.bFest = Neu(EKeys::Enter) || Neu(EKeys::Gamepad_FaceButton_Left);
+		if (MenueOffen() || bPause) { if (Neu(EKeys::Gamepad_DPad_Up) || Neu(EKeys::Gamepad_DPad_Down) || Neu(EKeys::Gamepad_DPad_Left) || Neu(EKeys::Gamepad_DPad_Right) || Neu(EKeys::Gamepad_FaceButton_Left) || Neu(EKeys::Gamepad_FaceButton_Right)) bController = true; else if (X.bMaus || Neu(EKeys::Enter) || Neu(EKeys::Up) || Neu(EKeys::Down) || Neu(EKeys::Left) || Neu(EKeys::Right)) bController = false; }
+	} X.bOk = Neu(EKeys::Enter) || Neu(EKeys::Gamepad_FaceButton_Bottom); X.bWeg = Neu(EKeys::Escape) || Neu(EKeys::Gamepad_FaceButton_Right); X.bKlick = Neu(EKeys::LeftMouseButton);
 	return X;
 }
 
@@ -785,6 +829,7 @@ void AWRKampfmodus::PauseBaue(int32 Seite_, int32 Wahl)
 		static const TCHAR* G[] = { TEXT("NIEDRIG"), TEXT("MITTEL"), TEXT("HOCH"), TEXT("ULTRA") }; UGameUserSettings* U = UGameUserSettings::GetGameUserSettings();
 		auto Schieb = [this](const TCHAR* T, const FString& W, TFunction<void(int32)> F) { Punkte.Add({ T, W, [this, F](int32 R) { F(R ? R : 1); Anwenden(); PauseBaue(1, PausenWahl); }, true }); };
 		Schieb(TEXT("GRAFIK"), G[Einst->Grafik], [this](int32 R) { Einst->Grafik = (Einst->Grafik + R + 4) % 4; }); Schieb(TEXT("MAUSTEMPO"), Pr(Einst->Maus), [this](int32 R) { Einst->Maus = FMath::Clamp(Einst->Maus + R * .1f, .1f, 3.f); }); Schieb(TEXT("SICHTFELD"), FString::Printf(TEXT("%d°"), FMath::RoundToInt(Einst->Sichtfeld)), [this](int32 R) { Einst->Sichtfeld = FMath::Clamp(Einst->Sichtfeld + R, 60.f, 85.f); });
+		Schieb(TEXT("TREFFERBLITZ"), Pr(Einst->Einschlag), [this](int32 R) { Einst->Einschlag = FMath::Clamp(Einst->Einschlag + R * .1f, 0.f, 1.f); });
 		Schieb(TEXT("KAMERAWACKELN"), Pr(Einst->Wackeln), [this](int32 R) { Einst->Wackeln = FMath::Clamp(Einst->Wackeln + R * .1f, 0.f, 1.f); }); Schieb(TEXT("MUSIK"), Pr(Einst->Musik), [this](int32 R) { Einst->Musik = FMath::Clamp(Einst->Musik + R * .1f, 0.f, 1.f); }); Schieb(TEXT("KLÄNGE"), Pr(Einst->Klang), [this](int32 R) { Einst->Klang = FMath::Clamp(Einst->Klang + R * .1f, 0.f, 1.f); });
 		Schieb(TEXT("VSYNC"), U->IsVSyncEnabled() ? TEXT("AN") : TEXT("AUS"), [U](int32) { U->SetVSyncEnabled(!U->IsVSyncEnabled()); U->ApplyNonResolutionSettings(); U->SaveSettings(); }); Punkte.Add({ TEXT("ZURÜCK"), TEXT(""), [this](int32) { Einst->Speichere(); PauseBaue(0, 1); } });
 	}
@@ -793,7 +838,7 @@ void AWRKampfmodus::PauseBaue(int32 Seite_, int32 Wahl)
 void AWRKampfmodus::PauseSchritt(const FWREingabe& X)
 {
 	const int32 N = Punkte.Num(), Alt = PausenWahl; if (X.bHoch) PausenWahl = (PausenWahl + N - 1) % N; if (X.bRunter) PausenWahl = (PausenWahl + 1) % N;
-	int32 Maus = -1; if (Anzeige) Maus = Anzeige->PunktUnterMaus(); if (Maus >= 0 && X.Blick.SizeSquared() > .0001) PausenWahl = Maus; if (PausenWahl != Alt) Ton->Klang(TEXT("Wahl"), .5f);
+	int32 Maus = -1; if (Anzeige) Maus = Anzeige->PunktUnterMaus(); if (Maus >= 0 && (X.bMaus || X.bKlick)) PausenWahl = Maus; if (PausenWahl != Alt) Ton->Klang(TEXT("Wahl"), .5f);
 	if (X.bWeg || X.bPause) { Ton->Klang(TEXT("Ok"), .4f); if (PausenSeite) { Einst->Speichere(); PauseBaue(0, PausenSeite); } else { auto F = Punkte[0].Tu; F(0); } return; }
 	const FPunkt Q = Punkte[PausenWahl]; if ((X.bLinks || X.bRechts) && Q.bSchieb) { Ton->Klang(TEXT("Wahl"), .5f); Q.Tu(X.bRechts ? 1 : -1); } else if (X.bOk || (X.bKlick && Maus == PausenWahl)) { Ton->Klang(TEXT("Ok"), .5f); Q.Tu(0); }
 }

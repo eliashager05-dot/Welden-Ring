@@ -42,13 +42,15 @@ void AWRKampfmodus::AusruestungAnwenden(bool bVoll)
 {
 	if (!Stand || !Ritter) return; FWRInventar& I = Stand->Inv;
 	// Mit der Hand geht auch der Schild ins Gepaeck. In der Erinnerung an die Kathedrale hat er beide wieder.
-	if (OhneHand()) { if (!I.Auf(EWRPlatz::Links1).IsNone() || !I.Auf(EWRPlatz::Links2).IsNone()) { bSchildWeg = true; I.LegeAb(EWRPlatz::Links1); I.LegeAb(EWRPlatz::Links2); } }
-	else if (Stand->bHandVerloren && I.Auf(EWRPlatz::Links1).IsNone() && bVoll) I.LegeAn(EWRPlatz::Links1, TEXT("Ritterschild"));
+	if (OhneHand()) { I.LegeAb(EWRPlatz::Links1); I.LegeAb(EWRPlatz::Links2); }
+	else if (!Ritter->bHandAb) { if (Stand->bHandVerloren && I.Auf(EWRPlatz::Links1).IsNone() && bVoll) I.LegeAn(EWRPlatz::Links1, TEXT("Ritterschild")); }
+	else if (!Stand->bSchildZurueck) { Stand->bSchildZurueck = true; if (I.Auf(EWRPlatz::Links1).IsNone() && I.Auf(EWRPlatz::Links2).IsNone()) I.LegeAn(EWRPlatz::Links1, TEXT("Ritterschild")); } // einmal beim ersten Mal mit dem Eisen, danach entscheidet der Spieler
 	if (I.Auf(I.RechterPlatz()).IsNone()) I.WechsleWaffe(); if (I.Auf(I.SchnellPlatz()).IsNone()) I.WechsleSchnell();
 	Wert = I.Werte(); AusdauerMax = Wert.Ausdauer; ManaMax = Wert.Mana; S.LebenMax = Wert.Leben;
 	if (bVoll) { S.Leben = SpurLeben = S.LebenMax; Ausdauer = AusdauerMax; Mana = ManaMax; } else { S.Leben = FMath::Min(S.Leben, S.LebenMax); Ausdauer = FMath::Min(Ausdauer, AusdauerMax); Mana = FMath::Min(Mana, ManaMax); }
 	const FWRDing* W = I.Ding(I.RechterPlatz()); const FWRDing* L = I.Ding(EWRPlatz::Links1) ? I.Ding(EWRPlatz::Links1) : I.Ding(EWRPlatz::Links2); uint8 Ohne = 0; for (int32 i = 0; i < 4; ++i) if (I.Auf(EWRPlatz(int32(EWRPlatz::Kopf) + i)).IsNone()) Ohne |= 1 << i;
 	Ritter->Trage(W ? (W->Netz ? W->Netz : TEXT("Schwert_frei")) : nullptr, L && L->Art == EWRArt::Schild && !(W && W->bZweihand), Ohne);
+	const int32 Neu = W && W->bZweihand ? 2 : Ritter->bSchild ? 0 : 1; if (Neu != Tragart) { Tragart = Neu; if (SZ == ESp::Frei) { ++S.Schnitt; S.Uebergang = .25f; } } // weich in die neue Haltung
 }
 
 bool AWRKampfmodus::Benutze(FName Id)

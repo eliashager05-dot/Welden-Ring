@@ -14,6 +14,7 @@ public:
 	UPROPERTY() FDateTime Erstellt;
 	UPROPERTY() FDateTime Zuletzt;
 	UPROPERTY() bool bKoenigBesiegt = false;
+	UPROPERTY() bool bSchildZurueck = false; // mit der Prothese kam der Schild einmal von selbst zurueck
 	UPROPERTY() bool bHandVerloren = false; // der erste Kampf ist vorbei, das Spiel geht im Ringhort weiter
 	UPROPERTY() bool bKrone = false;
 	UPROPERTY() bool bGrossschwert = false;
@@ -53,6 +54,7 @@ public:
 	UPROPERTY() float Maus = 1;
 	UPROPERTY() float Sichtfeld = 72;
 	UPROPERTY() float Wackeln = 1;
+	UPROPERTY() float Einschlag = 1; // Staerke des hellen Bildes bei Treffern
 	UPROPERTY() int32 Grafik = 2; // 0 niedrig bis 3 ultra
 	static UWREinstellungen* Lade();
 	void Speichere();

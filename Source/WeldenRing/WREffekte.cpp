@@ -75,10 +75,10 @@ void AWREffekte::Funken(const FVector& O, const FVector& R, int32 N, bool bGold,
 	for (int32 i = 0; i < N; ++i) { const FVector V = (R.GetSafeNormal() + FMath::VRand() * .85).GetSafeNormal() * Z(180, 950) * K; Neu({ O + FMath::VRand() * 3, V, bGold ? FLinearColor(26, 13, 2.6f) : FLinearColor(20, 9, 3), 0, Z(.18f, .7f), Z(.7f, 1.6f), .3f, 980, 1.6f, 0, 0, 1, 1, true }); }
 	Blitz(O + R.GetSafeNormal() * 20, bGold ? FLinearColor(1, .68f, .25f) : FLinearColor(1, .6f, .3f), K < 1 ? 55 : bGold ? 260 : 90, bGold ? .28f : .12f);
 }
-void AWREffekte::Blut(const FVector& O, const FVector& R, int32 N, float Boden)
+void AWREffekte::Blut(const FVector& O, const FVector& R, int32 N, float Boden, float K)
 {
-	for (int32 i = 0; i < N; ++i) { const FVector V = (R.GetSafeNormal() + FMath::VRand() * .6 + FVector(0, 0, .35)).GetSafeNormal() * Z(90, 420); Neu({ O, V, FLinearColor(.045f, .002f, .002f), 0, Z(.3f, .8f), Z(1, 2.6f), 1, 980, .8f, .95f, Z(0, 360), .5f, uint8(i % 3 ? 1 : 2), true }); }
-	Neu({ O, R.GetSafeNormal() * 60, FLinearColor(.05f, .003f, .003f, .6f), 0, .35f, 7, 26, 60, 3, .8f, Z(0, 360), 1, 0, false });
+	for (int32 i = 0; i < N; ++i) { const FVector V = (R.GetSafeNormal() + FMath::VRand() * .6 + FVector(0, 0, .35)).GetSafeNormal() * Z(90, 420) * K; Neu({ O, V, FLinearColor(.045f, .002f, .002f), 0, Z(.3f, .8f), Z(1, 2.6f), 1, 980, .8f, .95f, Z(0, 360), .5f, uint8(i % 3 ? 1 : 2), true }); }
+	Neu({ O, R.GetSafeNormal() * 60 * K, FLinearColor(.05f, .003f, .003f, .6f), 0, .35f, 7 * K, 26 * K, 60, 3, .8f, Z(0, 360), 1, 0, false });
 	Fleck(FVector(O.X + R.X * Z(20, 70), O.Y + R.Y * Z(20, 70), Boden), Z(20, 44), false);
 }
 void AWREffekte::Staub(const FVector& O, int32 N, float W, float G) { for (int32 i = 0; i < N; ++i) { const float a = Z(0, 2 * PI); const FVector R(FMath::Cos(a), FMath::Sin(a), 0); Neu({ O + R * Z(0, W * .5f), R * Z(.4f, 1.6f) * W + FVector(0, 0, Z(10, 70)), FLinearColor(.055f, .052f, .050f, .7f), 0, Z(.7f, 1.8f), G * .5f, G * Z(1.4f, 2.4f), -8, 2.4f, .9f, Z(0, 360), 1, 0, false }); } }

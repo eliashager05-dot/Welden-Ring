@@ -167,5 +167,18 @@ def schmiede():
     x = leer(1.5); [lege(x, band(rausch(.16), 120, 1500) * np.sin(pi * np.linspace(0, 1, int(.16 * SR))) ** 2, .06 + .185 * k, 1 - .08 * k) for k in range(7)]; raus('Fluegel', hall(x, .8, .15), .55)
     x = leer(2.6); lege(x, modal(2.4, [523.3, 1370, 1568, 2093, 3136, 4186], .9) * .5, .05); lege(x, lauf(200, 60, .3, .03) * huell(int(.3 * SR), .001, .08), .04, 1.4); lege(x, hoch(rausch(1.2), 3000) * huell(int(1.2 * SR), .01, .22), .06, .3); raus('Aufwerten', hall(x, 2.4, .35, 7000), .75)
     x = leer(1.); [lege(x, modal(.5, [f, f * 2.01, f * 3.4], .13), .05 * k, .4) for k, f in enumerate((1175, 1480, 1760))]; lege(x, band(rausch(.5), 500, 3000) * huell(int(.5 * SR), .05, .1), 0, .2); raus('Handel', hall(x, 1.2, .3), .4)
-F = dict(schmiede=schmiede, klang=klang, umgebung=umgebung, musik1=musik1, musik2=musik2, sieg=sieg)
+def hiebe():
+    """Treffer auf Fleisch und Knochen: harter Schlag, nasses Reissen, tiefer Druck. Bewusst ohne klingende Toene, sonst hoert es sich nach Ruestung an."""
+    global rng; rng = np.random.default_rng(41); leer = lambda s: np.zeros(int(s * SR)); st = lambda s, an, ab: huell(int(s * SR), an, ab)
+    def koerner(x, von, bis, zahl, f0, f1, g): # viele kurze nasse Risse
+        for _ in range(zahl): f = rng.uniform(f0, f1); d = rng.uniform(.006, .022); s = von + (bis - von) * rng.random() ** 1.6; lege(x, band(rausch(.05), f * .7, f * 1.5) * st(.05, .001, d / 2), s, g * rng.uniform(.3, 1) * (1 - .6 * (s - von) / (bis - von)))
+    def schlag(s, dr, k, f, nass, knochen):
+        x = leer(s); lege(x, lauf(f * 3.2, f, .5, .018) * st(.5, .0015, dr), .004, 1.55 * k ** .6); lege(x, lauf(f * 1.5, f * .55, .6, .05) * st(.6, .004, dr * 1.7), .008, .62 * k); lege(x, band(rausch(.12), 140, 950) * st(.12, .001, .020 + .016 * k), 0, 2.7 + 1.9 * k); lege(x, lauf(420, 150, .2, .02) * st(.2, .001, .035 + .02 * k), .002, .9); lege(x, band(rausch(.03), 1800, 6500) * st(.03, .0003, .0035), 0, 1.7); lege(x, band(rausch(.10), 700, 2600) * st(.10, .004, .022), .006, (1.3 + .8 * k) * nass)
+        koerner(x, .01, .13 + .10 * k, int(26 + 34 * k), 380, 2300, 1.25 * nass); koerner(x, .10, .30 + .16 * k, int(8 + 16 * k), 700, 3200, .34 * nass)
+        for q in range(knochen): lege(x, band(rausch(.03), 900 + 500 * q, 3600) * st(.03, .0004, .005), .012 + .017 * q + .006 * rng.random(), 1.5)
+        return np.tanh(x * .9)
+    for i in range(4): raus(f'Hieb{i + 1}', hall(schlag(.55, .050, .55, 62 + 6 * i, 1. + .1 * i, i % 2), .5, .10, 2200), .92)
+    for i in range(3): raus(f'Wucht{i + 1}', hall(schlag(.85, .095, 1., 47 + 4 * i, 1.15, 2 + i % 2), .7, .13, 2000), .97)
+    x = leer(1.5); lege(x, band(rausch(.16), 500, 3000) * np.linspace(0, 1, int(.16 * SR)) ** 2 * st(.16, .1, .05), 0, .8); lege(x, schlag(1.2, .15, 1.15, 40, 1.3, 4), .09, 1.); koerner(x, .22, .85, 46, 320, 1500, .8); raus('HiebTief', hall(x, .9, .16, 2000), .98)
+F = dict(hiebe=hiebe, schmiede=schmiede, klang=klang, umgebung=umgebung, musik1=musik1, musik2=musik2, sieg=sieg)
 for k in sys.argv[1:] or F: F[k]()

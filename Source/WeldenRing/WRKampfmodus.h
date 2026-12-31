@@ -16,7 +16,8 @@ struct FWREingabe
 	FVector2D Blick = FVector2D::ZeroVector;
 	bool bBlock = false, bAngriffHalten = false, bSprint = false;
 	bool bLeicht = false, bSchwer = false, bAusweich = false, bParade = false, bTrank = false, bHandeln = false, bZiel = false, bPause = false, bTasche = false, bWaffe = false, bSchnell = false;
-	bool bHoch = false, bRunter = false, bLinks = false, bRechts = false, bOk = false, bWeg = false, bKlick = false;
+	bool bHoch = false, bRunter = false, bLinks = false, bRechts = false, bOk = false, bWeg = false, bKlick = false, bFest = false, bMaus = false; // bFest: Enter oder X bestaetigt den Aufstieg, bMaus: der Zeiger wurde bewegt
+	int32 Rad = 0; // Mausrad
 };
 
 enum class ESp : uint8 { Frei, Leicht, Schwer, Kritisch, Rolle, Schritt, Parade, Trank, Treffer, Taumel, Block, Tod, Rast, Auf, Nebel, Film };
@@ -67,7 +68,11 @@ public:
 	UPROPERTY() TObjectPtr<UWRSpielstand> Stand;
 	int32 PausenSeite = 0, PausenWahl = 0; struct FPunkt { FString Text, Wert; TFunction<void(int32)> Tu; bool bSchieb = false; }; TArray<FPunkt> Punkte; TArray<FBox2D> PunktFlaechen;
 	bool Kritbar() const;
-	bool OhneHand() const;
+	bool OhneHand() const; // Stumpf ohne Prothese. Mit dem Eisen greift die Linke wieder wie frueher
+	/** Wie er das Schwert traegt: 0 mit Schild, 1 einhaendig ohne Schild, 2 Grossschwert auf der Schulter */
+	struct FTrage { EAkt Ruhe, Geh, Lauf, Renn; };
+	const FTrage& Trage() const;
+	int32 Tragart = 0;
 	bool SchildDa() const;
 	bool InventarOffen() const;
 	float InventarSicht() const; // 0 zu, 1 ganz da
@@ -77,6 +82,12 @@ public:
 	struct FZeile { FString Text, Wert, Info; FName Bild; bool bGeht = true; TFunction<void(int32)> Tu; };
 	struct FRede { FString Text; TFunction<void()> Tu; };
 	struct FMenue { EMenue Art = EMenue::Zu; FString Titel, Text; TArray<FZeile> Zeilen; int32 Wahl = 0; float Uhr = 0; } Menue;
+	/** Der letzte Treffer des Ritters fuer Bild und Kamera; Uhr laeuft in echter Zeit, auch waehrend der Kampf stillsteht */
+	struct FEinschlag { float Uhr = 9, Dauer = 0, Kraft = 0; FVector P = FVector::ZeroVector, R = FVector::ZeroVector; int32 Wen = -1; bool bKrit = false; } Einschlag; FVector HiebR = FVector::ZeroVector; FVector2D Ruck = FVector2D::ZeroVector; float Zoom = 0;
+	float EinschlagBild() const { return Einschlag.Uhr < Einschlag.Dauer ? 1.f : FMath::Max(0.f, 1 - (Einschlag.Uhr - Einschlag.Dauer) / .07f); }
+	FVector Zittern(int32 Wen) const { return Stopp > 0 && Einschlag.Wen == Wen ? Einschlag.R * (GFrameCounter & 1 ? 1. : -1.) * (1.2 + 3.2 * Einschlag.Kraft) : FVector::ZeroVector; }
+	/** Der geplante Aufstieg am Leuchtfeuer: jetzt und danach */
+	struct FAufstieg { FWRWerte Jetzt, Dann; int32 Neu = 0, Preis = 0, Naechst = 0; bool bReicht = false; } Aufstieg;
 	bool MenueOffen() const { return Menue.Art != EMenue::Zu; }
 	FString FundName, FundTyp; FName FundBild;
 	bool bController = false; float Weissblende_ = 0; bool bGeladen = false; int32 TestNur = -1; float LadeUhr = 0, LadeRuhe = 0; double LadeAb = 0;
@@ -103,13 +114,13 @@ private:
 	FWRInventarEingabe LiesInventar(float D);
 	FWRInventarEingabe BotInventar(float D);
 	void Wechsle(bool bWaffe);
-	TSharedPtr<SWRInventar> Inventar; FName Nimmt; float KrautUhr = 0, InvHalten = 0; int32 InvRichtung = 0; bool bInvZeiger = false, bInvGeaendert = false, bSchildWeg = false;
+	TSharedPtr<SWRInventar> Inventar; FName Nimmt; float KrautUhr = 0, InvHalten = 0; int32 InvRichtung = 0; bool bInvZeiger = false, bInvGeaendert = false;
 	UPROPERTY() TObjectPtr<class AWRVolk> Volk;
-	TArray<FRede> Reden; TFunction<void()> RedeEnde; FVector RedeOrt = FVector::ZeroVector; bool bRedeFilm = false, bMenueZeiger = false, bRabeGesehen = false; float RedeFilm = 0, SchmiedUhr = 0; int32 ReiseZiel = 0, MedZiel = 0, StufenPlan[7] = {}; int32 RuheReden = 0;
+	TArray<FRede> Reden; TFunction<void()> RedeEnde; FVector RedeOrt = FVector::ZeroVector; bool bRedeFilm = false, bMenueZeiger = false, bRabeGesehen = false; float RedeFilm = 0, SchmiedUhr = 0; int32 ReiseZiel = 0, MedZiel = 0, StufenPlan[7] = {}; int32 RuheReden = 0, MenRichtung = 0; float MenHalten = 0, FeuerFilm = 0; FVector FeuerOrt = FVector::ZeroVector; // Kamera neben Ritter und Feuer
 	/** Prueft, wer im Ringhort in der Naehe steht. true, wenn ein Hinweis dafuer da ist */
-	bool Ringhort(); void VolkSchritt(float D); void MenueSchritt(float D, const FWREingabe& X); void MenueZu(); void MenueAuf(EMenue A, const FString& Titel, const FString& Text, int32 Wahl = 0); void MenueZeiger(bool bAn);
+	bool Ringhort(); void VolkSchritt(float D); void FeuerBild(float D); void MenueSchritt(float D, const FWREingabe& X); void MenueZu(); void MenueAuf(EMenue A, const FString& Titel, const FString& Text, int32 Wahl = 0); void MenueZeiger(bool bAn);
 	void Rede(const TCHAR* Wer, const FVector& Ort, TArray<FRede> Zeilen, TFunction<void()> Ende = nullptr); void FundZeigen(FName Id, int32 Zahl);
-	void RedeMaiden(); void RedeHaendler(); void RedeSchmied(); void LadenAuf(int32 Wahl = 0); void Schmiede(int32 Wahl = 0); void FeuerMenue(int32 Wahl = 0); void Stufen(int32 Wahl = 0); void Medaillon(); void MedaillonSchritt(float D); void Aufstehen(); bool Bezahle(int32 Seelen);
+	void RedeMaiden(); void RedeHaendler(); void RedeSchmied(); void LadenAuf(int32 Wahl = 0); void Schmiede(int32 Wahl = 0); void FeuerMenue(int32 Wahl = 0); void Stufen(int32 Wahl = 0); void StufenSchritt(const FWREingabe& X, int32 Maus); void StufenFest(); void Plane(int32 Attribut, int32 Richtung); void Medaillon(); void MedaillonSchritt(float D); void Aufstehen(); bool Bezahle(int32 Seelen);
 	bool Ruhig() const; bool KoederWirkt(); FWREingabe RingBot(float D);
 	// Ablauf
 	void NeuerVersuch(bool bVorTor);
@@ -142,6 +153,8 @@ private:
 	enum class EErgebnis : uint8 { Verfehlt, Block, Parade, Treffer };
 	EErgebnis TriffSpieler(float Schaden, float Feuer, float Kraft, bool bParierbar, const FVector& Von, const FVector& Punkt, bool bKurz = false);
 	void TriffKoenig(float Schaden, float Haltung, const FVector& Punkt, bool bKrit);
+	/** Alles, was einen Treffer des Ritters spuerbar macht: Stillstand, helles Bild, Ruck der Kamera, Klang, Blut. Wen: -2 Koenig, sonst Nummer des Gegners */
+	void Wucht(int32 Wen, float Schaden, const FVector& Punkt, const FVector& Zurueck, bool bKrit, bool bTot, float Boden);
 	void Halt(float Sekunden) { Stopp = FMath::Max(Stopp, Sekunden); }
 	void Wackel(float W) { Beben = FMath::Min(1.f, Beben + W); }
 	bool Unverwundbar() const;
