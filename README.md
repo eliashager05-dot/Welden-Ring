@@ -37,7 +37,9 @@ Kniet der König nach gebrochener Haltung, löst ein leichter Angriff von vorn d
 | `Source/WeldenRing/WRDrache.*` | der Drache: Flügel, Hals, Schwanz und Krallen bewegt das Programm |
 | `Source/WeldenRing/WRFigur.*`, `WRAnim.*` | Ritter und König mit Rüstung, Umhang, Klinge |
 | `Source/WeldenRing/WREffekte.*`, `WRTon.*` | Teilchen, Lichtblitze, Klänge, Musik |
-| `Source/WeldenRing/WRAnzeige.*` | Balken, Hinweise, Tod, Sieg, Pause |
+| `Source/WeldenRing/WRAnzeige.*` | Leben, Mana, Ausdauer, Ausrüstungskreuz, Hinweise, Tod, Sieg, Pause |
+| `Source/WeldenRing/WRZierrat.*` | malt die Rahmen der Anzeige in Bildschirmauflösung, Maße und Lage stehen in `WRMass` |
+| `Source/WeldenRing/WRAusruestung.h` | was in den vier Feldern liegt: rechts Hauptwaffe, links Nebenwaffe (bei Zweihändern die Hauptwaffe verblasst), unten Verbrauch, oben Zauber |
 | `Source/WeldenRing/WRKampftest.cpp` | Selbsttest, der das Spiel allein durchspielt |
 | `Werkzeuge/bau/` | erzeugt Netze, Rüstungen, Bilder, Bewegungen und Töne; `einbau.py` bringt sie nach Unreal |
 | `Werkzeuge/importieren.py` | Import und das Menübild `M_Menue` mit Schriftzug, Glut und Nebel |
@@ -85,7 +87,7 @@ Vladek sagt im Kampf alle 10 Sekunden eine Zeile, erst alle sechs der Reihe nach
 
 ## Selbsttest des Kampfes
 
-`WeldenRing-Win64-Shipping.exe -WRTest=D:/Ordner/m -WRWeiter -WRKampf=D:/Ordner -WRBot=sieg` (die fertige Fassung ignoriert Kartenangaben, der Test geht deshalb durch das Menü) spielt ohne Eingaben, macht Bilder und schreibt `protokoll.txt`. `-WRBot=tod` prüft Niederlage, Zwischenszene und den Neustart aus dem Ringhort, `-WRBot=reich` misst die Reichweite jedes Schlags. `-WRMal=3` verdreifacht den Schaden, damit der Sieg schneller kommt. `-WRNur=7` lässt den König in Phase 2 nur einen Angriff zeigen (6 Flammenwelle, 7 Sprung), `-WRBot=hub` beginnt im Ringhort und läuft ihn einmal ab, `-WRBot=pause` geht das Pausenmenü durch, `-WRBot=titel` kehrt zum Titelbild zurück, `-WROhneBild` misst die Bildrate ohne Aufnahmen.
+`WeldenRing-Win64-Shipping.exe -WRTest=D:/Ordner/m -WRWeiter -WRKampf=D:/Ordner -WRBot=sieg` (die fertige Fassung ignoriert Kartenangaben, der Test geht deshalb durch das Menü) spielt ohne Eingaben, macht Bilder und schreibt `protokoll.txt`. `-WRBot=tod` prüft Niederlage, Zwischenszene und den Neustart aus dem Ringhort, `-WRBot=reich` misst die Reichweite jedes Schlags. `-WRMal=3` verdreifacht den Schaden, damit der Sieg schneller kommt. `-WRNur=7` lässt den König in Phase 2 nur einen Angriff zeigen (6 Flammenwelle, 7 Sprung), `-WRBot=hub` beginnt im Ringhort und läuft ihn einmal ab, `-WRBot=pause` geht das Pausenmenü durch, `-WRBot=anzeige` zeigt jeden Zustand der Anzeige, `-WRBot=titel` kehrt zum Titelbild zurück, `-WROhneBild` misst die Bildrate ohne Aufnahmen.
 
 ## Offen
 

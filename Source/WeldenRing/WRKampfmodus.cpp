@@ -119,7 +119,7 @@ void AWRKampfmodus::NeuerVersuch(bool bVorTor)
 	RedeIn = 3; // welche Zeilen schon dran waren, bleibt ueber den Tod hinaus gemerkt
 	auto Voll = [](FKoerper& X, float L, float Ha, const FVector& P, float G) { const int32 N = X.Schnitt + 1; X = FKoerper(); X.Schnitt = N; X.Leben = X.LebenMax = L; X.Haltung = X.HaltungMax = Ha; X.P = X.Vorher = P; X.Gier = X.GierVorher = G; X.Uebergang = 0; };
 	Voll(S, 1000, 100, bVorTor ? WR::VorTor : WR::Start, 0); Voll(K, 4500, 300, WR::KoenigStart, 180);
-	Ausdauer = 120; SpurLeben = 1000; SpurKoenig = 4500; Flaschen = 3; Phase = 1; KoenigBalken = 0; bZiel = false; Wunsch = EWunsch::Nichts; Laden = HeilRest = Stopp = Beben = BlockGewicht = LaufTempo = KoenigTempo = 0; Zeitlupe = 1; bBlock = bRennt = bAufgeladen = false; TrefferRot = 0;
+	Ausdauer = 120; Mana = ManaMax; SpurLeben = 1000; SpurKoenig = 4500; Flaschen = 3; Phase = 1; KoenigBalken = 0; bZiel = false; Wunsch = EWunsch::Nichts; Laden = HeilRest = Stopp = Beben = BlockGewicht = LaufTempo = KoenigTempo = 0; Zeitlupe = 1; bBlock = bRennt = bAufgeladen = false; TrefferRot = 0;
 	KZ = EKo::Schlaf; Spiele(K, EAkt::K_Knien, 1, 0); Angriff = Letzter = Vorletzter = -1; for (float& A : Abkling) A = 0; Welle = FWelle(); Ring = FRing(); bWellen = bLandung = bSiegLohn = false; Glut = 1.3f; Koenig->SetActorHiddenInGame(false); Koenig->Zuruecksetzen(); Koenig->Zerfall(0); Koenig->SetzeGlut(Glut); Ritter->Zuruecksetzen(); Ritter->SetzeHandAb(false); Ritter->Neigung = FRotator::ZeroRotator; bRegie = bLiegend = bWurf = false; Welt->bHub = false; Welt->SetzeMauer(false); Ritter->SetzeProthese(false); Ritter->bSchwertGurt = false; BossBalken = RauchDecke = 0; BossNr = ZielNr = -1; Balkenliste.Reset(); Drache->SetActorHiddenInGame(true); for (int32 i = 0; i < 2; ++i) Welt->Wurfteil(i, FTransform::Identity, false);
 	Fx->Leere(); Fx->GlutDichte = 0; Fx->AscheDichte = 1; Welt->TorZu = 0; Welt->AusgangAuf = 0; Welt->Wut = 0; Welt->Tag = 0; Welt->Nebel(0, 0, 1); Ort = WR::EOrt::Gruft; Ton->Dunkelfeuer = 0; Ton->Wind = 1; Ton->Musik(0, 3);
 	if (bVorTor) { SZ = ESp::Frei; Spiele(S, EAkt::Keine); } else { SZ = ESp::Auf; Spiele(S, EAkt::R_Aufstehen, .8f, 0); }
@@ -222,7 +222,7 @@ void AWRKampfmodus::AblaufSchritt(float D)
 
 void AWRKampfmodus::Rasten(const FVector& Altar)
 {
-	SZ = ESp::Rast; S.Gier = Winkel(Altar - S.P); Spiele(S, EAkt::R_Rast, 1, .25f); S.Leben = S.LebenMax; Ausdauer = 120; Flaschen = 3; Ton->Klang(TEXT("Rast"), .8f); Fx->Glut(Altar + FVector(0, 0, 80), 30, 60, 160); Meldung = TEXT("Asche bewahrt deinen Weg. Leben und Flaschen sind erneuert."); MeldungUhr = 0; ++Stand->Rasten; Speichere();
+	SZ = ESp::Rast; S.Gier = Winkel(Altar - S.P); Spiele(S, EAkt::R_Rast, 1, .25f); S.Leben = S.LebenMax; Ausdauer = 120; Mana = ManaMax; Flaschen = 3; Ton->Klang(TEXT("Rast"), .8f); Fx->Glut(Altar + FVector(0, 0, 80), 30, 60, 160); Meldung = TEXT("Asche bewahrt deinen Weg. Leben und Flaschen sind erneuert."); MeldungUhr = 0; ++Stand->Rasten; Speichere();
 }
 
 // ---------------------------------------------------------------- Zwischenszene
@@ -396,6 +396,11 @@ void AWRKampfmodus::Sim(float H_)
 
 // ---------------------------------------------------------------- Spieler
 bool AWRKampfmodus::OhneHand() const { return Ritter && Ritter->bHandAb; }
+FWRAusruestung AWRKampfmodus::Ausruestung() const
+{
+	FWRAusruestung A; A.Haupt = bTestZweihand ? &WRDinge::Grossschwert : &WRDinge::Schwert; if (!OhneHand() && !A.Haupt->bZweihand) A.Neben = &WRDinge::Schild; // das Grossschwert laesst sich im Spiel noch nicht anlegen
+	A.Verbrauch = &WRDinge::Flasche; A.VerbrauchZahl = Flaschen; return A;
+}
 bool AWRKampfmodus::Unverwundbar() const
 {
 	if (SZ == ESp::Rolle) return S.T >= RolleAb && S.T <= RolleBis; if (SZ == ESp::Schritt) return S.T >= .03f && S.T <= .30f;

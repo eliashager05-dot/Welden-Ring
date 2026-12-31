@@ -261,7 +261,7 @@ void AWRWelt::BaueHub()
 	for (int32 i = 0; i < 9; ++i) { const float W = i * 40 + 20; const FVector O = Pol(1560, W, 1240 + 160 * (i % 3)); S(TEXT("Hub_Ampel"), O, W); Licht(O - FVector(0, 0, 380), Kerze, 42, 1500, false, 20); S(TEXT("Kette"), O + FVector(0, 0, 900), W, FVector(1, 1, 2)); }
 	S(TEXT("Hub_Schmied"), Hub + FVector(330, 0, 1080), -90); Licht(Hub + FVector(60, 0, 1000), FLinearColor(1, .42f, .12f), 260, 1900, false, 60);
 	// Teleportstein zur Hohen Mauer, seine Vorderseite schaut zur Hallenmitte
-	{ const float W = FMath::RadiansToDegrees(FMath::Atan2(Hub.Y - HubStein.Y, Hub.X - HubStein.X)); const FVector V = FRotator(0, W, 0).Vector(); S(TEXT("Mauer_Teleportstein"), HubStein, W + 90); Hindernis(HubStein, 62, 300); Licht(HubStein + V * 120 + FVector(0, 0, 130), FLinearColor(.62f, .85f, .30f), 34, 750, false, 40); }
+	{ const float W = FMath::RadiansToDegrees(FMath::Atan2(Hub.Y - HubStein.Y, Hub.X - HubStein.X)); const FVector V = FRotator(0, W, 0).Vector(); S(TEXT("Mauer_Teleportstein"), HubStein, W + 90); Hindernis(HubStein, 62, 300); Licht(HubStein + V * 120 + FVector(0, 0, 130), FLinearColor(.62f, .85f, .30f), 9, 750, false, 40); }
 	// Rastpunkt
 	S(TEXT("Aschealtar"), HubAltar, 140); Hindernis(HubAltar, 62, 100); Licht(HubAltar + FVector(0, 0, 120), FLinearColor(1, .36f, .10f), 50, 900, true, 14); Flamme(HubAltar + FVector(0, 0, 78), 34, false); Feuer.Add(HubAltar);
 

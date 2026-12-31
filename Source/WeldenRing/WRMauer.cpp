@@ -6,7 +6,10 @@
 #include "Components/PointLightComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
 using namespace WR;
@@ -35,7 +38,7 @@ void AWRWelt::BaueMauer()
 		for (int32 r = 0; r < Reihen; ++r) Kante(TEXT("Mauer_Wand"), X0, Y0, X1, Y1, H - 8 * r); const FVector2D D(X1 - X0, Y1 - Y0); const float L = D.Size(), G = FMath::RadiansToDegrees(FMath::Atan2(D.Y, D.X));
 		if (bStrebe) for (float s = 6; s < L - 2; s += 8) for (int32 r = 0; r < 2; ++r) T(TEXT("Mauer_Strebe"), X0 + D.X / L * s, Y0 + D.Y / L * s, H - 8 * r, G);
 	};
-	auto Bruest = [&](const TCHAR* N, float X0, float Y0, float X1, float Y1, float H) { Kante(N, X0, Y0, X1, Y1, H); const FVector2D D = FVector2D(X1 - X0, Y1 - Y0).GetSafeNormal(); Dicht(X0, Y0, H - 1, X1 - D.Y * .7f, Y1 + D.X * .7f, H + 1.1f); };
+	auto Bruest = [&](const TCHAR* N, float X0, float Y0, float X1, float Y1, float H) { Kante(N, X0, Y0, X1, Y1, H); const FVector2D D = FVector2D(X1 - X0, Y1 - Y0).GetSafeNormal(); Dicht(X0, Y0, H - 1, X1 - D.Y * .7f, Y1 + D.X * .7f, H + (N ? 1.1f : 1.95f)); };
 	auto Platten = [&](float X0, float Y0, float X1, float Y1, float H) { for (float X = X0; X < X1 - 1; X += 4) for (float Y = Y0; Y < Y1 - 1; Y += 4) { const bool d = Z.FRand() < .5f; T(Z.FRand() < .6f ? TEXT("Mauer_Boden_A") : TEXT("Mauer_Boden_B"), d ? X + 4 : X, Y + 2, H, d ? 180 : 0); } };
 	// runde Plattform mit Zinnen; Offen: Himmelsrichtungen in 30-Grad-Schritten, die frei bleiben, Niedrig: nur eine Bruestung
 	auto Platz = [&](float X, float Y, float H, std::initializer_list<int32> Offen, std::initializer_list<int32> Niedrig)
@@ -77,7 +80,7 @@ void AWRWelt::BaueMauer()
 	for (int32 i = 0; i < 9; ++i) { const float a = 40 + i * 35 + R(-6, 6), r = R(4.2f, 4.9f); if (FMath::Abs(FMath::FindDeltaAngleDegrees(a, 0)) < 34) continue; Kerzen(Me(FMath::Cos(FMath::DegreesToRadians(a)) * r, FMath::Sin(FMath::DegreesToRadians(a)) * r, 0), R(0, 360), i % 2 == 0); }
 	for (const float a : { 95.f, 180.f, 265.f }) { const FVector2D n(FMath::Cos(FMath::DegreesToRadians(a)), FMath::Sin(FMath::DegreesToRadians(a))); Licht(Me(n.X * 4.2f, n.Y * 4.2f, .8f), FLinearColor(1, .55f, .22f), 9, 750, false, 30); }
 	T(TEXT("Mauer_Beter_A"), -3.9f, -2.2f, 0, 119); T(TEXT("Mauer_Beter_B"), -3.9f, 2.2f, 0, 61); Steht(-3.9f, -2.2f, .5f, 0); Steht(-3.9f, 2.2f, .5f, 0);
-	Licht(Me(0, 0, 4.2f), FLinearColor(.80f, .80f, .62f), 16, 1100, false, 90); RaumLicht = Licht(Me(0, 0, 1.1f), FLinearColor(.75f, .85f, .40f), 0, 700, false, 80);
+	Licht(Me(0, 0, 4.2f), FLinearColor(.80f, .80f, .62f), 26, 1100, false, 90); RaumLicht = Licht(Me(0, 0, 1.1f), FLinearColor(.75f, .85f, .40f), 0, 700, false, 80);
 	for (int32 s = -1; s <= 1; s += 2) MTuer.Add(Einzeln(TEXT("Mauer_Tuer"), Me(6.0f, s * 1.7f, 0), s < 0 ? 90 : -90)); MTuerKasten = Sperr(5.85f, -1.7f, 6.15f, 1.7f, 0);
 
 	// ---- Aussichtsplattform: von hier sieht man die ganze Burg ----
@@ -98,7 +101,7 @@ void AWRWelt::BaueMauer()
 	Platz(14, -70.92f, -4, { 3, 0, 6 }, { 9 }); T(TEXT("Mauer_Spitzturm"), 14, -84.6f, -4, 30); T(TEXT("Mauer_Spitzturm"), 14, -84.6f, -13); Turm(14, -84.6f, 5, -18, 18); Feuerschale(18.2f, -74.6f, -4, 90, true); T(TEXT("Mauer_Strauch"), 9.6f, -75, -4, 90);
 	Platten(-13.46f, -74.92f, 6.54f, -66.92f, -4); Weg(-12.2f, -73.7f, 6.6f, -68.1f, -4); Weg(5, -72.5f, 9, -69.3f, -4); Bruest(nullptr, -13.46f, -74.92f, 6.54f, -74.92f, -4); Bruest(nullptr, 6.54f, -66.92f, -13.46f, -66.92f, -4); Bruest(TEXT("Mauer_Bruestung"), -13.46f, -66.92f, -13.46f, -74.92f, -4);
 	Kurtine(-13.46f, -74.92f, 6.54f, -74.92f, -4); Kurtine(6.54f, -66.92f, -13.46f, -66.92f, -4); Kurtine(-13.46f, -66.92f, -13.46f, -74.92f, -4); T(TEXT("Mauer_Leichenbaum"), -10.6f, -72.6f, -4, 20, FVector(1.1f)); Steht(-10.6f, -72.6f, .55f, -4); T(TEXT("Mauer_Kiste"), -2, -68.4f, -4, 12); T(TEXT("Mauer_Fass"), -3.4f, -68.6f, -4); T(TEXT("Mauer_Kiste"), -2.1f, -68.5f, -3.2f, 40, FVector(.8f)); Steht(-2, -68.4f, .7f, -4); Steht(-3.4f, -68.6f, .5f, -4);
-	Platten(21.46f, -74.92f, 69.46f, -66.92f, -4); Weg(21.4f, -73.7f, 69.5f, -68.1f, -4); Weg(19, -72.5f, 23, -69.3f, -4); Bruest(nullptr, 21.46f, -74.92f, 69.46f, -74.92f, -4); Bruest(nullptr, 69.46f, -66.92f, 21.46f, -66.92f, -4); Kurtine(21.46f, -74.92f, 69.46f, -74.92f, -4); Kurtine(69.46f, -66.92f, 21.46f, -66.92f, -4);
+	Platten(21.46f, -74.92f, 69.46f, -66.92f, -4); Weg(21.4f, -73.7f, 69.5f, -68.1f, -4); Weg(68, -72.5f, 72.5f, -69.3f, -4); Weg(19, -72.5f, 23, -69.3f, -4); Bruest(nullptr, 21.46f, -74.92f, 69.46f, -74.92f, -4); Bruest(nullptr, 69.46f, -66.92f, 21.46f, -66.92f, -4); Kurtine(21.46f, -74.92f, 69.46f, -74.92f, -4); Kurtine(69.46f, -66.92f, 21.46f, -66.92f, -4);
 	Tor(45.46f, -70.92f, -4, true); T(TEXT("Mauer_Turm"), 45.46f, -79.4f, -4, 60); T(TEXT("Mauer_Turm"), 45.46f, -79.4f, -13); Turm(45.46f, -79.4f, 4.4f, -18, 4); T(TEXT("Mauer_Spitzturm"), 45.46f, -61.2f, -4); T(TEXT("Mauer_Spitzturm"), 45.46f, -61.2f, -13); Turm(45.46f, -61.2f, 5, -18, 18);
 	WandFackel(44.9f, -73.6f, -1.5f, 90 + 180, 60); WandFackel(44.9f, -68.2f, -1.5f, 90 + 180, 0); T(TEXT("Mauer_Planken"), 27, -70.9f, -4, 2); T(TEXT("Mauer_Planken"), 56, -71.4f, -4, -5); T(TEXT("Mauer_Leichenbaum"), 33, -73.1f, -4, 140, FVector(.85f)); Steht(33, -73.1f, .45f, -4);
 	for (int32 i = 0; i < 5; ++i) { const float X = 51 + i * 3.6f, s = i % 2 ? 1 : -1; T(i % 3 ? TEXT("Mauer_Beter_A") : TEXT("Mauer_Beter_B"), X, -70.92f + s * 2.6f, -4, (s < 0 ? 180 : 0) + R(-20, 20)); Steht(X, -70.92f + s * 2.6f, .42f, -4); }
@@ -161,21 +164,25 @@ void AWRWelt::BaueMauer()
 	for (int32 i = 0; i < 60; ++i) { const float X = R(-60, 200), Y = R(-170, 150); if (X > -16 && X < 128 && Y > -92 && Y < 38) continue; T(TEXT("Baum"), X, Y, -30, R(0, 360), FVector(R(1.4f, 2.6f))); }
 	for (int32 i = 0; i < 26; ++i) { static const float L[][5] = { { 10.6f, -62, 17.4f, -17, -4 }, { -12.5f, -74, 6, -68, -4 }, { 22, -74, 69, -68, -4 }, { 62, -50, 92, -21, -10 }, { 102, -46, 123, -25, -10 }, { 71, -6, 81, 23, -4 }, { 20, 16.4f, 69, 22.6f, -4 } }; const float* l = L[i % 7]; const bool bX = Z.FRand() < .5f; const float X = i % 7 == 0 ? (bX ? l[0] : l[2]) + R(0, .5f) : R(l[0], l[2]), Y = i % 7 == 0 ? R(l[1], l[3]) : (bX ? l[1] : l[3]); T(TEXT("Mauer_Strauch"), X, Y, l[4], R(0, 360), FVector(R(.7f, 1.3f))); }
 
+	Fuell = NewObject<UDirectionalLightComponent>(this); Fuell->SetMobility(EComponentMobility::Movable); Fuell->SetupAttachment(RootComponent); Fuell->SetCastShadows(false); Fuell->SetVolumetricScatteringIntensity(0); Fuell->SetSpecularScale(.25f); Fuell->SetLightColor(FLinearColor(.80f, .80f, .72f)); Fuell->SetWorldRotation(FVector(-.42, -.38, -.82).Rotation()); Fuell->SetIntensity(0); Fuell->SetVisibility(false); Fuell->RegisterComponent();
 	HimmelMauer = UMaterialInstanceDynamic::Create(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/WR/Welt/Mat/M_HimmelMauer.M_HimmelMauer")), this); HimmelMauer->SetVectorParameterValue(TEXT("Sonne"), FLinearColor(Sonne.X, Sonne.Y, Sonne.Z, 0));
 }
 
 /** Schaltet zwischen der Mauer und allen uebrigen Orten um: Himmelskugel, Nebel in Sonnenrichtung, Schattenweite */
 void AWRWelt::SetzeMauer(bool b)
 {
-	if (bMauer == b) return; bMauer = b; Himmel->SetWorldLocation(b ? Mauer + FVector(25000, 0, 0) : FVector(6000, 0, 0)); Himmel->SetMaterial(0, b ? HimmelMauer : HimmelMat); Mond->SetDynamicShadowDistanceMovableLight(b ? 26000 : 12000);
-	Dunst->SetWorldLocation(b ? Mauer + FVector(0, 0, -2400) : FVector::ZeroVector); Dunst->SetFogHeightFalloff(b ? .035f : .25f); Dunst->SetSecondFogHeightFalloff(b ? .5f : 2.2f); Dunst->SetSecondFogHeightOffset(b ? 0 : -20); Dunst->SetDirectionalInscatteringColor(b ? FLinearColor(.34f, .24f, .11f) : FLinearColor::Black); Dunst->SetDirectionalInscatteringExponent(b ? 5 : 4); Dunst->SetFogMaxOpacity(b ? .80f : 1); Dunst->SetDirectionalInscatteringStartDistance(b ? 4000 : 10000); Himmelslicht->SetLowerHemisphereColor(b ? FLinearColor(.10f, .085f, .055f) : FLinearColor(.004f, .005f, .008f));
+	if (bMauer == b) return; bMauer = b; Fuell->SetVisibility(b); Himmel->SetWorldLocation(b ? Mauer + FVector(25000, 0, 0) : FVector(6000, 0, 0)); Himmel->SetMaterial(0, b ? HimmelMauer : HimmelMat); Mond->SetDynamicShadowDistanceMovableLight(b ? 26000 : 12000);
+	Himmelslicht->SetWorldLocation(b ? Mauer + FVector(3000, 0, 1500) : FVector::ZeroVector); Dunst->SetWorldLocation(b ? Mauer + FVector(0, 0, -2400) : FVector::ZeroVector); Dunst->SetFogHeightFalloff(b ? .035f : .25f); Dunst->SetSecondFogHeightFalloff(b ? .5f : 2.2f); Dunst->SetSecondFogHeightOffset(b ? 0 : -20); Dunst->SetDirectionalInscatteringColor(b ? FLinearColor(.34f, .24f, .11f) : FLinearColor::Black); Dunst->SetDirectionalInscatteringExponent(b ? 5 : 4); Dunst->SetFogMaxOpacity(b ? .80f : 1); Dunst->SetDirectionalInscatteringStartDistance(b ? 4000 : 10000); Himmelslicht->SetLowerHemisphereColor(b ? FLinearColor(.10f, .085f, .055f) : FLinearColor(.004f, .005f, .008f));
 }
 void AWRWelt::MauerLuft()
 {
-	HimmelMauer->SetScalarParameterValue(TEXT("Hell"), .46f); Himmelslicht->SetIntensity(3.1f); Mond->SetWorldRotation((-Sonne).Rotation()); Mond->SetIntensity(6.2f); Mond->SetLightColor(FLinearColor(1, .80f, .52f)); Mond->SetVolumetricScatteringIntensity(1.2f);
+	HimmelMauer->SetScalarParameterValue(TEXT("Hell"), .46f); Himmelslicht->SetIntensity(1.5f); Mond->SetWorldRotation((-Sonne).Rotation()); Mond->SetIntensity(6.2f); Mond->SetLightColor(FLinearColor(1, .80f, .52f)); Mond->SetVolumetricScatteringIntensity(1.2f);
 	Dunst->SetFogDensity(.017f); Dunst->SetSecondFogDensity(.035f); Dunst->SetFogInscatteringColor(FLinearColor(.30f, .245f, .145f));
+	// in Startraum und Halle kommt kaum Himmelslicht an
+	if (const APlayerController* P = GetWorld()->GetFirstPlayerController(); P && P->PlayerCameraManager) { const FVector L = (P->PlayerCameraManager->GetCameraLocation() - Mauer) / 100; const bool bDrin = (L.Size2D() < 6.2 && L.Z > -1 && L.Z < 9) || (L.X > 84.6 && L.X < 108.4 && L.Y > -77 && L.Y < -65 && L.Z > -5 && L.Z < 3); FuellMass = FMath::FInterpTo(FuellMass, bDrin ? .22f : 1.f, GetWorld()->GetDeltaSeconds(), 3); }
+	Fuell->SetIntensity(.75f * FuellMass);
 	// Tuer im Startraum: MauerTuer 0 zu bis 1 offen. Fallgitter: MauerGitter 0 zu bis 1 oben
-	for (int32 i = 0; i < 2; ++i) MTuer[i]->SetRelativeRotation(FRotator(0, (i ? -90 : 90) + (i ? 1 : -1) * 86 * MauerTuer, 0)); MKasten[MTuerKasten].H = MauerTuer > .6f ? 1e6f : 0; MGitter->SetRelativeLocation(Me(34, 19.46f, -4 + 3.9f * MauerGitter)); MKasten[MGitterKasten].H = MauerGitter > .7f ? 1e6f : -400; RaumLicht->SetIntensity(90 * AscheGlimmen);
+	for (int32 i = 0; i < 2; ++i) MTuer[i]->SetRelativeRotation(FRotator(0, (i ? -90 : 90) + (i ? 1 : -1) * 86 * MauerTuer, 0)); MKasten[MTuerKasten].H = MauerTuer > .6f ? 1e6f : 0; MGitter->SetRelativeLocation(Me(34, 19.46f, -4 + 3.9f * MauerGitter)); MKasten[MGitterKasten].H = MauerGitter > .7f ? 1e6f : -400; RaumLicht->SetIntensity(20 * AscheGlimmen);
 }
 
 // ---------------------------------------------------------------- Boden, Hindernisse, Kamera
