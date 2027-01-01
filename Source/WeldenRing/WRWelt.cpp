@@ -252,9 +252,9 @@ void AWRWelt::BaueHub()
 	{ UInstancedStaticMeshComponent* C = NewObject<UInstancedStaticMeshComponent>(this); C->SetMobility(EComponentMobility::Static); C->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"))); C->SetMaterial(0, Mat(TEXT("MI_Hub"))); C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetupAttachment(RootComponent); C->RegisterComponent(); Halten.Add(C); C->AddInstance(FTransform(FQuat::Identity, Hub + FVector(0, 0, -260), FVector(54, 54, 1)), true); }
 
 	// Schreine: geneigte Ringsteine mit Kerzen davor
-	struct FP { float W, r, z, G; }; for (const FP& Q : { FP{ 122, 1860, 0, 1 }, FP{ 153, 1860, 0, 1 }, FP{ -122, 1860, 0, 1 }, FP{ -153, 1860, 0, 1 }, FP{ 0, 2235, RH::Hoch, .68f } })
+	for (const FRingstein& Q : Ringsteine)
 	{
-		const FVector O = Pol(Q.r, Q.W, Q.z); S(TEXT("Hub_Pfeiler"), O, Q.W + 180, FVector(Q.G)); Hindernis(O, 235 * Q.G, 1900); const FVector V = Pol(Q.r - 260 * Q.G, Q.W, Q.z + .5f); for (int32 j = 0; j < 6; ++j) { const FVector K = V + FVector(R(-150, 150), R(-150, 150), 0) * Q.G; if (Q.z > 0 && FVector::Dist2D(K, Hub) < 1960) continue; Kerzen(K, R(0, 360), j % 2 == 0); }
+		const FVector O = Pol(Q.r, Q.W, Q.z); S(TEXT("Hub_Pfeiler"), O, Q.W + 180, FVector(Q.G)); Hindernis(O, Q.Radius(), 1900); const FVector V = Pol(Q.r - 260 * Q.G, Q.W, Q.z + .5f); for (int32 j = 0; j < 6; ++j) { const FVector K = V + FVector(R(-150, 150), R(-150, 150), 0) * Q.G; if (Q.z > 0 && FVector::Dist2D(K, Hub) < 1960) continue; Kerzen(K, R(0, 360), j % 2 == 0); }
 		Licht(Pol(Q.r - 330 * Q.G, Q.W, Q.z + 130), Kerze, 62, 1100, Q.W == 122 || Q.W == -122, 30); Feuer.Add(V);
 	}
 	// Nische mit der Traeuernden und Kerzenbaenken
@@ -274,6 +274,7 @@ void AWRWelt::BaueHub()
 	UInstancedStaticMeshComponent* C = NewObject<UInstancedStaticMeshComponent>(this); C->SetStaticMesh(Platte); C->SetMaterial(0, Mat(TEXT("M_Zeichen"))); C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetCastShadow(false); C->bAffectDistanceFieldLighting = false; C->bAffectDynamicIndirectLighting = false; C->NumCustomDataFloats = 2; C->SetupAttachment(RootComponent); C->RegisterComponent(); Halten.Add(C); int32 Nr = 0;
 	auto Kreis = [&](const FVector& O, const FQuat& Q, float r, float Hell) { const int32 i = C->AddInstance(FTransform(Q, O, FVector(r / 50, r / 50, 1)), true); C->SetCustomDataValue(i, 0, ++Nr * 1.37f, false); C->SetCustomDataValue(i, 1, Hell, true); };
 	Kreis(Hub + FVector(0, 0, -138), FQuat::Identity, 640, .62f); for (int32 i = 0; i < 9; ++i) { const float a = i * 40 + R(-12, 12), r = R(180, 420); Kreis(Pol(r, a, -134 + i * 3.f), FQuat(FRotator(0, R(0, 360), 0)), R(170, 330), R(.22f, .55f)); }
+	for (const FRingstein& Q : Ringsteine) Kreis(Q.Ort(325) + FVector(0, 0, 3), FQuat(FRotator(0, Q.W, 0)), 125 * Q.G, .8f); // Zeichen am Boden: hier antwortet der Stein
 	auto AnWand = [&](float r, float w, float z, float g, float h) { const FVector N = -FRotator(0, w, 0).Vector(); Kreis(Pol(r, w, z), FRotationMatrix::MakeFromZX(N, FVector::UpVector).ToQuat(), g, h); };
 	for (int32 i = 0; i < 24; ++i) if (i % 2 == 0 || Z.FRand() < .35f) AnWand(2290, i * 15 + 7.5f + R(-3, 3), R(820, 1500), R(130, 300), R(.18f, .55f)); for (int32 i = 0; i < 12; ++i) AnWand(R(1500, 2200), R(-180, 180), R(1500, 2500), R(120, 260), R(.14f, .4f));
 	for (const float W : { 122.f, 153.f, -122.f, -153.f }) AnWand(1660, W + 6, 620, 150, .42f); AnWand(1850, 0, 880, 330, .5f); AnWand(1870, 18, 760, 170, .4f); AnWand(1870, -19, 800, 200, .35f); Licht(Hub + FVector(0, 0, -40), FLinearColor(1, .48f, .14f), 55, 1100, false, 200); Licht(Hub + FVector(0, 0, 2100), FLinearColor(.36f, .80f, .90f), 420, 4600, false, 300);

@@ -222,11 +222,26 @@ void AWRKampfmodus::Medaillon()
 	A.Text = TEXT("Zum Ringhort"); A.bGeht = Ort != WR::EOrt::Hub; A.Info = A.bGeht ? TEXT("Zurück in die Halle.") : TEXT("Dort bist du schon."); A.Tu = [this](int32) { MedZiel = 0; MenueZu(); SZ = ESp::Film; Spiele(S, EAkt::R_Rast, 1, .3f); Gehe(EAblauf::Medaillon); };
 	B.Text = TEXT("Zum letzten Leuchtfeuer"); B.Wert = L ? Name[L] : TEXT("keines"); B.bGeht = L > 0; B.Info = L ? TEXT("Dorthin, wo du zuletzt gerastet hast. Besiegte Feinde stehen wieder auf.") : TEXT("Du hast noch an keinem Leuchtfeuer gerastet."); if (L == 1) B.Info = TEXT("Dorthin, wo du zuletzt gerastet hast."); B.Tu = [this, L](int32) { MedZiel = L; MenueZu(); SZ = ESp::Film; Spiele(S, EAkt::R_Rast, 1, .3f); Gehe(EAblauf::Medaillon); }; C.Text = TEXT("Hierbleiben"); C.Tu = [this](int32) { MenueZu(); }; Menue.Zeilen = { A, B, C }; if (!A.bGeht) Menue.Wahl = L ? 1 : 2;
 }
+// ---------------------------------------------------------------- Ringsteine: Reise zu jedem entzuendeten Leuchtfeuer
+int32 AWRKampfmodus::RingsteinNah() const
+{
+	for (int32 i = 0; i < UE_ARRAY_COUNT(WR::Ringsteine); ++i) { const WR::FRingstein& Q = WR::Ringsteine[i]; if (FVector::Dist2D(S.P, Q.Ort()) < Q.Radius() + 185 && FMath::Abs(S.P.Z - Q.z) < 150) return i; } return -1;
+}
+void AWRKampfmodus::Erinnerung() { MenueZu(); Ton->Klang(TEXT("Nebel"), .9f); NeuerVersuch(true); Versuche = FMath::Max(Versuche, 1); }
+void AWRKampfmodus::RingsteinMenue(int32 Nr)
+{
+	static const struct { const TCHAR *Name, *Wo, *Info; } Ziele[] = { { TEXT("Halle des Ringhorts"), TEXT("Ringhort"), TEXT("An das Feuer in dieser Halle.") }, { TEXT("Aussichtsplattform"), TEXT("Hohe Mauer"), TEXT("Besiegte Feinde stehen wieder auf.") }, { TEXT("Unterer Wehrgang"), TEXT("Hohe Mauer"), TEXT("Besiegte Feinde stehen wieder auf.") }, { TEXT("Vor dem Astralen Glockenturm"), TEXT("Hohe Mauer"), TEXT("Besiegte Feinde stehen wieder auf.") }, { TEXT("Gruft der Vergessenen"), TEXT("Erinnerung"), TEXT("Dort hast du noch beide Hände, und hinter dem Nebel wartet Vladek.") } };
+	MenueAuf(EMenue::Medaillon, TEXT("RINGSTEIN"), Stand->Feuer ? TEXT("Der Stein kennt jedes Feuer, an dem du gerastet hast.") : TEXT("Der Stein sucht ein Feuer, das dich kennt. Raste zuerst an einem Leuchtfeuer.")); S.Gier = Richtung(WR::Ringsteine[Nr].Ort() - S.P);
+	if (Nr == WR::SteinVladek) { FZeile Z; Z.Text = TEXT("Erneut vor Vladek treten"); Z.Wert = TEXT("Erinnerung"); Z.Info = TEXT("Der Kampf in der Kathedrale, noch mit beiden Händen."); Z.Tu = [this](int32) { Erinnerung(); }; Menue.Zeilen.Add(Z); }
+	for (int32 i = 0; i < UE_ARRAY_COUNT(Ziele); ++i) if (Stand->Feuer & (1 << (i + 1))) { FZeile Z; Z.Text = Ziele[i].Name; Z.Wert = Ziele[i].Wo; Z.Info = Ziele[i].Info; Z.Tu = [this, i](int32) { MedZiel = i + 1; MenueZu(); SZ = ESp::Film; Spiele(S, EAkt::R_Rast, 1, .3f); Gehe(EAblauf::Medaillon); }; Menue.Zeilen.Add(Z); }
+	FZeile Z; Z.Text = TEXT("Hierbleiben"); Z.Tu = [this](int32) { MenueZu(); }; Menue.Zeilen.Add(Z);
+}
 /** Er kniet, Glut steigt auf, das Bild versinkt; danach uebernimmt das Ladebild der Reise */
 void AWRKampfmodus::MedaillonSchritt(float D)
 {
 	const float T = AblaufUhr; auto Bei = [&](float X) { return T - D < X && T >= X; }; if (Bei(.1f) || T <= D) { bZiel = false; Ton->Klang(TEXT("Rast"), .8f, .8f); } if (Bei(1.3f)) { Ton->Klang(TEXT("Nebel"), .7f, .9f); Fx->Blitz(S.P + FVector(0, 0, 90), FLinearColor(1, .62f, .26f), 90, 1.2f); }
 	if (FMath::FRand() < D * 60) Fx->Glut(S.P + FVector(0, 0, 40), FMath::Lerp(30.f, 95.f, FMath::Min(T / 2.4f, 1.f)), 2, 190); FilmOrt = S.P + Vorn(S.Gier + 128 + T * 9) * 330 + FVector(0, 0, 135); FilmBlick = S.P + FVector(0, 0, 82); { const FVector Brust = S.P + FVector(0, 0, 135); FilmOrt = FMath::Lerp(Brust, FilmOrt, Welt->Sicht(Brust, FilmOrt, Ort) * .94f); } Film = FMath::SmoothStep(0.f, .9f, T); Schwarz = FMath::SmoothStep(1.7f, 2.6f, T); if (T < 2.7f) return;
 	if (!TestOrdner.IsEmpty()) Protokoll(FString::Printf(TEXT("MEDAILLON Ziel %d"), MedZiel)); Film = 0; if (MedZiel == 1 && Ort == WR::EOrt::Hub) { HubBeginn(true); return; }
+	if (MedZiel == 5) { NeuerVersuch(false); Versuche = FMath::Max(Versuche, 1); S.P = S.Vorher = WR::Altar + FVector(-70, 160, 0); S.Gier = S.GierVorher = KGier = Richtung(WR::Altar - S.P); KFokus = S.P + FVector(0, 0, 148); return; } // die Gruft gibt es nur noch als Erinnerung
 	if (MedZiel >= 2 && Ort == WR::EOrt::Mauer) { MauerRast = MedZiel - 2; MauerWieder(); return; } ReiseSchritt = 0; ReiseZiel = MedZiel; bHeimreise = MedZiel < 2; Ton->Musik(3, 2); Gehe(EAblauf::Reise);
 }

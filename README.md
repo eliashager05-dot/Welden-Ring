@@ -100,6 +100,8 @@ Der Händler hat anfangs nichts zu verkaufen und bittet darum, nach seinem Raben
 
 `Werkzeuge/bau/ringvolk.py` baut Figuren, Rabe, Leuchtfeuer und Köder, `schmiede.py` die Kammer mit Esse und Amboss, `ton.py schmiede` die Klänge. Ins Spiel: `WR_TEIL=ringvolk,netze WR_NUR=… sh ue.sh einbau.py`.
 
+**Ringsteine.** An den fünf großen Ringsteinen der Halle (`WR::Ringsteine`, einer davon auf der Empore) öffnet sich nach dem Gespräch mit der Maiden eine Auswahl aller Leuchtfeuer, an denen der Ritter schon gerastet hat (`RingsteinMenue` in `WRRinghort.cpp`, Bits in `Stand->Feuer`). Der Stein links vor dem Startpunkt bietet zusätzlich die Erinnerung an Vladek an, auch die Gruft ist nur als Erinnerung zu erreichen. Ein neues Leuchtfeuer braucht ein Bit in `Rasten`, eine Zeile in `Ziele` und die Ankunft in `MedaillonSchritt`. Spielstände von früher kennen nur die letzte Rast. Test: `-WRBot=steine`.
+
 ## Die Hohe Mauer (erste Karte)
 
 Am Reisestein im Ringhort kniet der Ritter nieder und betet, Rauch steigt auf, nach dem Ladebild erwacht er im Aschebecken eines runden Raums. Hinter der Tür liegt die Aussichtsplattform mit dem Blick auf die Burg. Von dort führt der Weg links über die Wehrgänge und zwei Ecktürme hinunter in den Hof und über die rechte Mauer zurück; ein Fallgitter öffnet dort die Abkürzung. Zwei Minibosse stehen abseits, einer auf der Terrasse hinter dem Hof, einer in der Halle. Sie lassen Große Scherben fallen (`AWRKampfmodus::GibScherben`) und kehren nicht zurück. Alle anderen Gegner stehen nach jeder Rast am Leuchtfeuer und jedem Tod wieder da. Das Tor zur Burg bleibt vorerst zu.

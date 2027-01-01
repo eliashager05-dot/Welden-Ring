@@ -17,6 +17,7 @@ FString UWRSpielstand::Neu(const FString& Name)
 UWRSpielstand* UWRSpielstand::Lade(const FString& Slot)
 {
 	UWRSpielstand* S = Cast<UWRSpielstand>(UGameplayStatics::LoadGameFromSlot(Slot, 0));
+	if (S && S->LetztesFeuer > 0) S->Feuer |= 1 << S->LetztesFeuer; // aeltere Spielstaende kennen nur die letzte Rast
 	if (S) { S->Inv.Bereite(S->bKrone, S->bGrossschwert); S->Zuletzt = FDateTime::Now(); UGameplayStatics::SaveGameToSlot(S, Slot, 0); }
 	return S;
 }
