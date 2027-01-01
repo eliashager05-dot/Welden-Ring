@@ -110,6 +110,8 @@ Am Reisestein im Ringhort kniet der Ritter nieder und betet, Rauch steigt auf, n
 
 `Werkzeuge/bau/mauer.py` baut Karte und Burg, `feinde.py` die Ausrüstung der Gegner und die Armprothese, `anim.py M` ihre Bewegungen. Ins Spiel: `WR_TEIL=mauer,netze,anim sh ue.sh einbau.py`. Prüfen: `-WRBot=mauer` läuft die Karte ab und kämpft, `-WRBot=mauertod` prüft Tod und Wiederkehr, `-WRBot=mauerbild` macht feste Ansichten.
 
+**Stadt hinter der Mauer.** `stadt.py` enthält die Bauteile: Steinverband, Werksteinfenster, Gesimse, Konsolen, Einzelziegel, Balkone, Banner, Außentreppen, Türme. `mauer.py` setzt daraus je drei Ausführungen der beiden Häuser, Fernturm, Ringmauer, Burg und Dom zusammen. Grundrisse, Umrisse und Lage sind dieselben wie vorher; welche Ausführung steht, hängt in `WRMauer.cpp` nur an der Nummer des Hauses. Die Farbtöne stehen in `einbau.py` bei `STADT_` (Material `M_Stadt`), die Helligkeit regelt `Hell` in den `MI_Stadt*`. Treppe und Geländer behalten `MI_Mauer`. Ins Spiel: `python texturen.py quader schindel`, `blender -b -P mauer.py`, dann `WR_TEIL=bilder,stadt,netze sh ue.sh einbau.py`. Prüfen: `-WRBot=mauerstadt` nimmt zwölf feste Blicke auf.
+
 **Glockenturm und Lady Gwen.** `turm.py` baut Treppe, Turm und Uhr, `gwen.py` ihre Kleidung und Klingen, `anim.py G L` die Bewegungen, `ton.py gwen` ihre Klänge. Ihre Kampfmusik ist `Quellen/Lady_Gwen.wav` von Elias; `ton.py gwenlied` macht daraus die Schleife `S_L_Gwen`. Ins Spiel: `WR_TEIL=bilder,turm,netze,anim,ton sh ue.sh einbau.py`. Prüfen: `-WRBot=mauerturm` zeigt feste Ansichten, `-WRBot=mauergwen` geht vom Burgtor die Treppe hinauf und spielt den ganzen Kampf bis durch die Uhr.
 
 ## Garten der stehenden Stunde

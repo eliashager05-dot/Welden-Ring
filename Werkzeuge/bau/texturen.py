@@ -63,6 +63,20 @@ def boden():
     """Erde, Asche und Moos"""
     a, w = zellen(81, 46, (nz(82, 4, 40, 1) * .3, nz(83, 4, 40, 1) * .3)); ki = glatt(.55, .8, w) * glatt(.02, .35, a); gro = nz(84, 2, 40, 1.3); fein = nz(85, 60, 900, .6); mo = glatt(.3, 1.2, nz(86, 2, 50, 1.1)); pol = nz(87, 40, 400, .4); h = gro * 4 + ki * 9 + fein * 1.2 + mo * (3 + pol * 1.8); ao = verdeckt(h, 10, .07)
     D = misch(lin(62, 56, 50), lin(96, 90, 82), glatt(-1.4, 1.4, gro * .6 + fein * .5)); D = misch(D, lin(118, 114, 108), ki * .7); D = misch(D, misch(lin(40, 46, 22), lin(82, 88, 42), glatt(-1.2, 1.6, pol)), mo * .85); D *= (.4 + .6 * ao)[..., None]; raus('Boden', D, h, .5, ao, .92 - ki * .1 + fein * .02)
+def _verband(seed, reihen, je, fuge, schief=.0):
+    """kachelbarer Laeuferverband: Abstand zur Fuge in Kacheln*n, Zufall je Stein, Hoehe im Stein 0..1"""
+    r = np.random.default_rng(seed); z = np.cumsum(np.r_[0, r.uniform(.75, 1.25, reihen)]); z = z / z[-1] * n; y, x = np.meshgrid(np.arange(n) + .5, np.arange(n) + .5, indexing='ij'); w = nz(seed + 1, 2, 30, 1.2) * n * .0016; y = (y + w) % n; x = (x + nz(seed + 2, 2, 30, 1.2) * n * .0016) % n; D = np.zeros((n, n), np.float32); W = D.copy(); H = D.copy()
+    for k in range(reihen):
+        m = (y >= z[k]) & (y < z[k + 1]); u = np.cumsum(np.r_[0, r.uniform(.65, 1.35, je)]); u = u / u[-1] * n; o = r.uniform(0, n); xx = (x[m] + o) % n; j = np.clip(np.searchsorted(u, xx, 'right') - 1, 0, je - 1); q = r.random(je); D[m] = np.minimum(np.minimum(xx - u[j], u[j + 1] - xx), np.minimum(y[m] - z[k], z[k + 1] - y[m])) - fuge; W[m] = q[j]; H[m] = (y[m] - z[k]) / (z[k + 1] - z[k])
+    return D, W, H
+def quader():
+    """Kalksteinquader fuer ferne Mauern, 8 x 8 m je Kachel. Farbe waehlt das Material, die Maske B traegt den Zufall je Stein"""
+    D, W, H = _verband(401, 16, 9, 5); st = glatt(0, 9, D + nz(405, 20, 200, .9) * 2.4); fein = nz(406, 30, 700, .6); ris = (1 - glatt(0, .03, zellen(407, 7, (nz(408, 2, 40, 1.3) * .15, nz(409, 2, 40, 1.3) * .15))[0])) * glatt(.5, 1.2, nz(410, 1, 8, 1.1)); h = st * (11 + W * 7) + fein * 1.1 * st + nz(411, 6, 60, 1.1) * 1.5 - ris * 7; ao = np.clip(.25 + .75 * st, 0, 1) * verdeckt(h, 10, .06); C = np.stack([(.62 + .05 * fein) * (.45 + .55 * ao) * (1 - .4 * ris)] * 3, -1)
+    png(Z + 'T_Quader_D.png', C); png(Z + 'T_Quader_N.png', normale(h, .5)); png(Z + 'T_Quader_M.png', np.stack([ao, .86 + fein * .03, W], -1)); print('WRI Quader')
+def schindel():
+    """Dachziegel fuer ferne Daecher, 8 x 8 m je Kachel"""
+    D, W, H = _verband(421, 20, 22, 2); fein = nz(425, 30, 700, .6); H = 1 - H; st = glatt(0, 6, D); h = st * 5 + (1 - H) * 16 + W * 5 + fein * .8; ao = np.clip(.35 + .65 * st, 0, 1) * (1 - .55 * glatt(.72, 1, H)); C = np.stack([(.62 + .05 * fein) * (.4 + .6 * ao)] * 3, -1)
+    png(Z + 'T_Schindel_D.png', C); png(Z + 'T_Schindel_N.png', normale(h, .5)); png(Z + 'T_Schindel_M.png', np.stack([ao, .8 + fein * .03, W], -1)); print('WRI Schindel')
 def rauschen():
     png(Z + 'T_Rausch_M.png', np.stack([glatt(-2.2, 2.2, nz(91, 2, 60, 1.25)), glatt(-2.2, 2.2, nz(92, 3, 200, 1.0)), glatt(-2.2, 2.2, nz(93, 1, 12, 1.3))], -1)); print('WRI Rausch')
 def brokat():
@@ -84,6 +98,6 @@ def borte():
         for a in (.3, 1.2, 2.1, 3.0): lu, lv = c + np.cos(a) * .19, sg * (.06 - np.sin(a) * .20); H = np.maximum(H, glatt(1.15, .75, np.hypot((u - lu) / .045, (v - lv) / .055)))
     for a, b in ((.44, .022), (.385, .012)): H = np.maximum(H, glatt(b, b * .4, np.abs(np.abs(v) - a)) * (.75 + .25 * np.abs(np.sin(x * 60 * pi))))
     H = np.where(np.abs(v) > .475, .6, H); fa = nz(311, 120, 900, .2, (4, 1)); ab = glatt(.3, 1.7, nz(312, 2, 60, 1.1)); h = H * 7 + fa * .5; ao = np.clip(.35 + .65 * H, 0, 1); D = misch(lin(38, 34, 34), lin(196, 160, 92), H * (1 - .45 * ab)); D *= (1 + fa * .06)[..., None]; raus('Borte', D, h, .55, ao, .72 - H * .30 + ab * .12, np.clip(H * 1.1 - .15 - ab * .35, 0, 1))
-alle = [stein, metall, leder, kette, stoff, boden, rauschen, brokat, borte]
+alle = [stein, metall, leder, kette, stoff, boden, rauschen, brokat, borte, quader, schindel]
 for f in alle:
     if len(sys.argv) < 2 or f.__name__ in sys.argv[1:]: f()

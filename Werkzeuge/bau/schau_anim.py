@@ -11,7 +11,7 @@ K = Rr.koerper(); ko = nach_blender(K, 'koerper', Rr.MATS); inv = S.RW.copy(); G
 if 'M' in KN:  # Gegner der Mauer: zweiter Buchstabe des Clips waehlt die Ausruestung, sonst der Ritter
     import feinde as Fe; ART = {'S': 'Schwert', 'P': 'Speer', 'B': 'Bogen', 'H': 'Gross'}; art = lambda n: ART.get(n[2]) if n[3].isupper() or n in ('M_Bogen',) else None
     for sa in {art(t.split(':')[0]) for t in a[1:]}:
-        for n in (Fe.SATZ[sa] if sa else [x for x in Rr.ORT if x[:2] == 'R_' and x not in ('R_Schild', 'R_Schwert')]) + (['Schwert_frei'] if sa in (None, 'Schwert') else []):
+        for n in (Fe.SATZ[sa] if sa else [x for x in Rr.ORT if x[:2] == 'R_' and x not in (('R_Schwert',) if 'SCHILD' in os.environ else ('R_Schild', 'R_Schwert'))]) + (['Schwert_frei'] if sa in (None, 'Schwert') else []):
             Q = Fe if n in Fe.TEILE else Rr; N = Q.TEILE[n](); b_ = 'weapon_r' if n.endswith('_frei') else Q.ORT[n]; N = N if n.endswith('_frei') or n in Q.HANDRAUM else Rr.in_knochen(N, b_); TE.append((nach_blender(N, n, Fe.MATS), b_, 'M' + (sa or '')))
 if 'G' in KN:
     import gwen as Gw

@@ -1,7 +1,7 @@
 """Bauteile fuer die Hohe Mauer (erste Karte): Wehrgang, Tuerme, Raum mit Aschebecken, Burg am Horizont. blender -b -P mauer.py -- [namen]
 Meter, Blender-Achsen. Wandteile laufen in x von 0 bis zur Laenge, ihre Vorderseite schaut nach +y (in Unreal nach -y). Die Lage aller Teile steht in WRMauer.cpp."""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); sys.dont_write_bytecode = True
-from netz import *; import architektur as A, ringhort as H
+from netz import *; import architektur as A, ringhort as H, stadt as S
 from architektur import STEIN, METALL, GOLD, GLUT, WACHS, KNOCHEN, STOFF, HOLZ, MATS, Bogen, wand, rueckwand, leiste, profil, brocken, zeichen, boden
 from ringhort import sektor
 Z = A.Z; TEILE = {}; UVD = {}
@@ -122,11 +122,9 @@ def rundwand(r, d, z0, z1, kurs=(.42, .6), lang=1.1, seed=0, loch=None, masch=.1
     while z < z1 - .02:
         h = min(q.uniform(*kurs), z1 - z); h = z1 - z if z1 - z - h < .2 else h; n = max(6, int(round(2 * pi * r / lang))); g = np.arange(n + 1) * 360 / n + (k % 2) * 180 / n + q.uniform(-1, 1)
         for a, b in zip(g[:-1], g[1:]):
-            if loch:
-                R_ = loch((a + b) / 2, z + h / 2, (b - a) / 2)
-                if R_ is True: continue
-                if R_: a, b = R_
-            L.append(sektor(r - d, r + q.uniform(-.015, .02), a + .25 / r, b - .25 / r, z + .006, z + h - .006, zuf=q.random(), seed=int(q.integers(9999)), masch=masch, rauh=rauh, fase=.035))
+            R_ = loch((a + b) / 2, z + h / 2, (b - a) / 2) if loch else False
+            if R_ is True: continue
+            for a, b in R_ if isinstance(R_, list) else [R_ or (a, b)]: L.append(sektor(r - d, r + q.uniform(-.015, .02), a + .25 / r, b - .25 / r, z + .006, z + h - .006, zuf=q.random(), seed=int(q.integers(9999)), masch=masch, rauh=rauh, fase=.035))
         z += h; k += 1
     return summe(L)
 def ringprofil(r, z, pr, n=96, m=STEIN): return drehteil([(r + a, z + b) for a, b in pr], n, m=m).rauh(.015, 2, 3, int(z * 10) % 50)
@@ -154,14 +152,33 @@ def schlitz(ws, z0, z1, b=3.):
             if abs(d) < b: return True
         return False
     return f
+def fensterloch(F, r):
+    """F: (Winkel, Unterkante, Breite, Hoehe) in Grad und Metern; Steine werden am Rahmen abgeschnitten"""
+    def f(w, z, h):
+        for g, z0, b, hh in F:
+            if not z0 - .1 < z < z0 + hh + .1: continue
+            d = (w - g + 180) % 360 - 180; k = np.degrees(b / 2 / r); m = w - d
+            if d + h <= -k or d - h >= k: continue
+            T = [(u, v) for u, v in ((m + d - h, m - k), (m + k, m + d + h)) if v - u > 2.5]; return T or True
+        return False
+    return f
+def turmfenster(F, r, arten, seed):
+    """Werksteinfenster mit Laibung, Ueberfangbogen und Sohlbank auf Kragsteinen"""
+    q = np.random.default_rng(seed); L = []
+    for i, (g, z0, b, hh) in enumerate(F): L.append(S.setz_runde(summe([S.fenster(b + .14, hh + .2, arten[i % len(arten)], q).schieb(0, 0, -.06), S.kisten(S.ebene, [(s * b * .36, -.26, .02, .2, .3, .34) for s in (-1, 1)] + [(0, hh + .42, -.16, b + .5, .5, .36), (0, -.24, -.18, b + .4, .5, .34)], q, .03)]).schieb(0, 0, z0), r + .03, np.radians(g)))
+    return L
+def turmzier(r, z, abst, seed, h=.42, t=.30):
+    return S.konsolen(S.rund(lambda v: r), 0, 2 * pi, z, np.random.default_rng(seed), abst, r, .24, h, t)
 @teil
 def Mauer_Turm():
     """Wehrturm r=4.2, von z=-14 bis 7, Zinnenkranz"""
-    return summe([rundwand(4.2, .7, -14, 5.2, (.5, .7), 1.3, 1, schlitz((20, 140, 260), 1.0, 2.6), .22), drehteil([(3.7, -14), (3.7, 5.6)], 48).mat(METALL), ringprofil(4.2, -1.2, WULST), ringprofil(4.2, 3.2, WULST), drehteil([(4.4, 6.1), (.01, 6.15)], 40)] + [krone(4.2, 5.2, 14, 2)])
+    F = [(w, .75, 1.0, 2.1) for w in (20, 80, 140, 200, 260, 320)] + [(w + 30, z, .62, 1.7) for z in (-4.6, -9.4) for w in (20, 140, 260)]
+    return summe([rundwand(4.2, .7, -14, 5.2, (.5, .7), 1.3, 1, fensterloch(F, 4.2), .22), drehteil([(3.55, -14), (3.55, 5.6)], 48).mat(KNOCHEN), turmzier(4.2, -1.32, .62, 3), turmzier(4.2, 3.08, .62, 4), ringprofil(4.2, -6.4, WULST)] + turmfenster(F, 4.2, ['spitz', 'gitter', 'doppel', 'spitz', 'gitter', 'doppel'] + ['schlitz'] * 6, 1) + [ ringprofil(4.2, -1.2, WULST), ringprofil(4.2, 3.2, WULST), drehteil([(4.4, 6.1), (.01, 6.15)], 40)] + [krone(4.2, 5.2, 14, 2)])
 @teil
 def Mauer_Spitzturm():
     """Turm r=4.6 mit hohem Kegeldach, z=-14 bis rund 22"""
-    return summe([rundwand(4.6, .7, -14, 6, (.5, .7), 1.3, 3, schlitz((0, 90, 180, 270), 2.4, 4.2), .22), drehteil([(4.1, -14), (4.1, 6)], 48).mat(METALL), ringprofil(4.6, .4, WULST), ringprofil(4.6, 5.0, WULST)] + [sektor(4.5, 5.2, i * 10, i * 10 + 5, 5.4, 6.1, zuf=.1 * (i % 9), seed=i, masch=.16) for i in range(36)] + [ringprofil(5.2, 6.1, [(-.6, 0), (.05, 0), (.1, .1), (.1, .25), (-.6, .3)]), kegel(5.5, 15.5, 6.3, 4)])
+    F = [(w, 2.0, 1.15, 2.4) for w in range(0, 360, 60)] + [(w + 30, -2.8, .9, 2.0) for w in range(0, 360, 120)] + [(w, z, .62, 1.7) for z in (-7.4, -11.4) for w in (15, 135, 255)]; q = np.random.default_rng(6); u = S.rund(lambda v: 4.6)
+    return summe([rundwand(4.6, .7, -14, 6, (.5, .7), 1.3, 3, fensterloch(F, 4.6), .22), drehteil([(3.95, -14), (3.95, 6)], 48).mat(KNOCHEN), turmzier(4.6, .28, .62, 5), turmzier(4.6, 4.9, .55, 6), ringprofil(4.6, -4.4, WULST), S.kisten(u, [(np.radians(w + 30), .9 + (i + .5) * .5, .06, .5 / 4.6, .488, .24) for w in range(0, 360, 60) for i in range(7)], q, .03)] + turmfenster(F, 4.6, ['doppel', 'spitz'] * 3 + ['gitter'] * 3 + ['schlitz'] * 6, 2) + [ ringprofil(4.6, .4, WULST), ringprofil(4.6, 5.0, WULST)] + [sektor(4.5, 5.2, i * 10, i * 10 + 5, 5.4, 6.1, zuf=.1 * (i % 9), seed=i, masch=.16) for i in range(36)] + [ringprofil(5.2, 6.1, [(-.6, 0), (.05, 0), (.1, .1), (.1, .25), (-.6, .3)]), kegel(5.5, 15.5, 6.3, 4)])
 @teil
 def Mauer_Tuermchen():
     """gedrungenes Zinnentuermchen r=1.35 mit Wuelsten wie am Wehrgang, 6.2 m hoch"""
@@ -304,35 +321,11 @@ def Mauer_Scherbe():
 
 # ---------- Ferne: Burg, Dom, Daecher. Slots: Stein, Gold = Dach, Metall = dunkle Fenster ----------
 rf = np.random.default_rng(77)
-def f_fenster(b, h): w = b / 2; return Netz([[-w, 0, 0], [w, 0, 0], [w, 0, h - b * .9], [0, 0, h], [-w, 0, h - b * .9]], [[0, 1, 2, 4], [4, 2, 3, -1]], None, METALL).dreh_um()
-def f_reihe(x0, x1, z, b, h, y, abst):
-    n = max(1, int((x1 - x0) / abst)); return [f_fenster(b, h).schieb(x0 + (i + .5) * (x1 - x0) / n, y, z) for i in range(n)]
 def f_turm(r, h, dach=2.6, n=14, zinnen=False, fen=True, kl=True, seed=None):
-    z = h; p = [(r * 1.12, 0), (r * 1.12, h * .06), (r, h * .08)]
-    for k in np.arange(.25, .95, max(.14, 7 / max(h, 8))): p += [(r, h * k), (r * 1.07, h * k + .15), (r * 1.07, h * k + .55), (r, h * k + .7)]
-    p += [(r, h - r * .7), (r * 1.22, h - r * .25), (r * 1.22, h + r * .08), (r * .9, h + r * .08), (.01, h + r * .08)]; L = [faerb(drehteil(p, n), 1, .3, rf.random())]
-    if fen:
-        for k in np.arange(.2, .96, max(.10, 6 / max(h, 8))):
-            for j in range(max(3, int(r * 1.3))): L.append(f_fenster(min(.9, r * .3), min(2.6, r * .9)).schieb(0, r * 1.012, h * k).rot('z', j * 360 / max(3, int(r * 1.3)) + 37 * k))
-    if dach: k = np.linspace(0, 1, 7); D = drehteil(np.c_[r * 1.3 * (1 - k) ** 1.12 + .02, h + r * dach * k], n, m=GOLD); L += [faerb(D, .8, 0, rf.random()), rohr([(0, 0, h + r * dach * .97), (0, 0, h + r * dach + r * .6)], r * .035 + .03, 5, METALL, skal=[1, .2])]
-    if zinnen or not dach: L += [quader(r * .34, r * .2, r * .4, .02, n=2).schieb(0, r * 1.12, h + r * .25).rot('z', i * 360 / 10) for i in range(10)]
-    if kl and r > 3:
-        for i in range(4): L.append(f_turm(r * .22, r * 1.5, 3.2, 8, False, False, False).schieb(cos(i * pi / 2 + .6) * r * 1.12, sin(i * pi / 2 + .6) * r * 1.12, h - r * 1.0))
-    return summe(L)
+    """Turm fuer Burg und Dom. Zieht so viele Zufallszahlen wie frueher, damit alles an seinem Platz bleibt"""
+    k = rf.random(1 + (dach > 0) + (8 if kl and r > 3 else 0)); return S.fturm(r, h, dach, n, int(k[0] * 1e6), zinnen, fen, kl)
 def f_block(l, t, h, dach=0., fen=True, streben=True, kl=True):
-    """Baukoerper l x t x h um x/y-Mitte; dach > 0: Satteldach laengs x"""
-    L = [faerb(quader(l, t, h, .15, n=2), 1, .3, rf.random()).schieb(0, 0, h / 2)]
-    for s in (0, 1):
-        T = []
-        for z in np.arange(h * .12, h - 4, 6.5 + rf.random() * 2): T += f_reihe(-l / 2 + 1, l / 2 - 1, z, 1.0, 3.6, t / 2 + .06, 3.0) if fen else []; T.append(quader(l + .5, .5, .5, .08, n=2).schieb(0, t / 2 + .1, z - .8))
-        if streben:
-            n = max(2, int(l / 5.5))
-            for i in range(n + 1): x = -l / 2 + i * l / n; T.append(quader(.9, 1.7, h * .93, .1, n=2, zufall=rf.random()).schieb(x, t / 2 + .5, h * .465)); T.append(f_turm(.5, 1.6, 4.4, 6, False, False, False).schieb(x, t / 2 + .6, h * .93))
-        T += [quader(1.1, .5, 1.2, .05, n=2).schieb(x, t / 2 + .05, h + .4) for x in np.arange(-l / 2 + 1, l / 2, 2.2)]; T = summe(T); L.append(T.rot('z', 180) if s else T)
-    for s in (0, 1): T = f_reihe(-t / 2 + 1, t / 2 - 1, h * .3, 1.0, 3.6, l / 2 + .06, 3.) + f_reihe(-t / 2 + 1, t / 2 - 1, h * .65, 1., 3.6, l / 2 + .06, 3.); L.append(summe(T).rot('z', 90 if s else -90))
-    if dach: D = Netz([[-l / 2 - .5, -t / 2 - .6, h], [l / 2 + .5, -t / 2 - .6, h], [l / 2 + .5, 0, h + dach], [-l / 2 - .5, 0, h + dach], [-l / 2 - .5, t / 2 + .6, h], [l / 2 + .5, t / 2 + .6, h]], [[0, 1, 2, 3], [3, 2, 5, 4]], None, GOLD); G = Netz([[-l / 2, -t / 2, h], [-l / 2, t / 2, h], [-l / 2, 0, h + dach], [l / 2, -t / 2, h], [l / 2, t / 2, h], [l / 2, 0, h + dach]], [[0, 2, 1, -1], [3, 4, 5, -1]]); L += [faerb(D, .85, 0, rf.random()), G] + [f_turm(.35, .8, 4, 5, False, False, False).schieb(x, 0, h + dach - .5) for x in np.arange(-l / 2, l / 2 + .1, 4)]
-    if kl: L += [f_turm(min(l, t) * .11, h * 1.08, 3.6, 9, False, True, False).schieb(sx * l / 2, sy * t / 2, 0) for sx in (-1, 1) for sy in (-1, 1)]
-    return summe(L)
+    k = rf.random(1 + 2 * (1 + (3 * (max(2, int(l / 5.5)) + 1) if streben else 0)) + (1 + 2 * len(np.arange(-l / 2, l / 2 + .1, 4)) if dach else 0) + (8 if kl else 0)); return S.fblock(l, t, h, dach, int(k[0] * 1e6), fen, streben, kl)
 def f_bogen(p, q, dick, hoehe):
     """Strebebogen oder Bruecke von p nach q"""
     p, q = np.array(p, float), np.array(q, float); t = np.linspace(0, 1, 13); c = p + (q - p) * t[:, None]; o = c + 0; u = c - np.array([0, 0, 1]) * (hoehe * (1 - np.sin(t * pi) ** .8) + dick)[:, None]; d = q - p; n = np.array([-d[1], d[0], 0]); n = n / np.linalg.norm(n) * dick * .45; P = np.stack([o + n, u + n, u - n, o - n], 1); return richte(flaeche(P, zu_v=True))
@@ -367,27 +360,19 @@ def Mauer_Dom():
     for y in (-4, 9): L.append(f_turm(5, 92, 3.8, 14).schieb(4, y, -14))
     for i in range(24): L.append(f_turm(rf.uniform(1.6, 3.4), rf.uniform(16, 34), rf.uniform(2.8, 4), 10).schieb(rf.uniform(-46, -28), rf.uniform(-75, 75), -26)); L.append(f_block(rf.uniform(9, 16), rf.uniform(8, 11), rf.uniform(10, 20), 7).rot('z', rf.uniform(0, 180)).schieb(rf.uniform(-52, -30), rf.uniform(-75, 75), -26))
     return summe(L)
-def _haus(seed, l, t, h, d, turm):
-    global rf; rf = np.random.default_rng(seed); L = [f_block(l, t, h, d, True, False, False)]; q = np.random.default_rng(seed)
-    # Ziegelreihen auf dem Dach
-    n = np.hypot(t / 2 + .6, d); st = np.degrees(np.arctan2(d, t / 2 + .6))
-    for s in (0, 1):
-        for i in range(int(n / .6)): k = quader(l + 1.0, .66, .07, .02, masch=.5, zufall=q.random()).mat(GOLD); k.V[:, 2] += .02 * rausch(k.V * [3, 1, 1], 1, i); k = k.schieb(0, -n + .3 + i * .6, .05).rot('x', st).schieb(0, 0, h + d); L.append(k.rot('z', 180) if s else k)
-    L.append(quader(1.2, 1.2, d + 1.6, .08, rauh=.03, seed=seed).schieb(l * .3, t * .2, h + d * .5)); 
-    if turm: L.append(f_turm(2.2, h + d + 3, 3.4, 16).schieb(-l / 2, t / 2, 0))
-    return summe(L)
-@teil
-def Mauer_Haus_A(): return _haus(5, 14, 9, 9, 7, True)
-@teil
-def Mauer_Haus_B(): return _haus(6, 11, 8, 11, 8, False)
+# Haeuser: zwei Umrisse, je drei Ausfuehrungen. WRMauer.cpp waehlt die Ausfuehrung nach der Lage
+def _haeuser(name, l, t, h, d, turm, nr):
+    for i, n in enumerate(nr):
+        f = lambda n=n: S.haus(n, l, t, h, d, turm); f.__name__ = f.__qualname__ = name + ('' if i == 0 else str(i + 1)); teil(f)
+_haeuser('Mauer_Haus_A', 14, 9, 9, 7, True, (14, 5, 27)); _haeuser('Mauer_Haus_B', 11, 8, 11, 8, False, (20, 13, 6))  # die erste Ausfuehrung steht auch am begehbaren Hof: ohne Strebepfeiler und Aussentreppe
 @teil
 def Mauer_Fernturm():
-    global rf; rf = np.random.default_rng(9); return summe([f_turm(5, 46, 3.4, 20)] + [f_turm(1.4, 40, 5, 9).schieb(cos(a) * 5.4, sin(a) * 5.4, 0) for a in (0, 2.1, 4.2)])
+    return summe([S.turm(5, 46, 3.4, 9, fahne=1)] + [S.turm(1.4, 40, 5, 40 + i, fahne=2 * (i == 1)).schieb(cos(a) * 5.4, sin(a) * 5.4, 0) for i, a in enumerate((0, 2.1, 4.2))])
 @teil
 def Mauer_Ringmauer():
     """entfernte Stadtmauer, 60 m lang, mit drei Tuermen"""
-    global rf; rf = np.random.default_rng(10); return summe([faerb(quader(60, 4, 22, .1, n=6), 1, .3, .4).schieb(0, 0, 11)] + [quader(1.6, .8, 1.6, .05, n=2, zufall=rf.random()).schieb(-29 + i * 3, s * 1.8, 22.6) for i in range(20) for s in (-1, 1)] + [f_turm(4.4, 28 + 4 * i, 2.8 if i != 1 else 0, 16, i == 1).schieb(-24 + 24 * i, 0, 0) for i in range(3)])
-FERN = ('Mauer_Burg', 'Mauer_Dom', 'Mauer_Haus_A', 'Mauer_Haus_B', 'Mauer_Fernturm', 'Mauer_Ringmauer')
+    return S.ringmauer(10)
+FERN = tuple(n for n in TEILE if n.startswith(('Mauer_Burg', 'Mauer_Dom', 'Mauer_Haus_', 'Mauer_Fernturm', 'Mauer_Ringmauer')))
 
 if __name__ == '__main__':
     import bpy, time; bpy.ops.wm.read_factory_settings(use_empty=True); nur = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
@@ -395,7 +380,7 @@ if __name__ == '__main__':
         if nur and n not in nur: continue
         try:
             t = time.time(); N = f()
-            if n in FERN: N.UV = kasten_uv(N, .10 if n in ('Mauer_Burg', 'Mauer_Dom') else .25)
+            if n in FERN: U = N.UV; N.UV = None; st = N.M == STOFF; V = kasten_uv(N, .25); N.UV = V if U is None else np.where(st[:, None, None], U, V); S.verwittert(N)
             o = nach_blender(N, 'SM_' + n, MATS); fbx(o, Z + 'SM_' + n + '.fbx'); print('WRI', n, len(N.V), len(N.F), N.V.min(0).round(2), N.V.max(0).round(2), round(time.time() - t, 1), flush=True); bpy.data.objects.remove(o)
         except Exception as e:
             import traceback; print('WRI FEHLER', n, repr(e), traceback.format_exc().splitlines()[-4:], flush=True)

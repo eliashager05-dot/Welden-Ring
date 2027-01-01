@@ -352,13 +352,17 @@ def hiebe(v, zwei, R):
     neu(v + '_Schritt', folge0(.5, [(.09, dict(bo=(-6, 0, -20), rd=(8, 18, 0), x=(-8, 0, 0))), (.24, dict(bo=(-6, 0, -2), rd=(8, 14, 0), x=(-95, 0, 0), fl=(-86, -11, 20), fr=(-116, 15, 17), flw=(-6, 20, 0), frw=(38, 15, 0))), (.36, dict(bo=(4, 0, -17), rd=(10, 18, 0), x=(-150, 0, 0), fl=(-138, -11, 8.24), fr=(-170, 15, 8.24), flw=(-6, 0, 0), frw=(38, 0, 0)))], zwei, R))
 # Drei Arten, das Schwert zu tragen: R mit Schild, E einhaendig mit freiem linken Arm, Z Grossschwert ueber der rechten Schulter
 TRAG = dict(RIT, g=(12, 33, -43), k=(.70, .26, -.64), s=(-.62, 0, -.74), sg=(22, -22, -20), sn=(.62, -.78, .02))
-JOG = dict(g=(3, 38, -42), k=(.56, .40, -.66), s=(-.62, .1, -.74), sg=(16, -27, -20), sn=(.40, -.91, .04)); RENN = dict(g=(-7, 40, -39), k=(.34, .50, -.72), s=(-.75, .1, -.55), sg=(17, -26, -15), sn=(.45, -.88, .10))
+# Schwertarm beim Gehen, Laufen und Rennen: fast gestreckt neben der Huefte, der Ellbogen zeigt nach hinten, die Klinge schraeg nach vorn unten
+LANG = dict(pr=(-.92, .30, -.25)); GANG = dict(LANG, g=(4, 31, -52), k=(.78, .20, -.59), s=(-.59, 0, -.78))
+JOG = dict(LANG, g=(-2, 32, -53), k=(.76, .22, -.61), s=(-.61, 0, -.76), sg=(16, -27, -20), sn=(.40, -.91, .04)); RENN = dict(LANG, g=(-8, 33, -52), k=(.74, .24, -.63), s=(-.63, 0, -.74), sg=(17, -26, -15), sn=(.45, -.88, .10))
 SCHULTER = dict(RIT, fest=1, ab=-15., g=(27, 14, 0), k=(-.86, .17, .42), s=(.12, .97, -.15), bd=(8, 2, 0), rd=(4, 3, 0), pl=(-.2, -.6, -.8))
 def gang(v, stand, jog, renn, zwei, links):
     """Stehen, Gehen, Laufen in acht Richtungen und Rennen fuer eine Trageart"""
     neu(v + '_Ruhe', Auftrag(ruhe, stand, zwei, 4., 'haengt' if links else None, 1.), schleife=True)
     for i, r in enumerate(RICHT):
-        for kurz, lang, l, st, sw, wi in (('Geh', 'M2M_Geh_', .6, stand, 6., 3.), ('Lauf', 'M2M_Lauf_', 1., jog, 7., 6.)):
+        for kurz, lang, l, st, sw, wi in (('Geh', 'M2M_Geh_', .6, stand if zwei else dict(stand, **GANG), 8., 3.), ('Lauf', 'M2M_Lauf_', 1., jog, 10., 6.)):
+            if not zwei:  # seitwaerts schwingt der Schenkel weiter aus: Hand und Schild weichen ihm aus
+                a = {1: 3., 2: 7., 5: 2.}.get(i, 0); q = np.array(st['g'], float) + (0, a, a * .3); st = dict(st, g=tuple(q)); st = dict(st, sg=tuple(np.array(st['sg'], float) + ((3, -6, 1) if i == 7 and kurz == 'Lauf' else (0, 0, 0))))
             neu(f'{v}_{kurz}{i}', Auftrag(zyklus, lang + r, st, zwei, 0. if zwei else l, 32, 0., links, 1., sw, 0. if zwei else wi), 1., schleife=True); WEG[f'{v}_{kurz}{i}'] = schritt(lang + r)
     neu(v + '_Sprint', Auftrag(zyklus, 'M2M_Sprint', renn, zwei, 0. if zwei else 1.6, 32, 0, links, 1., 6., 0. if zwei else 7.), 1., schleife=True); WEG[v + '_Sprint'] = schritt('M2M_Sprint')
 def geschultert():
@@ -450,9 +454,10 @@ def offen(A, a, b, x='r'):
 def mauer():
     """Bewegungen der ersten Karte: Beten, Aufwachen, Tuer, Soldaten, Speertraeger, Schuetzen, Hellebarde. Braucht keine fremden Aufnahmen"""
     RIT.update(locker(RIT, False)[0]); R = RIT; F = lambda f, r, u=8.24: (f, r, u)
-    knie = dict(bo=(-4, 0, -45), bd=(6, 10, 0), rd=(2, 14, 0), kd=(0, 6, 0), fl=(30, -12, 8.24), fr=(-46, 13, 13), frw=(8, 58, 45), g=(35, 3, 13), k=(.10, 0, -1), s=(1, 0, .1), sg=(26, -9, -13), sn=(.1, -1, .1), so=(.7, 0, .6)); bet = dict(knie, rd=(0, 24, 0), kd=(0, 34, 0), g=(34, 2, 12), sg=(26, -7, -11))
-    neu('M_Beten', folge(4.6, [(.7, dict(bd=(6, 6, 0), rd=(4, 10, 0), kd=(0, 12, 0), g=(33, 8, 2), k=(.35, 0, -.9), s=(.9, 0, .35))), (2.2, knie), (3.4, bet), (4.6, dict(bet, bo=(-4, 0, -46), rd=(0, 26, 0), kd=(0, 38, 0), halt=1))], False, R))
-    neu('M_Erwachen', folge(5.4, [(0, dict(bet, bo=(-4, 0, -46), rd=(0, 26, 0), kd=(0, 38, 0))), (.9, dict(bet, bo=(-4, 0, -45), rd=(0, 22, 0), kd=(0, 36, 0))), (1.7, dict(bet, rd=(0, 14, 0), kd=(-8, -4, 0))), (2.5, dict(bet, rd=(2, 13, 0), kd=(14, -6, 0))), (3.1, dict(knie, rd=(2, 24, 0), kd=(0, 6, 0), bo=(0, 0, -42))), (3.9, dict(bo=(2, 0, -20), bd=(8, 14, 0), rd=(4, 22, 0), fr=(-40, 14, 11), frw=(14, 45, 30), g=(33, 8, 2), k=(.2, 0, -1))), (4.5, dict(bo=(0, 0, -8), fr=(-18, 15, 11), kd=(0, 0, 0)))], False, R))
+    SEITE = dict(sg=(22, -37, -24), sn=(.22, -.97, .08), so=(.15, .05, 1))  # Schild aufrecht neben dem linken Knie, weg vom Leib
+    knie = dict(bo=(-4, 0, -45), bd=(6, 10, 0), rd=(2, 14, 0), kd=(0, 6, 0), fl=(30, -12, 8.24), fr=(-46, 13, 13), frw=(8, 58, 45), g=(24, 30, -28), k=(.80, .10, -.58), s=(-.58, 0, -.80), **SEITE); bet = dict(knie, rd=(0, 24, 0), kd=(0, 34, 0))
+    neu('M_Beten', folge(4.6, [(.7, dict(bd=(6, 6, 0), rd=(4, 10, 0), kd=(0, 12, 0), g=(25, 30, -32), k=(.84, .08, -.50), s=(-.50, 0, -.84), **SEITE)), (2.2, knie), (3.4, bet), (4.6, dict(bet, bo=(-4, 0, -46), rd=(0, 26, 0), kd=(0, 38, 0), halt=1))], False, R))
+    neu('M_Erwachen', folge(5.4, [(0, dict(bet, bo=(-4, 0, -46), rd=(0, 26, 0), kd=(0, 38, 0))), (.9, dict(bet, bo=(-4, 0, -45), rd=(0, 22, 0), kd=(0, 36, 0))), (1.7, dict(bet, rd=(0, 14, 0), kd=(-8, -4, 0))), (2.5, dict(bet, rd=(2, 13, 0), kd=(14, -6, 0))), (3.1, dict(knie, rd=(2, 24, 0), kd=(0, 6, 0), bo=(0, 0, -42))), (3.9, dict(bo=(2, 0, -20), bd=(8, 14, 0), rd=(4, 22, 0), fr=(-40, 14, 11), frw=(14, 45, 30), g=(24, 30, -32), k=(.84, .06, -.50), **SEITE)), (4.5, dict(bo=(0, 0, -8), fr=(-18, 15, 11), kd=(0, 0, 0)))], False, R))
     hal = dict(k=(0, -1, .05), s=(.15, 0, 1), sn=(-1, 0, .1), so=(.1, 1, 0), bd=(0, 10, 0), rd=(0, 12, 0)); gurt = dict(g=(4, 30, -44), k=(.4, .1, -.9), s=(-.9, 0, -.4))
     A = folge(5.0, [(.45, gurt), (1.05, dict(hal, g=(46, 17, -4), sg=(44, -17, -6), bo=(2, 0, -9), kd=(0, 6, 0), x=(0, 0, 0))), (1.6, dict(hal, g=(43, 17, -5), sg=(41, -17, -7), bd=(0, 17, 0), rd=(0, 20, 0), bo=(8, 0, -17), kd=(0, 14, 0), x=(2, 0, 0), fr=F(-24, 15, 9), frw=(20, 30, 20))), (2.2, dict(hal, g=(46, 18, -4), sg=(44, -18, -6), bd=(0, 17, 0), rd=(0, 19, 0), bo=(8, 0, -16), x=(26, 0, 0), fr=F(30, 14, 13), fl=F(24, -11))), (2.6, dict(fr=F(62, 14), frw=(14, 0, 0), x=(52, 0, 0), fl=F(28, -11, 9))), (3.05, dict(hal, g=(45, 25, -3), sg=(43, -25, -5), bo=(5, 0, -12), x=(84, 0, 0), fl=F(110, -12), fr=F(66, 14, 9))), (3.5, dict(hal, g=(40, 34, -5), sg=(38, -34, -7), bd=(0, 8, 0), rd=(0, 6, 0), kd=(0, -4, 0), x=(112, 0, 0), fr=F(112, 15, 12))), (4.0, dict(sg=(27, -20, -20), sn=(.7, -.7, 0), so=(.12, 0, 1), rd=(4, 4, 0), x=(124, 0, 0), g=(8, 32, -40), k=(.4, .1, -.9), s=(-.9, 0, -.4)))], False, R); neu('M_Tuer', Auftrag(offen, A, .55, 3.7))
     # Soldat: gebeugt, schleppend, holt weit aus
