@@ -219,11 +219,18 @@ void AWRKampfmodus::AblaufSchritt(float D)
 		if (SZ == ESp::Auf && S.Akt == EAkt::R_Aufstehen) S.Rate = T < 2.2f ? .0f : .6f;
 		if (SZ == ESp::Rast) { if (S.T > 1.2f && !MenueOffen()) FeuerMenue(); break; }
 		if (SZ != ESp::Frei) break;
-		if (FVector::Dist2D(S.P, WR::HubAltar) < 190) { Hinweis = bController ? TEXT("[Y] Am Leuchtfeuer rasten") : TEXT("[E] Am Leuchtfeuer rasten"); if (E.bHandeln) Rasten(WR::HubAltar); }
+		const int32 Rs = RingsteinNah(); // steht er zwischen Feuer und Stein, gilt das, wohin er schaut
+		auto Weg = [this](const FVector& O) { return FMath::Abs(FMath::FindDeltaAngleDegrees(S.Gier, Winkel(O - S.P))); };
+		if (FVector::Dist2D(S.P, WR::HubAltar) < (Rs < 0 ? 190 : 230) && (Rs < 0 || Weg(WR::HubAltar) <= Weg(WR::Ringsteine[Rs].Ort()))) { Hinweis = bController ? TEXT("[Y] Am Leuchtfeuer rasten") : TEXT("[E] Am Leuchtfeuer rasten"); if (E.bHandeln) Rasten(WR::HubAltar); }
 		else if (FVector::Dist2D(S.P, WR::HubStein) < 250 && !Stand->bMaiden) Hinweis = TEXT("Der Stein bleibt kalt. In der Halle wartet jemand auf dich.");
 		else if (FVector::Dist2D(S.P, WR::HubStein) < 250) { Hinweis = bController ? TEXT("[Y] Am Reisestein beten") : TEXT("[E] Am Reisestein beten"); if (E.bHandeln) BetenBeginn(false); }
 		else if (Ringhort()) {}
-		else if (FVector::Dist2D(S.P, WR::HubTor) < 420) { Hinweis = bController ? TEXT("[Y] In der Erinnerung erneut vor Vladek treten") : TEXT("[E] In der Erinnerung erneut vor Vladek treten"); if (E.bHandeln) { Ton->Klang(TEXT("Nebel"), .9f); NeuerVersuch(true); Versuche = FMath::Max(Versuche, 1); } }
+		else if (Rs >= 0)
+		{
+			const bool bVladek = Rs == WR::SteinVladek; if (!Stand->bMaiden && !bVladek) { Hinweis = TEXT("Der Stein bleibt kalt. In der Halle wartet jemand auf dich."); break; }
+			Hinweis = FString(bController ? TEXT("[Y] ") : TEXT("[E] ")) + (!bVladek ? TEXT("Am Ringstein reisen") : Stand->bMaiden ? TEXT("Am Ringstein reisen oder erneut vor Vladek treten") : TEXT("In der Erinnerung erneut vor Vladek treten"));
+			if (E.bHandeln) { if (Stand->bMaiden) RingsteinMenue(Rs); else Erinnerung(); }
+		}
 		break;
 	}
 	}
@@ -232,7 +239,7 @@ void AWRKampfmodus::AblaufSchritt(float D)
 
 void AWRKampfmodus::Rasten(const FVector& Altar)
 {
-	SZ = ESp::Rast; S.Gier = Winkel(Altar - S.P); Spiele(S, EAkt::R_Rast, 1, .25f); S.Leben = S.LebenMax; Ausdauer = AusdauerMax; Mana = ManaMax; Flaschen = 3; Ton->Klang(TEXT("Rast"), .8f); Fx->Glut(Altar + FVector(0, 0, 80), 30, 60, 160); Meldung = TEXT("Asche bewahrt deinen Weg. Leben und Flaschen sind erneuert."); MeldungUhr = 0; ++Stand->Rasten; for (int32 i = 0; i < UE_ARRAY_COUNT(WR::MauerAltar); ++i) if (Altar == WR::MauerAltar[i]) Stand->LetztesFeuer = 2 + i; if (Altar == WR::HubAltar) Stand->LetztesFeuer = 1; Speichere();
+	SZ = ESp::Rast; S.Gier = Winkel(Altar - S.P); Spiele(S, EAkt::R_Rast, 1, .25f); S.Leben = S.LebenMax; Ausdauer = AusdauerMax; Mana = ManaMax; Flaschen = 3; Ton->Klang(TEXT("Rast"), .8f); Fx->Glut(Altar + FVector(0, 0, 80), 30, 60, 160); Meldung = TEXT("Asche bewahrt deinen Weg. Leben und Flaschen sind erneuert."); MeldungUhr = 0; ++Stand->Rasten; for (int32 i = 0; i < UE_ARRAY_COUNT(WR::MauerAltar); ++i) if (Altar == WR::MauerAltar[i]) Stand->LetztesFeuer = 2 + i; if (Altar == WR::HubAltar) Stand->LetztesFeuer = 1; Stand->Feuer |= 1 << (Altar == WR::Altar ? 5 : Stand->LetztesFeuer); Speichere();
 }
 
 // ---------------------------------------------------------------- Zwischenszene
@@ -378,7 +385,7 @@ void AWRKampfmodus::LadeSchritt(float D)
 	if ((LadeUhr > 5.8f && LadeRuhe > 1.f) || Echt > 40)
 	{
 		UE_LOG(LogWRK, Display, TEXT("Vorbereitet nach %.1f s"), LadeUhr); if (!TestOrdner.IsEmpty()) Protokoll(FString::Printf(TEXT("GELADEN nach %.1f s, offen %u"), Echt, PipelineStateCache::NumActivePrecacheRequests())); bGeladen = true;
-		if (Stand->bHandVerloren || Stand->bKoenigBesiegt || BotArt == TEXT("hub") || BotArt == TEXT("haltung") || BotArt == TEXT("ringhort") || BotArt.StartsWith(TEXT("mauer"))) HubBeginn(); else NeuerVersuch(BotArt == TEXT("rolle"));
+		if (Stand->bHandVerloren || Stand->bKoenigBesiegt || BotArt == TEXT("hub") || BotArt == TEXT("haltung") || BotArt == TEXT("ringhort") || BotArt == TEXT("steine") || BotArt.StartsWith(TEXT("mauer"))) HubBeginn(); else NeuerVersuch(BotArt == TEXT("rolle"));
 	}
 }
 

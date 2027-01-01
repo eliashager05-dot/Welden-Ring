@@ -130,8 +130,8 @@ private:
 	/** Prueft, wer im Ringhort in der Naehe steht. true, wenn ein Hinweis dafuer da ist */
 	bool Ringhort(); void VolkSchritt(float D); void FeuerBild(float D); void MenueSchritt(float D, const FWREingabe& X); void MenueZu(); void MenueAuf(EMenue A, const FString& Titel, const FString& Text, int32 Wahl = 0); void MenueZeiger(bool bAn);
 	void Rede(const TCHAR* Wer, const FVector& Ort, TArray<FRede> Zeilen, TFunction<void()> Ende = nullptr); void FundZeigen(FName Id, int32 Zahl);
-	void RedeMaiden(); void RedeHaendler(); void RedeSchmied(); void LadenAuf(int32 Wahl = 0); void Schmiede(int32 Wahl = 0); void FeuerMenue(int32 Wahl = 0); void Stufen(int32 Wahl = 0); void StufenSchritt(const FWREingabe& X, int32 Maus); void StufenFest(); void Plane(int32 Attribut, int32 Richtung); void Medaillon(); void MedaillonSchritt(float D); void Aufstehen(); bool Bezahle(int32 Seelen);
-	bool Ruhig() const; bool KoederWirkt(); FWREingabe RingBot(float D);
+	void RedeMaiden(); void RedeHaendler(); void RedeSchmied(); void LadenAuf(int32 Wahl = 0); void Schmiede(int32 Wahl = 0); void FeuerMenue(int32 Wahl = 0); void Stufen(int32 Wahl = 0); void StufenSchritt(const FWREingabe& X, int32 Maus); void StufenFest(); void Plane(int32 Attribut, int32 Richtung); void Medaillon(); void MedaillonSchritt(float D); int32 RingsteinNah() const; void RingsteinMenue(int32 Nr); void Erinnerung(); void Aufstehen(); bool Bezahle(int32 Seelen);
+	bool Ruhig() const; bool KoederWirkt(); FWREingabe RingBot(float D); FWREingabe SteinBot(float D);
 	// Ablauf
 	void NeuerVersuch(bool bVorTor);
 	void Gehe(EAblauf A);

@@ -14,6 +14,9 @@ namespace WR
 		const FVector Hub(6000, -200000, 0);  // Mitte der Halle, ausserhalb der Himmelskugel, damit man sie von draussen nie sieht
 		const FVector HubStart = Hub + FVector(-1420, 0, 0), HubAltar = Hub + FVector(-1500, 560, 0), HubTor = Hub + FVector(-986, -1577, 0); // Rastpunkt und Schrein der Erinnerung
 		const FVector HubStein = Hub + FVector(-1790, -335, 0); // Teleportstein zur Hohen Mauer
+		/** Grosse Ringsteine der Halle: Winkel, Abstand, Hoehe, Groesse. Nr. 2 steht bei HubTor und bewahrt die Erinnerung an Vladek, Nr. 4 auf der Empore */
+		struct FRingstein { float W, r, z, G; FVector Ort(float Davor = 0) const { return Hub + FRotator(0, W, 0).RotateVector(FVector(r - Davor * G, 0, z)); } float Radius() const { return 235 * G; } };
+		const FRingstein Ringsteine[5] = { { 122, 1860, 0, 1 }, { 153, 1860, 0, 1 }, { -122, 1860, 0, 1 }, { -153, 1860, 0, 1 }, { 0, 2235, 600, .68f } }; constexpr int32 SteinVladek = 2;
 		const FVector Mauer(6000, 500000, 0);  // Hohe Mauer, erste Karte: Mitte des Aschebeckens
 		// Leute im Ringhort. Schmiede(x, y, z): x cm hinter der Tuerschwelle, y nach rechts
 		const FVector Maiden = Hub + FVector(-1250, 180, 0); constexpr float MaidenGier = -133, HaendlerGier = 37.5f, SchmiedeW = 142.5f;
