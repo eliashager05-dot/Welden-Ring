@@ -39,6 +39,7 @@ void AWRTon::Musik(int32 S, float D, bool bWeiter)
 	}
 	if (S == 4) if (USoundWave* W = Hole(TEXT("Sieg"))) UGameplayStatics::PlaySound2D(this, W, MusikLaut);
 }
+FString AWRTon::MusikStand() const { const FSchleife* G = Schleifen.Find(TEXT("L_Gwen")); return FString::Printf(TEXT("MUSIK Stueck %d, Gwen spielt %d, Pegel %.2f, Stelle %.1f s"), Jetzt, G && G->C && G->C->IsPlaying(), G ? G->Ist : 0.f, GwenLief); }
 float AWRTon::Stimme(const TCHAR* N, float L)
 {
 	USoundWave* W = Hole(N); if (!W) return 0; StimmeAus(.05f);

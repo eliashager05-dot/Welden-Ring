@@ -1,6 +1,7 @@
 // Selbsttest: -WRKampf=Ordner -WRBot=sieg|tod|anzeige spielt ohne Eingaben, macht Bilder und schreibt ein Protokoll.
 #include "WRKampfmodus.h"
 #include "WRSpielstand.h"
+#include "WRTon.h"
 #include "WRVolk.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformMemory.h"
@@ -22,6 +23,7 @@ void AWRKampfmodus::TestSchritt(float D)
 		if (Bei(10)) bTestZweihand = true; if (Bei(13)) { bTestZweihand = false; Ritter->SetzeHandAb(true); Flaschen = 0; }
 		if (Bei(7.5f)) Foto(TEXT("voll")); if (Bei(9.5f)) Foto(TEXT("halb")); if (Bei(12)) Foto(TEXT("zweihand")); if (Bei(15)) Foto(TEXT("ohneHand")); if (Bei(17)) { Protokoll(TEXT("ENDE Anzeige")); FPlatformMisc::RequestExit(false); } return;
 	}
+	if (static float MusikUhr = 0; BotArt == TEXT("mauergwen") && (MusikUhr += D) > 5) { MusikUhr = 0; Protokoll(Ton->MusikStand()); }
 	const float GriffAlt = Ritter->GriffWeit; Ritter->PruefeGriff(); Koenig->PruefeGriff(); if (Ritter->GriffWeit > 30 && GriffAlt <= 30) Protokoll(FString::Printf(TEXT("GRIFF WEIT %.1f cm, Akt %d, Zeit %.2f"), Ritter->GriffWeit, int32(S.Akt), S.T)); // hier, weil Knochen und Teile des letzten Bildes jetzt beide fertig sind
 	if (BotArt == TEXT("rolle")) { FApp::SetBenchmarking(true); FApp::SetUseFixedTimeStep(true); FApp::SetFixedDeltaTime(1 / 60.); if (S.Leben < 400 && S.Leben > 0) S.Leben = S.LebenMax; if (TestNur >= 0 && Phase >= (TestNur >= 6 ? 2 : 1)) K.Leben = FMath::Max(K.Leben, K.LebenMax * (Phase == 1 ? .9f : .4f)); } // rechnet schneller als echt, niemand stirbt
 	TestUhr += D; FotoUhr += D; const double J = FPlatformTime::Seconds(); if (TestBild > 0 && !bPause && FotoUhr > .35f) BildZeiten.Add(float(J - TestBild)); TestBild = J;

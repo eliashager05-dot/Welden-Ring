@@ -19,6 +19,7 @@ public:
 	void Eins(const TCHAR* Name, int32 Zahl, float Laut = 1, const FVector* Ort = nullptr);
 	/** 0 Gruft, 1 erste Phase, 2 zweite Phase, 3 Stille, 4 Sieg, 5 Lady Gwen. bWeiter: ihr Stueck spielt dort weiter, wo es zuletzt verstummt ist */
 	void Musik(int32 Stueck, float Dauer = 2, bool bWeiter = false);
+	FString MusikStand() const; // fuer den Selbsttest
 	float MusikLaut = .8f, KlangLaut = .8f;
 	float Dunkelfeuer = 0, Wind = 1;
 	void Stopp(float Dauer);

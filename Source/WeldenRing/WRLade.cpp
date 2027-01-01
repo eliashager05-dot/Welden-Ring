@@ -34,6 +34,7 @@ int32 FWRLadezeichen::Male(FSlateWindowElementList& L, int32 E, const FGeometry&
 	return E;
 }
 
+int32 FWRLadezeichen::Gemalt = 0;
 void FWRLadezeichen::Kartenwechsel()
 {
 	FLoadingScreenAttributes A; A.bAutoCompleteWhenLoadingCompletes = true; A.bMoviesAreSkippable = false; A.MinimumLoadingScreenDisplayTime = -1; A.WidgetLoadingScreen = SNew(SWRLadebild); GetMoviePlayer()->SetupLoadingScreen(A);
@@ -41,6 +42,6 @@ void FWRLadezeichen::Kartenwechsel()
 
 int32 SWRLadebild::OnPaint(const FPaintArgs&, const FGeometry& G, const FSlateRect&, FSlateWindowElementList& L, int32 E, const FWidgetStyle&, bool) const
 {
-	const float S = G.GetLocalSize().Y / 1080; if (S <= 0) return E; FSlateDrawElement::MakeBox(L, E, G.ToPaintGeometry(), FCoreStyle::Get().GetBrush("GenericWhiteBox"), ESlateDrawEffect::None, FLinearColor::Black);
+	const float S = G.GetLocalSize().Y / 1080; if (S <= 0) return E; ++FWRLadezeichen::Gemalt; FSlateDrawElement::MakeBox(L, E, G.ToPaintGeometry(), FCoreStyle::Get().GetBrush("GenericWhiteBox"), ESlateDrawEffect::None, FLinearColor::Black);
 	return Zeichen.Male(L, E + 1, G, S, G.GetLocalSize().X / S, 1);
 }

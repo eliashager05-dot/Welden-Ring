@@ -2,6 +2,7 @@
 #include "WRAnzeige.h"
 #include "WRDrache.h"
 #include "WREffekte.h"
+#include "WRLade.h"
 #include "WRSpielstand.h"
 #include "WRTon.h"
 #include "WRVolk.h"
@@ -374,6 +375,7 @@ void AWRKampfmodus::LadeSchritt(float D)
 {
 	if (LadeAb == 0) LadeAb = FPlatformTime::Seconds(); const float Alt = LadeUhr, Echt = FPlatformTime::Seconds() - LadeAb; LadeUhr += D; Schwarz = 1; struct FBlick { FVector O, Z; };
 	static const FBlick B[] = { { WR::Hub + FVector(-1500, 0, 230), WR::Hub + FVector(1500, 0, 300) }, { WR::Hub + FVector(1700, 900, 700), WR::Hub + FVector(-1500, -500, 200) }, { WR::Schmiede(130, 150, 190), WR::Schmiede(560, -60, 100) }, { { 10900, -700, 260 }, { 8700, 200, 250 } }, { { 150, 0, 220 }, { 1500, 0, 120 } }, { { 3300, -100, 200 }, { 4500, 0, 250 } }, { { 4800, -900, 260 }, { 7600, 300, 200 } }, { { 7900, 700, 300 }, { 5200, -700, 150 } }, { { 8900, 0, 250 }, { 21500, 1100, 1500 } } };
+	if (!TestOrdner.IsEmpty()) { static float Laengst = 0; Laengst = FMath::Max(Laengst, D); for (const float t : { .6f, 1.2f, 1.8f, 2.4f }) if (Alt < t && LadeUhr >= t) { Foto(TEXT("Ladebild")); Protokoll(FString::Printf(TEXT("LADEBILD Kartenwechsel %d mal gezeichnet, laengster Schritt %.0f ms"), FWRLadezeichen::Gemalt, Laengst * 1000)); } }
 	const int32 i = int32(LadeUhr / .35f) % UE_ARRAY_COUNT(B); Welt->bHub = i < 3; const FVector O = B[i].O, Z = B[i].Z, V = O + (Z - O).GetSafeNormal() * 420; Kam->SetActorLocationAndRotation(O, (Z - O).Rotation());
 	if (int32(Alt / .35f) != int32(LadeUhr / .35f))
 	{

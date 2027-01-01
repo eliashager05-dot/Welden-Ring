@@ -10,7 +10,7 @@ struct FWRLadezeichen
 	/** S: Bildpunkte je Zeile, B: Bildbreite in Zeilen, A: Deckkraft. Gibt die oberste benutzte Ebene zurueck */
 	int32 Male(FSlateWindowElementList& L, int32 Ebene, const FGeometry& G, float S, float B, float A) const;
 	/** Laeuft waehrend des naechsten Kartenwechsels in einem eigenen Faden weiter, auch wenn das Spiel gerade steht */
-	static void Kartenwechsel();
+	static void Kartenwechsel(); static int32 Gemalt; // so oft hat der Kartenwechsel sein Bild gezeichnet, fuer den Selbsttest
 private:
 	mutable FSlateBrush Schlange; FSlateBrush Schwert; TStrongObjectPtr<UObject> Halter[2];
 };
