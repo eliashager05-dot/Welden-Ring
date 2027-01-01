@@ -46,6 +46,7 @@ Kniet der König nach gebrochener Haltung, löst ein leichter Angriff von vorn d
 | `Source/WeldenRing/WRRinghort.cpp` | Gespräche, Laden, Schmiede, Aufleveln, Homeward-Medaillon. Preise stehen oben |
 | `Source/WeldenRing/WREffekte.*`, `WRTon.*` | Teilchen, Lichtblitze, Klänge, Musik |
 | `Source/WeldenRing/WRAnzeige.*` | Leben, Mana, Ausdauer, Ausrüstungskreuz, Hinweise, Tod, Sieg, Pause |
+| `Source/WeldenRing/WRLade.*` | Ladezeichen unten rechts in allen Ladebildern: die Schlange jagt ihren Schwanz. Größe und Tempo stehen oben, die Bilder rendert `Werkzeuge/bau/ladezeichen.py` aus Logo-Entwurf 04 |
 | `Source/WeldenRing/WRZierrat.*` | malt die Rahmen der Anzeige in Bildschirmauflösung, Maße und Lage stehen in `WRMass` |
 | `Source/WeldenRing/WRAusruestung.h` | was in den vier Feldern liegt: rechts Hauptwaffe, links Nebenwaffe (bei Zweihändern die Hauptwaffe verblasst), unten Verbrauch, oben Zauber |
 | `Source/WeldenRing/WRKampftest.cpp` | Selbsttest, der das Spiel allein durchspielt |
@@ -107,7 +108,7 @@ Am Reisestein im Ringhort kniet der Ritter nieder und betet, Rauch steigt auf, n
 
 `Werkzeuge/bau/mauer.py` baut Karte und Burg, `feinde.py` die Ausrüstung der Gegner und die Armprothese, `anim.py M` ihre Bewegungen. Ins Spiel: `WR_TEIL=mauer,netze,anim sh ue.sh einbau.py`. Prüfen: `-WRBot=mauer` läuft die Karte ab und kämpft, `-WRBot=mauertod` prüft Tod und Wiederkehr, `-WRBot=mauerbild` macht feste Ansichten.
 
-**Glockenturm und Lady Gwen.** `turm.py` baut Treppe, Turm und Uhr, `gwen.py` ihre Kleidung und Klingen, `anim.py G L` die Bewegungen, `ton.py gwen musik3` Klänge und Musik. Ins Spiel: `WR_TEIL=bilder,turm,netze,anim,ton sh ue.sh einbau.py`. Prüfen: `-WRBot=mauerturm` zeigt feste Ansichten, `-WRBot=mauergwen` geht vom Burgtor die Treppe hinauf und spielt den ganzen Kampf bis durch die Uhr.
+**Glockenturm und Lady Gwen.** `turm.py` baut Treppe, Turm und Uhr, `gwen.py` ihre Kleidung und Klingen, `anim.py G L` die Bewegungen, `ton.py gwen` ihre Klänge. Ihre Kampfmusik ist `Quellen/Lady_Gwen.wav` von Elias; `ton.py gwenlied` macht daraus die Schleife `S_L_Gwen`. Ins Spiel: `WR_TEIL=bilder,turm,netze,anim,ton sh ue.sh einbau.py`. Prüfen: `-WRBot=mauerturm` zeigt feste Ansichten, `-WRBot=mauergwen` geht vom Burgtor die Treppe hinauf und spielt den ganzen Kampf bis durch die Uhr.
 
 ## Garten der stehenden Stunde
 

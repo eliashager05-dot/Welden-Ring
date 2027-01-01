@@ -198,21 +198,13 @@ def gwen():
     while t < 5.4: g = 1.05 * np.exp(-t / 2.2) + .055; lege(x, modal(.4, [f * (1 + .06 * (k % 2)) for f in (430, 905, 1610, 2480, 3900)], .05), t, .55); lege(x, lauf(140, 55, .2, .02) * st(.2, .001, .04), t, 1.); t += g; k += 1
     q = t_(5.2); lege(x, band(rausch(5.2), 45, 300) * np.minimum(q / .8, 1) * np.minimum((5.2 - q) / .5, 1).clip(0) * (1 + .3 * np.sin(2 * pi * 7 * q)), 3.9, 1.5); lege(x, lauf(90, 30, .9, .08) * st(.9, .002, .25), 9.05, 2.6); lege(x, band(rausch(.4), 60, 900) * st(.4, .002, .08), 9.05, 2.); raus('Uhrwerk', hall(x, 3., .35, 3200), .9)
     x = leer(7.); f = 98.; lege(x, modal(7., [f * v for v in (.5, 1, 1.19, 1.5, 2, 2.52, 2.66, 3.01, 4.02, 5.33)], 4.2, [.7, 1, .8, .45, .9, .35, .3, .3, .22, .12]), .0, .5); lege(x, band(rausch(.05), 300, 3000) * st(.05, .0006, .012), 0, 1.2); raus('Glocke', hall(x, 5., .42, 2600), .85)
-def musik3():
-    """Lady Gwen: schneller Dreivierteltakt in d-Moll, Glockenspiel ueber jagenden Streichern"""
-    L = Lied(168, 36); gr = [(38, (62, 65, 69)), (38, (62, 65, 69)), (34, (62, 65, 70)), (34, (62, 65, 70)), (31, (58, 62, 67)), (31, (58, 62, 67)), (33, (57, 61, 64)), (33, (57, 61, 67)), (38, (62, 65, 69)), (36, (60, 64, 67)), (34, (58, 62, 65)), (33, (57, 61, 64))]  # 36 Takte 4/4 = 48 Takte 3/4 = 4 mal 12
-    def glocke(m, d=1.6): n = int(d * SR); y = modal(d, [440 * 2 ** ((m - 69) / 12) * v for v in (1, 2.0, 3.01, 4.17, 5.43)], .55, [1, .45, .3, .18, .1]) * huell(n, .002, .6); return np.c_[y, y]
-    for z in range(4):
-        for i, (b, ak) in enumerate(gr):
-            s = (z * 12 + i) * 3; d = 3 * L.b; L.spiel(streicher(b, d, .05), s, .20); L.spiel(streicher(b - 12, d, .08), s, .20)
-            fig = (ak[0], ak[1], ak[2], ak[1] + 12, ak[2], ak[1]) if i % 2 else (ak[0], ak[2], ak[0] + 12, ak[2], ak[1], ak[2]); [L.spiel(streicher(m, L.b * .42, .012, 1.3), s + k * .5, .13 if k == 0 else .085, -.35 if k % 2 else .15) for k, m in enumerate(fig)]
-            [L.spiel(streicher(m, L.b * .5, .02, .8), s + k, .055, p) for k in (1, 2) for m, p in zip(ak, (-.4, 0, .4))]
-            for k, f, g in ((0, 46, .85), (1, 66, .22), (2, 66, .26), (2.5, 58, .34)) if z % 2 == 0 else ((0, 46, .9), (.5, 62, .3), (1, 58, .42), (1.5, 62, .3), (2, 50, .6), (2.5, 62, .42)): L.spiel(trommel(f, .9, .045, .75, int(k * 4) + 70), s + k, g)
-            if z in (1, 3): [L.spiel(chor(m, d, .10), s, .13, p) for m, p in zip(ak, (-.5, .5, 0))]; L.spiel(blech(b + 12, L.b * 1.3), s, .16, .3)
-            if z == 3 or i % 4 == 3: [L.spiel(blech(m - 12, L.b * .8), s + 2, .07, p) for m, p in zip(ak, (-.4, 0, .4))]
-        mel = [(0, 2, 74), (2, 1, 77), (3, 2, 81), (5, 1, 79), (6, 2, 77), (8, 1, 74), (9, 3, 70), (12, 2, 74), (14, 1, 79), (15, 2, 82), (17, 1, 81), (18, 2, 76), (20, 1, 73), (21, 3, 69), (24, 2, 74), (26, 1, 81), (27, 2, 84), (29, 1, 79), (30, 2, 77), (32, 1, 74), (33, 1.5, 73), (34.5, 1.5, 76)]
-        for s, d, m in mel: L.spiel(glocke(m), z * 36 + s, .10 + .03 * (z % 2), .3 if s % 2 else -.3); L.spiel(streicher(m, d * L.b, .06), z * 36 + s, .11, -.2) if z else None; L.spiel(chor(m, d * L.b, .08), z * 36 + s, .12) if z == 3 else None
-        L.spiel(np.c_[(g := modal(5., [49 * v for v in (1, 2, 2.38, 3, 4, 5.04)], 2.6, [1, .9, .7, .4, .6, .2])), g], z * 36, .22)
-    L.raus('L_Musik3', 2.8, .38)
-F = dict(gwen=gwen, musik3=musik3, hiebe=hiebe, schmiede=schmiede, klang=klang, umgebung=umgebung, musik1=musik1, musik2=musik2, sieg=sieg)
+def gwenlied():
+    """Lady Gwen: Elias' Stueck aus Quellen/Lady_Gwen.wav. Lauter gestellt (es ist sehr leise aufgenommen), leise Stellen etwas angehoben und die Stille an den Enden so gekuerzt, dass es sich wiederholen laesst"""
+    with wave.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'Quellen', 'Lady_Gwen.wav')) as w: sr = w.getframerate(); k = w.getnchannels(); x = np.frombuffer(w.readframes(w.getnframes()), '<i2').reshape(-1, k).astype(float).mean(1)
+    x *= .9 / np.abs(x).max(); laut = np.flatnonzero(np.abs(x) > .003); x = x[laut[0]:laut[-1]]; n = int(1.2 * sr); x[-int(.3 * sr):] *= np.linspace(1, 0, int(.3 * sr)); x[:n] += x[-n:]; x = x[:-n]  # das verklingende Ende liegt ueber dem leisen Anfang
+    f = 3 * sr; c = np.cumsum(np.r_[np.zeros(f), x ** 2, np.zeros(f + 1)]); p = np.sqrt(np.maximum((c[2 * f:] - c[:-2 * f])[:len(x)] / (2 * f), 1e-9)); x *= np.minimum((.24 / p) ** .5, 2.2)  # leise Stellen langsam etwas anheben, sonst gehen sie im Kampf unter
+    x = np.tanh(x / np.abs(x).max() * 1.2); x *= .9 / np.abs(x).max()
+    with wave.open(Z + 'S_L_Gwen.wav', 'wb') as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr); w.writeframes((x * 32767).astype('<i2').tobytes())
+    print('WRI L_Gwen', round(len(x) / sr, 2), flush=True)
+F = dict(gwen=gwen, gwenlied=gwenlied, hiebe=hiebe, schmiede=schmiede, klang=klang, umgebung=umgebung, musik1=musik1, musik2=musik2, sieg=sieg)
 for k in sys.argv[1:] or F: F[k]()

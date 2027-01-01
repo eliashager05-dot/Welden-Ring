@@ -846,7 +846,7 @@ void AWRKampfmodus::PauseBaue(int32 Seite_, int32 Wahl)
 	if (Seite_ == 0)
 	{
 		Punkte.Add({ TEXT("WEITER"), TEXT(""), Zu }); Punkte.Add({ TEXT("EINSTELLUNGEN"), TEXT(""), [this](int32) { PauseBaue(1); } }); Punkte.Add({ TEXT("STEUERUNG"), TEXT(""), [this](int32) { PauseBaue(2); } });
-		Punkte.Add({ TEXT("ZUM TITELBILD"), TEXT(""), [this](int32) { Einst->Speichere(); Speichere(); Ton->Stopp(.3f); UGameplayStatics::OpenLevel(this, TEXT("/Engine/Maps/Entry"), true, TEXT("game=/Script/WeldenRing.WRSpielmodus?Menue=1")); } });
+		Punkte.Add({ TEXT("ZUM TITELBILD"), TEXT(""), [this](int32) { Einst->Speichere(); Speichere(); Ton->Stopp(.3f); FWRLadezeichen::Kartenwechsel(); UGameplayStatics::OpenLevel(this, TEXT("/Engine/Maps/Entry"), true, TEXT("game=/Script/WeldenRing.WRSpielmodus?Menue=1")); } });
 	}
 	else if (Seite_ == 1)
 	{

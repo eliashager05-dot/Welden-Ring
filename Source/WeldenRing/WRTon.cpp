@@ -29,13 +29,13 @@ void AWRTon::Klang(const TCHAR* N, float L, float H, const FVector* O)
 	if (L * KlangLaut > .004f) UGameplayStatics::PlaySound2D(this, W, L * KlangLaut, H * FMath::FRandRange(.95f, 1.05f));
 }
 void AWRTon::Eins(const TCHAR* N, int32 Z, float L, const FVector* O) { Klang(*FString::Printf(TEXT("%s%d"), N, FMath::RandRange(1, Z)), L, 1, O); }
-void AWRTon::Musik(int32 S, float D)
+void AWRTon::Musik(int32 S, float D, bool bWeiter)
 {
-	if (S == Jetzt) return; Jetzt = S; static const TCHAR* N[] = { TEXT("L_Gruft"), TEXT("L_Musik1"), TEXT("L_Musik2"), nullptr, nullptr, TEXT("L_Musik3") }; // 3 Stille, 4 Sieg, 5 Lady Gwen
+	if (S == Jetzt) return; Jetzt = S; if (S == 5 && !bWeiter) GwenLief = 0; static const TCHAR* N[] = { TEXT("L_Gruft"), TEXT("L_Musik1"), TEXT("L_Musik2"), nullptr, nullptr, TEXT("L_Gwen") }; // 3 Stille, 4 Sieg, 5 Lady Gwen
 	for (int32 i = 0; i < UE_ARRAY_COUNT(N); ++i)
 	{
 		if (!N[i]) continue; if (i != S && !Schleifen.Contains(N[i])) continue;
-		FSchleife& L = Schleife(N[i], true); const bool bAn = i == S; if (bAn && L.Ist < .02f && L.C) { L.C->Stop(); L.C->Play(); } L.Soll = bAn ? (i ? .85f : .6f) : 0; L.Tempo = 1 / FMath::Max(D, .05f);
+		FSchleife& L = Schleife(N[i], true); const bool bAn = i == S; if (bAn && L.Ist < .02f && L.C) { USoundWave* W = Hole(N[i]); L.C->Stop(); L.C->Play(i == 5 && W ? FMath::Fmod(GwenLief, FMath::Max(W->Duration, 1.f)) : 0); } L.Soll = bAn ? (i ? .85f : .6f) : 0; L.Tempo = 1 / FMath::Max(D, .05f);
 	}
 	if (S == 4) if (USoundWave* W = Hole(TEXT("Sieg"))) UGameplayStatics::PlaySound2D(this, W, MusikLaut);
 }
@@ -50,7 +50,7 @@ void AWRTon::Stopp(float D) { StimmeAus(D); for (auto& P : Schleifen) if (P.Valu
 void AWRTon::Schritt(float D, const FVector& Ohr, const FVector& R, const TArray<FVector>& Feuer)
 {
 	SprechRest = FMath::Max(0.f, SprechRest - D); Zurueck = FMath::FInterpTo(Zurueck, SprechRest > .4f ? .45f : 1.f, D, 5);
-	Kamera = Ohr; Uhr += D; float F = 0; for (const FVector& O : Feuer) F = FMath::Max(F, 1 - float(FVector::Dist(O, Ohr)) / 900);
+	Kamera = Ohr; Uhr += D; if (Jetzt == 5) GwenLief += D; float F = 0; for (const FVector& O : Feuer) F = FMath::Max(F, 1 - float(FVector::Dist(O, Ohr)) / 900);
 	Schleife(TEXT("L_Feuer"), false).Soll = FMath::Max(F, 0.f) * .55f; Schleife(TEXT("L_Wind"), false).Soll = .42f * Wind; Schleife(TEXT("L_Dunkelfeuer"), false).Soll = Dunkelfeuer * .6f;
 	for (auto& P : Schleifen) { FSchleife& S = P.Value; S.Ist = FMath::FInterpConstantTo(S.Ist, S.Soll, D, S.Tempo); if (S.C) S.C->SetVolumeMultiplier(FMath::Max(.0001f, S.Ist * (S.bMusik ? MusikLaut * Zurueck : KlangLaut))); }
 	if ((Tropfen -= D) < 0) { Tropfen = FMath::FRandRange(1.5f, 6.f); Eins(TEXT("Tropfen"), 3, FMath::FRandRange(.08f, .3f)); }

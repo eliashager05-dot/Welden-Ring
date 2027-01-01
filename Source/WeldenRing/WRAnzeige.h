@@ -3,6 +3,7 @@
 #include "Styling/SlateBrush.h"
 #include "Widgets/SLeafWidget.h"
 #include "WRAusruestung.h"
+#include "WRLade.h"
 #include "WRZierrat.h"
 
 class AWRKampfmodus;
@@ -22,6 +23,6 @@ private:
 	TWeakObjectPtr<AWRKampfmodus> Modus;
 	TSharedPtr<const FCompositeFont> Titel, Text;
 	static constexpr int32 BildZahl = int32(EWRBild::Zahl);
-	FSlateBrush Bilder[BildZahl]; TStrongObjectPtr<UObject> Halter[BildZahl]; mutable FWRZierrat Zierrat;
+	FSlateBrush Bilder[BildZahl]; TStrongObjectPtr<UObject> Halter[BildZahl]; mutable FWRZierrat Zierrat; FWRLadezeichen Laden;
 	mutable TArray<FBox2D> Flaechen; mutable FGeometry Lage; mutable float Mass = 1;
 };

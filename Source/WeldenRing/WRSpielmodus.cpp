@@ -1,4 +1,5 @@
 #include "WRSpielmodus.h"
+#include "WRLade.h"
 #include "WRMenue.h"
 #include "WRSpielstand.h"
 #include "Components/AudioComponent.h"
@@ -93,7 +94,7 @@ void AWRSpielmodus::Starte(const FString& Slot)
 void AWRSpielmodus::Tick(float D)
 {
 	Super::Tick(D);
-	if (StartUhr >= 0 && (StartUhr += D) > 1.8f) { StartUhr = -1; UGameplayStatics::OpenLevel(this, TEXT("/Engine/Maps/Entry"), true, FString::Printf(TEXT("game=/Script/WeldenRing.WRKampfmodus?Slot=%s"), *StartSlot)); return; }
+	if (StartUhr >= 0 && (StartUhr += D) > 1.8f) { StartUhr = -1; FWRLadezeichen::Kartenwechsel(); UGameplayStatics::OpenLevel(this, TEXT("/Engine/Maps/Entry"), true, FString::Printf(TEXT("game=/Script/WeldenRing.WRKampfmodus?Slot=%s"), *StartSlot)); return; }
 	if (bMusik && Musik && FPlatformTime::Seconds() - TonStart > Musik->Duration - Ueberblendung) Stueck(Ueberblendung);
 	if (!TestOrdner.IsEmpty() && Menue) { TestUhr += FMath::Min(D, .1f); Testschritt(); } // dieselbe Uhr wie im Menue
 }

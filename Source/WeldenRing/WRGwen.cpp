@@ -199,7 +199,7 @@ bool AWRKampfmodus::GwenFilm(float D)
 			const FVector H = Welt->Anker[0]; const float a = Ss(7.1f, 9.6f, U); Film_(FMath::Lerp(Me(118, 116, 23), Me(120.5f, 104, 29.5f), a), H + FVector(0, 0, FMath::Lerp(-450.f, -150.f, a)), 1 - Ss(11.6f, 12.4f, U)); if (Bei(7.3f)) { LehreTitel = TEXT("UNTERDRÜCKTE PRÄSENZ"); LehreText = TEXT("Sie ist nicht unsichtbar. Sie täuscht nur den Blick, der ihr gegenübersteht.\nVon oben fällt der Schleier."); LehreUhr = 0; FundUhr = MeldungUhr = 99; Ton->Klang(TEXT("Glocke"), .5f, 1.2f); } if (Bei(9.4f)) { Fx->Funken(H, FVector(0, 0, -1), 20, true); Ton->Klang(TEXT("HakenGreift"), .4f, 1.1f); }
 		}
 		if (U > 1 && U < 11.5f) { Hinweis = FString(bController ? TEXT("[Y] ") : TEXT("[E] ")) + TEXT("Weiter"); if (bWeiter) Gwen.Uhr = U < 3.5f ? (X.T < 2.7f ? U : 3.5f) : U < 7.1f ? 7.1f : 11.6f; if (Gwen.Uhr >= 7.1f) GibHaken(); }
-		if (U >= 12.4f) { Gwen.Stufe = 4; Gwen.Naechst = 6.5f; Gwen.Mahnung = 15; Gwen.Ziel = FVector::ZeroVector; Gwen.bWeg = true; SZ = ESp::Frei; Spiele(S, EAkt::Keine, 1, .2f); KGier = Winkel(Welt->Anker[0] - S.P); KNick = 6; Ton->Musik(5, 2); bFilm = false; }
+		if (U >= 12.4f) { Gwen.Stufe = 4; Gwen.Naechst = 6.5f; Gwen.Mahnung = 15; Gwen.Ziel = FVector::ZeroVector; Gwen.bWeg = true; SZ = ESp::Frei; Spiele(S, EAkt::Keine, 1, .2f); KGier = Winkel(Welt->Anker[0] - S.P); KNick = 6; Ton->Musik(5, 2, true); bFilm = false; }
 	}
 	else if (Gwen.Stufe == 6) // Sieg: sie zerfaellt, dann laeuft die Uhr und gibt den Weg frei
 	{

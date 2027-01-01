@@ -8,7 +8,13 @@ def lade(name, endung):
     t.automated = True; t.replace_existing = True; t.save = False
     AT.import_asset_tasks([t]); a = unreal.load_asset(f'{Z}/{name}'); print('WRI', name, a); return a
 
-if os.environ.get('WR_NUR') != 'material':
+if os.environ.get('WR_NUR', 'laden') == 'laden': # Ladezeichen; WR_NUR=laden bringt nur dieses
+    for n in ('T_Ladeschlange', 'T_Ladeschwert'):
+        t = lade(n, '.png')
+        for k, v in dict(srgb=True, compression_settings=unreal.TextureCompressionSettings.TC_BC7, lod_group=unreal.TextureGroup.TEXTUREGROUP_UI, mip_gen_settings=unreal.TextureMipGenSettings.TMGS_SIMPLE_AVERAGE,
+                         filter=unreal.TextureFilter.TF_TRILINEAR, never_stream=True, address_x=unreal.TextureAddress.TA_CLAMP, address_y=unreal.TextureAddress.TA_CLAMP).items(): t.set_editor_property(k, v)
+        EL.save_loaded_asset(t)
+if not os.environ.get('WR_NUR'):
     for n in ('T_Schriftzug', 'T_BronStudios', 'T_TitanGames'):
         t = lade(n, '.png')
         for k, v in dict(srgb=True, compression_settings=unreal.TextureCompressionSettings.TC_EDITOR_ICON, lod_group=unreal.TextureGroup.TEXTUREGROUP_UI,
@@ -46,7 +52,8 @@ return max(c,0);
 p = f'{Z}/M_Menue'
 m = unreal.load_asset(p) if EL.does_asset_exist(p) else None
 alt = ML.get_material_property_input_node(m, unreal.MaterialProperty.MP_EMISSIVE_COLOR) if m else None
-if alt:  # nur den Text tauschen: Unreal darf die Knoten nicht loeschen, solange der Spielmodus das Material haelt. Bei neuen Eingaengen M_Menue.uasset vorher loeschen
+if os.environ.get('WR_NUR') == 'laden': pass
+elif alt:  # nur den Text tauschen: Unreal darf die Knoten nicht loeschen, solange der Spielmodus das Material haelt. Bei neuen Eingaengen M_Menue.uasset vorher loeschen
     alt.set_editor_property('code', HLSL); ML.recompile_material(m); EL.save_loaded_asset(m); print('WRI M_Menue erneuert')
 else:
     m = AT.create_asset('M_Menue', Z, unreal.Material, unreal.MaterialFactoryNew())
