@@ -458,7 +458,7 @@ void AWRKampfmodus::SpielerSchritt(float H_)
 		Ton->Klang(TEXT("Dash"), .75f); Fx->Staub(S.P, 6, 40, 28); if (APlayerController* P = GetWorld()->GetFirstPlayerController(); P && bController && Einst->Wackeln > .01f) P->PlayDynamicForceFeedback(.30f * Einst->Wackeln, .07f, true, true, false, false);
 		SeitRolle = 0; ++TestRolle; return true;
 	};
-	auto Pariere = [&] { Wunsch = EWunsch::Nichts; if (!SchildDa()) { Meldung = OhneHand() ? TEXT("Ohne die linke Hand hältst du keinen Schild.") : TEXT("Du hältst keinen Schild."); MeldungUhr = 0; return false; } SZ = ESp::Parade; Spiele(S, EAkt::R_Parade, 1, .05f); Ton->Eins(TEXT("Schwung"), 3, .35f); return true; };
+	auto Pariere = [&] { Wunsch = EWunsch::Nichts; if (!SchildDa()) { Meldung = OhneHand() ? TEXT("Ohne die linke Hand hältst du keinen Schild.") : TEXT("Du hältst keinen Schild."); MeldungUhr = 0; return false; } SZ = ESp::Parade; bPariert = false; Spiele(S, EAkt::R_Parade, 1, .05f); Ton->Eins(TEXT("Schwung"), 3, .35f); return true; };
 	auto Trinke = [&] { Wunsch = EWunsch::Nichts; if (Nimmt.IsNone()) Nimmt = Stand->Inv.Auf(Stand->Inv.SchnellPlatz()); if (Nimmt == TEXT("HomewardMedaillon")) { Nimmt = NAME_None; Medaillon(); return false; } const bool bFl = Nimmt == TEXT("Flasche"); if (Nimmt.IsNone() || (bFl ? Flaschen : Stand->Inv.Zahl(Nimmt)) <= 0) { Meldung = bFl ? TEXT("Die Flaschen sind leer.") : TEXT("Es liegt kein Gegenstand bereit."); MeldungUhr = 0; Nimmt = NAME_None; return false; } SZ = ESp::Trank; bGeheilt = false; Spiele(S, EAkt::R_Trank, 1, .12f); if (Ritter->Flasche && (bFl || Nimmt == TEXT("BlasseTraene"))) { Ritter->Flasche->SetVisibility(true); Ritter->ZeigeSchwert(false); } return true; };
 	auto Frei = [&](float U = .15f) { SZ = ESp::Frei; Spiele(S, EAkt::Keine, 1, U); LaufTempo = 0; };
 	bBlock = false; bRennt = false;
@@ -521,7 +521,7 @@ void AWRKampfmodus::SpielerSchritt(float H_)
 	}
 	case ESp::Haken: HakenSchritt(H_); break;
 	case ESp::Sprung: SprungSchritt(H_); break;
-	case ESp::Parade: if (T < .1f && bLock) Drehe(S, Zum, 700 * H_); if (T > .52f && Will(EWunsch::Ausweich) && Weiche()) return; if (T > .56f && Will(EWunsch::Leicht) && Schlage(0)) return; if (T >= Ende) Frei(); break;
+	case ESp::Parade: if (bPariert) { if (Wunsch == EWunsch::Leicht) WunschAlter = 0; if (T > .45f) { Frei(); break; } } if (T < .1f && bLock) Drehe(S, Zum, 700 * H_); if (T > .52f && Will(EWunsch::Ausweich) && Weiche()) return; if (T > .56f && Will(EWunsch::Leicht) && Schlage(0)) return; if (T >= Ende) Frei(); break;
 	case ESp::Trank:
 	{
 		if (!bGeheilt && T >= .72f && Nimmt == TEXT("Vogelkoeder")) { bGeheilt = true; Wirke(Nimmt); Nimmt = NAME_None; }
@@ -543,11 +543,11 @@ AWRKampfmodus::EErgebnis AWRKampfmodus::TriffSpieler(float Sch, float Feuer, flo
 {
 	if (SZ == ESp::Tod || Unverwundbar()) return EErgebnis::Verfehlt;
 	const FVector R = (Von - S.P).GetSafeNormal2D(); const float W = FMath::Abs(Diff(S.Gier, Winkel(R))); const FVector Hier = S.P + FVector(0, 0, 120) + R * 34;
-	if (SZ == ESp::Parade && bPar && S.T >= .12f && S.T <= .30f && W < 75 && Ort == WR::EOrt::Mauer && Gegner.IsValidIndex(ParierNr))
+	if (SZ == ESp::Parade && bPar && S.T >= .06f && S.T <= .34f && W < 75 && Ort == WR::EOrt::Mauer) // ParierNr -1: ein Pfeil
 	{
-		++TestParade; Ton->Klang(TEXT("Parade"), 1); Fx->Funken(Hier + FVector(0, 0, 20), R + FVector(0, 0, .4), 60, true, 1.2f); Halt(.09f); Wackel(.35f); Fx->Blitz(Hier, FLinearColor(1, .8f, .4f), 420, .35f); Ausdauer = FMath::Min(AusdauerMax, Ausdauer + 15); GwenPariert(Gegner[ParierNr], R); return EErgebnis::Parade;
+		++TestParade; Ton->Klang(TEXT("Parade"), 1); Fx->Funken(Hier + FVector(0, 0, 20), R + FVector(0, 0, .4), 60, true, 1.2f); Halt(.09f); Wackel(.35f); Fx->Blitz(Hier, FLinearColor(1, .8f, .4f), 420, .35f); Ausdauer = FMath::Min(AusdauerMax, Ausdauer + 15); GegnerPariert(ParierNr, R); return EErgebnis::Parade;
 	}
-	if (SZ == ESp::Parade && bPar && S.T >= .12f && S.T <= .30f && W < 75)
+	if (SZ == ESp::Parade && bPar && S.T >= .12f && S.T <= .30f && W < 75 && Ort != WR::EOrt::Mauer)
 	{
 		++TestParade; Ton->Klang(TEXT("Parade"), 1); Fx->Funken(Hier + FVector(0, 0, 20), R + FVector(0, 0, .4), 60, true, 1.2f); Halt(.09f); Wackel(.35f); Fx->Blitz(Hier, FLinearColor(1, .8f, .4f), 420, .35f);
 		KZ = EKo::Zurueck; Angriff = -1; Spiele(K, EAkt::K_Zurueck, 1, .06f); K.Gier = Winkel(S.P - K.P); Ausdauer = FMath::Min(AusdauerMax, Ausdauer + 15); TriffKoenig(0, 110, Hier, false); return EErgebnis::Parade;

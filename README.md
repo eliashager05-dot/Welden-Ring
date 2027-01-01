@@ -12,7 +12,7 @@ Souls-like in Unreal Engine 5.9. Fertig sind Vorspann (Bron Studios, Titan Games
 | Leichter Angriff, bis zu drei in Folge | Linke Maustaste | RB |
 | Schwerer Angriff, halten lädt auf | Umschalt + linke Maustaste | RT |
 | Blocken | Rechte Maustaste halten | LB |
-| Parieren | F | LT |
+| Parieren (öffnet jeden Gegner für einen kritischen Treffer) | F | LT |
 | Dash in jede Richtung (360 Grad mit dem Stick), im Stand nach hinten | Leertaste | B |
 | Seilhaken der Prothese werfen, sobald er gefunden ist | C | A |
 | Rennen, kostet keine Ausdauer | Leertaste halten | B halten |

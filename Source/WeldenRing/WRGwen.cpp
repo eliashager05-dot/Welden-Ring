@@ -144,7 +144,6 @@ void AWRKampfmodus::TriffGwen(int32 i, float Sch, float Ha, const FVector& Pkt, 
 }
 void AWRKampfmodus::GwenBruch(FGegner& G, const FVector& R) { FKoerper& X = G.K; X.Haltung = X.HaltungMax; G.Z = EGe::Bruch; G.Nr = -1; X.P.Z = X.Grund; Spiele(X, EAkt::G_Bruch, 1, .08f); Ton->Klang(TEXT("Bruch"), 1); Wackel(.5f); Halt(.08f); Fx->Funken(X.P + FVector(0, 0, 130), R, 50, true); if (!TestOrdner.IsEmpty()) Protokoll(TEXT("GWEN taumelt")); }
 /** Der Schild hat ihre Klinge weggeschlagen */
-void AWRKampfmodus::GwenPariert(FGegner& G, const FVector& R) { FKoerper& X = G.K; X.HaltungRuhe = 0; X.Haltung -= 95; if (X.Haltung <= 0) { GwenBruch(G, R); return; } G.Z = EGe::Treffer; G.Nr = -1; X.P.Z = X.Grund; Spiele(X, EAkt::G_Treffer, .6f, .05f); Gwen.Taumel = 1.5f; }
 
 /** Klingen beider Haende gegen den Ritter */
 void AWRKampfmodus::GwenKlingen(float H)
