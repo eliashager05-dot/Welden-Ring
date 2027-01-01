@@ -1,0 +1,21 @@
+"""Ansichten des ganzen Traums aus dem Lageplan: blender -b -P traum_schau.py -- ausgabe_ordner [ansicht ...]. Braucht die npz-Dateien von traum.py"""
+import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); sys.dont_write_bytecode = True
+import bpy, traum as TR; from netz import *; from mathutils import Vector
+a = sys.argv[sys.argv.index('--') + 1:]; bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; sc.render.engine = 'BLENDER_EEVEE_NEXT' if 'BLENDER_EEVEE_NEXT' in bpy.types.RenderSettings.bl_rna.properties['engine'].enum_items else 'BLENDER_EEVEE'
+TAG = os.environ.get('TAG') == '1'; sc.render.resolution_x, sc.render.resolution_y = 960, 540; sc.eevee.taa_render_samples = 12; sc.view_settings.view_transform = 'Standard'
+F = dict(Stein=(.20, .20, .20), Metall=(.04, .04, .045), Gold=(.07, .20, .17), Glut=(1, .5, .1), Wachs=(.7, .62, .45), Knochen=(.6, .55, .4), Stoff=(.16, .03, .03), Holz=(.07, .05, .035), Blume=(.5, .5, .5), Glas=(.35, .25, .12), Efeu=(.045, .075, .035), Buch=(.12, .05, .03))
+for n, f in F.items():
+    m = bpy.data.materials.new(n); m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value = (*f, 1); b.inputs['Roughness'].default_value = .85; at = m.node_tree.nodes.new('ShaderNodeVertexColor'); at.layer_name = 'Col'
+    if n == 'Blume': s = m.node_tree.nodes.new('ShaderNodeSeparateColor'); x = m.node_tree.nodes.new('ShaderNodeMix'); x.data_type = 'RGBA'; x.inputs[6].default_value = (.03, .06, .03, 1); x.inputs[7].default_value = (.85, .85, .80, 1); m.node_tree.links.new(at.outputs[0], s.inputs[0]); m.node_tree.links.new(s.outputs[1], x.inputs[0]); m.node_tree.links.new(x.outputs[2], b.inputs['Base Color'])
+    if n in ('Glas', 'Glut'): b.inputs['Emission Color'].default_value = (*f, 1); b.inputs['Emission Strength'].default_value = .5
+D = TR.plan(); me = {}
+for n in {p[0] for p in D['P']}: d = np.load(f'D:/WeldenRing_Cache/tmp/traum_{n}.npz'); N = Netz(d['V'], d['F'], d['C'], d['M'].astype(int)); o = nach_blender(N, n, TR.MATS); me[n] = o.data; bpy.data.objects.remove(o)
+for n, x, y, z, w, s in D['P']: o = bpy.data.objects.new(n, me[n]); o.location = (x, y, z); o.rotation_euler[2] = np.radians(w); o.scale = s; sc.collection.objects.link(o)
+mr = np.array([cos(np.radians(17)) * cos(np.radians(24)), sin(np.radians(17)) * cos(np.radians(24)), sin(np.radians(24))])
+so = bpy.data.objects.new('mond', bpy.data.lights.new('mond', 'SUN')); so.data.energy = 3.0; so.data.color = (.72, .92, 1); so.data.angle = .05; so.rotation_euler = (Vector([-.3, .75, .62]) if 1 else Vector(mr)).to_track_quat('Z', 'Y').to_euler(); sc.collection.objects.link(so)
+w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (.10, .13, .19, 1); w.node_tree.nodes['Background'].inputs[1].default_value = 3. if TAG else .9
+k = kugel(28, 40); mo = nach_blender(k, 'Mond', ('MondM',)); mo.location = mr * 320; m = bpy.data.materials['MondM']; m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']; b.inputs['Emission Color'].default_value = (.55, .90, .88, 1); b.inputs['Emission Strength'].default_value = 1.
+for x, y, z, c, s, r in D['L']: l = bpy.data.objects.new('l', bpy.data.lights.new('l', 'POINT')); l.data.energy = s * 12; l.data.color = c; l.data.shadow_soft_size = .15; l.location = (x, y, z); sc.collection.objects.link(l)
+cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); cam.data.lens = 24; cam.data.clip_end = 900; sc.collection.objects.link(cam); sc.camera = cam
+V = dict(ankunft=((-4.5, .5, 2.1), (12, 0, 3.6)), treppe=((-1, -6, 2.4), (12, 2, 3.5)), puppe=((2, 2.2, 1.7), (9, 6, 1.5)), innen=((18.4, .6, 4.9), (30, -.4, 4.4)), altar=((24, 1.2, 4.6), (30, 0, 4.4)), tor=((30, 13.5, 2.), (38, 15.6, 1.8)), wiese=((39, 14, 2.4), (78, 0, 5)), rueck=((52, -6, 2.2), (20, 2, 7)), oben=((-22, -26, 26), (18, 0, 0)), alles=((5, -70, 75), (48, 0, 0)), haus=((-8, 13, 3), (22, 0, 8)))
+for n in a[1:] or V: p, z = V[n]; cam.location = p; cam.rotation_euler = (Vector(z) - Vector(p)).to_track_quat('-Z', 'Y').to_euler(); sc.render.filepath = f'{a[0]}/{n}.png'; bpy.ops.render.render(write_still=True); print('WRI', n, flush=True)

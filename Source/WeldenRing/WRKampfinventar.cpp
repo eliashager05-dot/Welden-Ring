@@ -48,8 +48,8 @@ void AWRKampfmodus::AusruestungAnwenden(bool bVoll)
 	if (I.Auf(I.RechterPlatz()).IsNone()) I.WechsleWaffe(); if (I.Auf(I.SchnellPlatz()).IsNone()) I.WechsleSchnell();
 	Wert = I.Werte(); AusdauerMax = Wert.Ausdauer; ManaMax = Wert.Mana; S.LebenMax = Wert.Leben;
 	if (bVoll) { S.Leben = SpurLeben = S.LebenMax; Ausdauer = AusdauerMax; Mana = ManaMax; } else { S.Leben = FMath::Min(S.Leben, S.LebenMax); Ausdauer = FMath::Min(Ausdauer, AusdauerMax); Mana = FMath::Min(Mana, ManaMax); }
-	const FWRDing* W = I.Ding(I.RechterPlatz()); const FWRDing* L = I.Ding(EWRPlatz::Links1) ? I.Ding(EWRPlatz::Links1) : I.Ding(EWRPlatz::Links2); uint8 Ohne = 0; for (int32 i = 0; i < 4; ++i) if (I.Auf(EWRPlatz(int32(EWRPlatz::Kopf) + i)).IsNone()) Ohne |= 1 << i;
-	Ritter->Trage(W ? (W->Netz ? W->Netz : TEXT("Schwert_frei")) : nullptr, L && L->Art == EWRArt::Schild && !(W && W->bZweihand), Ohne);
+	const FWRDing* W = I.Ding(I.RechterPlatz()); const FWRDing* L = I.Ding(EWRPlatz::Links1) ? I.Ding(EWRPlatz::Links1) : I.Ding(EWRPlatz::Links2); uint8 Ohne = 0, Stunde = 0; for (int32 i = 0; i < 4; ++i) { const FName R = I.Auf(EWRPlatz(int32(EWRPlatz::Kopf) + i)); if (R.IsNone()) Ohne |= 1 << i; else if (R.ToString().StartsWith(TEXT("Stunden"))) Stunde |= 1 << i; }
+	Ritter->Trage(W ? (W->Netz ? W->Netz : TEXT("Schwert_frei")) : nullptr, L && L->Art == EWRArt::Schild && !(W && W->bZweihand), Ohne, Stunde);
 	const int32 Neu = W && W->bZweihand ? 2 : Ritter->bSchild ? 0 : 1; if (Neu != Tragart) { Tragart = Neu; if (SZ == ESp::Frei) { ++S.Schnitt; S.Uebergang = .25f; } } // weich in die neue Haltung
 }
 

@@ -26,6 +26,7 @@ public:
 	void Ruf(AWRTon& Ton);
 	/** Der Schmied schlaegt sofort los, zum Beispiel beim Aufwerten */
 	void Haemmere() { SchlagUhr = 0; SchlagNr = 0; Pause = 0; }
+	bool bTraum = false; // er steht im Garten der stehenden Stunde
 	bool bSchmiedHoertZu = false, bKoederDa = false; FVector BlickZiel = FVector::ZeroVector;
 	FVector RabeOrt = FVector::ZeroVector;
 
@@ -39,6 +40,7 @@ private:
 	UPROPERTY() TObjectPtr<USceneComponent> Schmied; UPROPERTY() TObjectPtr<USceneComponent> SchmiedKopf; UPROPERTY() TObjectPtr<USceneComponent> Oberarm; UPROPERTY() TObjectPtr<USceneComponent> Unterarm;
 	UPROPERTY() TObjectPtr<USceneComponent> Vogel; UPROPERTY() TObjectPtr<USceneComponent> Sitz; UPROPERTY() TObjectPtr<USceneComponent> SitzKopf; UPROPERTY() TObjectPtr<USceneComponent> Flieger; UPROPERTY() TObjectPtr<USceneComponent> SchwingeL; UPROPERTY() TObjectPtr<USceneComponent> SchwingeR;
 	UPROPERTY() TObjectPtr<USceneComponent> Koeder; UPROPERTY() TObjectPtr<UPointLightComponent> KoederLicht;
+	UPROPERTY() TObjectPtr<USceneComponent> Traum_; UPROPERTY() TObjectPtr<USceneComponent> PuppeLeib; UPROPERTY() TObjectPtr<USceneComponent> PuppeKopf; UPROPERTY() TObjectPtr<USceneComponent> AlterLeib; UPROPERTY() TObjectPtr<USceneComponent> AlterKopf; FVector2D BlickPuppe = FVector2D::ZeroVector, BlickAlter = FVector2D::ZeroVector;
 	FVector2D BlickMaid = FVector2D::ZeroVector, BlickHaendler = FVector2D::ZeroVector, BlickSchmied = FVector2D::ZeroVector, BlickRabe = FVector2D::ZeroVector;
 	float Uhr = 0, SchlagUhr = 0, Pause = 0, BalgUhr = 5, DampfUhr = 0, RufUhr = 3, Flug = -1, FlugDauer = 2, VogelGier = 0, Schlag_ = 0; int32 SchlagNr = 0, Runde = 0; bool bGeschlagen = false, bFliegtBild = false;
 	ERabe Wo = ERabe::Wild; FVector Ab = FVector::ZeroVector;

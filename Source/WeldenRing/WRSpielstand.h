@@ -29,6 +29,7 @@ public:
 	UPROPERTY() int32 Haendler = 0;       // 0 fremd, 1 sucht seinen Raben, 2 Laden offen, 3 Bitte abgelehnt
 	UPROPERTY() int32 Rabe = 0;           // 0 auf der Hohen Mauer, 1 auf der Schulter, 2 beim Haendler
 	UPROPERTY() int32 LetztesFeuer = 0;   // letzte Rast: 0 keine, 1 Ringhort, 2 und 3 Hohe Mauer
+	UPROPERTY() TArray<FName> AlteRuestung; // was die Uhr ihm beim ersten Durchgang genommen hat, damit es spaeter zurueckkehren kann
 	UPROPERTY() FWRInventar Inv; // Besitz und Ausruestung, siehe WRInventar.h
 
 	/** Legt einen neuen Spielstand an und gibt seinen Slot zurueck, leer bei einem Schreibfehler. */

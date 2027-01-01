@@ -211,6 +211,7 @@ void AWRKampfmodus::AblaufSchritt(float D)
 	}
 	case EAblauf::Schlag: case EAblauf::Hof: case EAblauf::Flug: RegieSchritt(D); break;
 	case EAblauf::Medaillon: MedaillonSchritt(D); break;
+	case EAblauf::Blendung: case EAblauf::Traumwach: case EAblauf::Traum: TraumAblauf(D); break;
 	case EAblauf::Beten: case EAblauf::Reise: case EAblauf::Erwachen: case EAblauf::Mauer: MauerAblauf(D); break;
 	case EAblauf::Hub:
 	{
@@ -413,7 +414,7 @@ void AWRKampfmodus::Sim(float H_)
 		FVector d = S.P - K.P; const double Hoch = K.P.Z; d.Z = 0; const double l = d.Size(), m = RadS + RadK; if (l < m && Hoch < 120) S.P += (l > 1 ? d / l : -Vorn(K.Gier)) * (m - l) * .5;
 		K.P = Welt->Raus(K.P, RadK, WR::EOrt::Saal); K.P.Z = Hoch;
 	}
-	if (Ort == WR::EOrt::Hub || (Ort == WR::EOrt::Mauer && S.Akt != EAkt::M_Tuer && SZ != ESp::Haken && SZ != ESp::Sprung)) // Stufen, Treppen und Empore: der Boden folgt weich
+	if (Ort == WR::EOrt::Hub || Ort == WR::EOrt::Traum || (Ort == WR::EOrt::Mauer && S.Akt != EAkt::M_Tuer && SZ != ESp::Haken && SZ != ESp::Sprung)) // Stufen, Treppen und Empore: der Boden folgt weich
 	{
 		FVector Q(S.P.X, S.P.Y, S.Grund); Q = Welt->Raus(Q, RadS, Ort); const float Soll = Welt->Bodenhoehe(Q, Ort), Neu = FMath::FInterpConstantTo(S.Grund, Soll, H_, Soll > S.Grund ? (SZ == ESp::Rolle ? 1500 : 420) : 620); S.P = FVector(Q.X, Q.Y, S.P.Z + Neu - S.Grund); S.Grund = Neu;
 	}
@@ -781,7 +782,7 @@ void AWRKampfmodus::HaltungSetzen(AWRFigur& F, FKoerper& X, bool bK, float Z)
 
 void AWRKampfmodus::Zeichne(float Z, float A)
 {
-	if (bRegie) S.P = S.Vorher = RegieP + FVector(0, 0, S.Akt == EAkt::Keine || bLiegend ? 0 : AWRFigur::Clip(S.Akt).WegBei(S.T).Z * Ritter->Mass); Fx->Grund = Ort == WR::EOrt::Mauer ? S.Grund : 0; Ritter->Boden = Ort == WR::EOrt::Hub || Ort == WR::EOrt::Mauer ? S.Grund : Ablauf == EAblauf::Flug ? -1e5f : 0;
+	if (bRegie) S.P = S.Vorher = RegieP + FVector(0, 0, S.Akt == EAkt::Keine || bLiegend ? 0 : AWRFigur::Clip(S.Akt).WegBei(S.T).Z * Ritter->Mass); Fx->Grund = Ort == WR::EOrt::Mauer || Ort == WR::EOrt::Traum ? S.Grund : 0; Ritter->Boden = Ort == WR::EOrt::Hub || Ort == WR::EOrt::Traum || Ort == WR::EOrt::Mauer ? S.Grund : Ablauf == EAblauf::Flug ? -1e5f : 0;
 	HaltungSetzen(*Ritter, S, false, Z); if (KZ != EKo::Fort) HaltungSetzen(*Koenig, K, true, Z);
 	const FVector Zug = Ablauf == EAblauf::Flug ? -Drache->GetActorForwardVector() * 900 : Ort == WR::EOrt::Hof ? FVector(-160, 60, 0) : Ort == WR::EOrt::Mauer && S.P.X > WR::Mauer.X + 600 ? FVector(-70, 110, 0) : FVector(-26, 12, 0); Ritter->Wind = Zug; Koenig->Wind = FVector(-30, 15, Phase == 2 ? 90 : 0);
 	Ritter->Zeige(FMath::Lerp(S.Vorher, S.P, A), S.GierVorher + Diff(S.GierVorher, S.Gier) * A, Z); if (KZ != EKo::Fort) Koenig->Zeige(FMath::Lerp(K.Vorher, K.P, A) + Zittern(-2), K.GierVorher + Diff(K.GierVorher, K.Gier) * A, Z);
@@ -810,7 +811,7 @@ void AWRKampfmodus::Kamera(float D, float A, const FWREingabe& In)
 		N.bOverride_ColorSaturation = N.bOverride_ColorContrast = N.bOverride_ColorGain = N.bOverride_VignetteIntensity = true; N.ColorSaturation = FVector4(.04, .04, .04, 1); N.ColorContrast = FVector4(1.65, 1.65, 1.65, 1); N.ColorGain = Einschlag.bKrit ? FVector4(1.9, 1.25, 1.15, 1) : FVector4(1.6, 1.6, 1.6, 1); N.VignetteIntensity = 1.1f;
 		if (g <= .01f && FeuerFilm > 0) { C->PostProcessBlendWeight = FMath::SmoothStep(0.f, 1.f, FeuerFilm); N.ColorSaturation = FVector4(.93, .93, .93, 1); N.ColorContrast = FVector4(1, 1, 1, 1); N.ColorGain = FVector4(.42, .42, .44, 1); N.VignetteIntensity = .7f; } // so nah am Feuer waere alles ueberstrahlt
 	}
-	Ritter->SetActorHiddenInGame((FVector::Dist(O, KFokus) < 62 && Film < .1f) || RedeFilm > .45f); Ton->Wind = Ablauf == EAblauf::Flug ? 2.f : Ort == WR::EOrt::Hof ? 1.5f : Ort == WR::EOrt::Hub ? .35f : Ort == WR::EOrt::Mauer ? 1.5f : 1; Ton->Schritt(D, O, B.RotateVector(FVector::RightVector), Welt->Feuer);
+	Ritter->SetActorHiddenInGame((FVector::Dist(O, KFokus) < 62 && Film < .1f) || RedeFilm > .45f); Ton->Wind = Ablauf == EAblauf::Flug ? 2.f : Ort == WR::EOrt::Hof ? 1.5f : Ort == WR::EOrt::Hub ? .35f : Ort == WR::EOrt::Traum ? .55f : Ort == WR::EOrt::Mauer ? 1.5f : 1; Ton->Schritt(D, O, B.RotateVector(FVector::RightVector), Welt->Feuer);
 }
 
 // ---------------------------------------------------------------- Eingabe und Pause

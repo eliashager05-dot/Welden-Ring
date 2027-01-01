@@ -22,7 +22,7 @@ struct FWREingabe
 
 enum class ESp : uint8 { Frei, Leicht, Schwer, Kritisch, Rolle, Parade, Trank, Treffer, Taumel, Block, Tod, Rast, Auf, Nebel, Film, Haken, Sprung }; // Rolle: der Dash; Haken: am Seil der Prothese; Sprung: Angriff von oben
 enum class EKo : uint8 { Schlaf, Erwacht, Frei, Anlauf, Angriff, Zurueck, Bruch, Kritisch, Phase, Tod, Fort };
-enum class EAblauf : uint8 { Einblenden, Gruft, Nebel, Auftritt, Kampf, Verloren, Sieg, Schlag, Hof, Flug, Hub, Beten, Reise, Erwachen, Mauer, Medaillon };
+enum class EAblauf : uint8 { Einblenden, Gruft, Nebel, Auftritt, Kampf, Verloren, Sieg, Schlag, Hof, Flug, Hub, Beten, Reise, Erwachen, Mauer, Medaillon, Blendung, Traumwach, Traum };
 enum class EGe : uint8 { Ruhe, Hin, Heim, Angriff, Treffer, Block, Bruch, Kritisch, Tod, Fort, Schatten }; // Zustand eines Gegners auf der Hohen Mauer
 enum class EWunsch : uint8 { Nichts, Leicht, Schwer, Ausweich, Parade, Trank };
 
@@ -95,6 +95,7 @@ public:
 
 	// Hohe Mauer, fuer die Anzeige
 	struct FBalken { FVector P; float L, Spur, A; }; TArray<FBalken> Balkenliste; FString BossName; float BossBalken = 0, BossLeben = 0, BossSpur = 0, BossHaltung = 1, RauchDecke = 0, FundUhr = 99; int32 Fund = 0; bool bHeimreise = false;
+	bool ZumTraum() const { return ReiseZiel == TraumZiel; }
 	FString LehreTitel, LehreText; float LehreUhr = 99; // Einblendung, die eine neue Mechanik erklaert
 	bool ZielDa() const; int32 KritGegner() const; WR::EOrt WoIst() const { return Ort; }
 
@@ -110,6 +111,8 @@ private:
 	int32 ParierNr = -1, TuerNr = 0; FVector TuerOrt = FVector::ZeroVector; // TuerNr: 0 Startraum, 1 Burgtor, 2 Glockenturm
 	bool AufEmpore() const; bool Sichtbar(const FGegner& G) const; void GwenNeu(FGegner& G); void GwenSchritt(int32 i, float H); void GwenGeht(FGegner& G, const FVector2D& Soll, float H, float Laut = .22f); void GwenGreift(FGegner& G, int32 Nr); void GwenRauch(const FVector& P, bool bDa); FVector GwenPlatz(FVector P) const; void GwenSchatten(FGegner& G, const FVector& Hin, int32 Danach); void GwenVerbirgt(FGegner& G); void GwenBruch(FGegner& G, const FVector& R); void GegnerPariert(int32 i, const FVector& R); bool bPariert = false; int32 TestParadeArt[8] = {}; void GwenKlingen(float H); void TriffGwen(int32 i, float Schaden, float Haltung, const FVector& Punkt, bool bKrit); bool GwenFilm(float D); void GibHaken(); bool TurmRegeln();
 	void HakenBeginn(int32 i, bool bHinab); void HakenSchritt(float H); void SprungBeginn(); void SprungSchritt(float H); void ZeichneSeil(); FWREingabe GwenBot(float D);
+	// Garten der stehenden Stunde (WRTraum.cpp)
+	static constexpr int32 TraumZiel = 10; void BlendungBeginn(); void TraumOrt(); void TraumAblauf(float D); void RedePuppe(); void RedeUhrmacher(); FWREingabe TraumBot(float D);
 	// Inventar und Ausruestung, siehe WRKampfinventar.cpp
 	void InventarBaue();
 	void InventarSchritt(float D);

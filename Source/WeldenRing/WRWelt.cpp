@@ -32,7 +32,7 @@ void AWRWelt::S(const TCHAR* N, const FVector& O, float Gier, const FVector& G)
 	{
 		UStaticMesh* M = Netz(N); if (!M) return;
 		C = NewObject<UInstancedStaticMeshComponent>(this); C->SetMobility(EComponentMobility::Static); C->SetStaticMesh(M); C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetupAttachment(RootComponent);
-		const FString T(N); if (T.StartsWith(TEXT("Glas_")) || T == TEXT("Spinnweb") || T == TEXT("Grasbueschel")) { C->SetCastShadow(false); C->bAffectDistanceFieldLighting = false; }
+		const FString T(N); if (T.StartsWith(TEXT("Glas_")) || T == TEXT("Spinnweb") || T == TEXT("Grasbueschel") || T.StartsWith(TEXT("Traum_Blumen")) || T == TEXT("Traum_Gras")) { C->SetCastShadow(false); C->bAffectDistanceFieldLighting = false; }
 		if (T == TEXT("Grasbueschel")) C->SetCullDistances(5000, 7000);
 		C->RegisterComponent(); Halten.Add(C);
 	}
@@ -174,7 +174,7 @@ void AWRWelt::Baue()
 	for (int32 i = 0; i < 9; ++i) S(TEXT("Fels"), FVector(R(12000, 25000), (i % 2 ? 1 : -1) * R(2600, 7600), -500), R(0, 360), FVector(R(.8f, 2.2f)));
 	for (int32 i = 0; i < 1500; ++i) { const float X = R(8950, 13500), Y = R(-1500, 1500); if (X < 11000 && FMath::Abs(Y) < 1000 && Z.FRand() < .82f) continue; S(TEXT("Grasbueschel"), FVector(X, Y, -4), R(0, 360), FVector(R(.9f, 1.7f))); }
 
-	BaueHof(); BaueHub(); BaueMauer();
+	BaueHof(); BaueHub(); BaueMauer(); BaueTraum();
 
 	// ---- Licht und Luft ----
 	Himmel = NewObject<UStaticMeshComponent>(this); Himmel->SetStaticMesh(Kugel); Himmel->SetCollisionEnabled(ECollisionEnabled::NoCollision); Himmel->SetCastShadow(false); Himmel->bAffectDistanceFieldLighting = false; Himmel->SetupAttachment(RootComponent); Himmel->SetRelativeScale3D(FVector(3000)); Himmel->SetRelativeLocation(FVector(6000, 0, 0)); Himmel->RegisterComponent(); Himmel->SetMaterial(0, Mat(TEXT("M_Himmel"))); HimmelMat = Himmel->CreateDynamicMaterialInstance(0);
@@ -205,7 +205,7 @@ void AWRWelt::Schritt(float D, const FVector& Kamera)
 		Fluegel[2]->SetRelativeRotation(FRotator(0, FMath::Lerp(90.f, 6.f, AusgangAuf), 0)); Fluegel[3]->SetRelativeRotation(FRotator(0, FMath::Lerp(-90.f, -6.f, AusgangAuf), 0));
 	}
 	for (USpotLightComponent* L : Strahlen) L->SetVisibility(bHub);
-	if (bMauer) { MauerLuft(); return; }
+	if (bMauer) { MauerLuft(); return; } if (bTraum) { TraumLuft(); return; }
 	if (bHub) // geschlossene Halle: kuehle Lichtschaechte von oben, warmes Kerzenlicht unten
 	{
 		HimmelMat->SetScalarParameterValue(TEXT("Tag"), 0); HimmelMat->SetScalarParameterValue(TEXT("Hell"), .30f); Himmelslicht->SetIntensity(.25f); Mond->SetIntensity(0); Mond->SetVolumetricScatteringIntensity(0);
@@ -292,7 +292,7 @@ void AWRWelt::BaueSchmiede()
 }
 float AWRWelt::Bodenhoehe(const FVector& P, EOrt Ort) const
 {
-	if (Ort == EOrt::Mauer) return BodenMauer(P); if (Ort != EOrt::Hub) return 0;
+	if (Ort == EOrt::Traum) return BodenTraum(P); if (Ort == EOrt::Mauer) return BodenMauer(P); if (Ort != EOrt::Hub) return 0;
 	const FVector2D L(P.X - Hub.X, P.Y - Hub.Y); const float r = L.Size(), W = FMath::Abs(FMath::RadiansToDegrees(FMath::Atan2(L.Y, L.X)));
 	if (P.Z > 170 && FMath::Abs(L.X - RH::BX) < 135 && r < RH::RT + 20) return RH::Steg(L.Y); // Bruecke
 	if (r > RH::RT && W < RH::W1) return W < RH::W0 && P.Z < 250 ? 0 : RH::Treppe(W);            // Nische unter der Empore, sonst Treppe
@@ -330,7 +330,7 @@ FVector AWRWelt::RausHub(FVector P, float R, bool* bT) const
 }
 FVector AWRWelt::Raus(FVector P, float R, EOrt Ort, bool* bT) const
 {
-	if (Ort == EOrt::Mauer) return RausMauer(P, R, bT); if (Ort == EOrt::Hub) return RausHub(P, R, bT); if (Ort == EOrt::Hof) return P;
+	if (Ort == EOrt::Traum) return RausTraum(P, R, bT); if (Ort == EOrt::Mauer) return RausMauer(P, R, bT); if (Ort == EOrt::Hub) return RausHub(P, R, bT); if (Ort == EOrt::Hof) return P;
 	const FVector2D V = Ort == EOrt::Gruft ? FVector2D(130, -GruftY + 18) : Ort == EOrt::Saal ? FVector2D(SaalX + 20, -SaalY + 40) : FVector2D(SaalX + 20, -SaalY + 40), B = Ort == EOrt::Gruft ? FVector2D(GruftX - 20, GruftY - 18) : FVector2D(SaalEnde - 20, SaalY - 40);
 	const FVector A = P;
 	for (int32 k = 0; k < 3; ++k)
@@ -349,7 +349,7 @@ FVector AWRWelt::Raus(FVector P, float R, EOrt Ort, bool* bT) const
 }
 float AWRWelt::Sicht(const FVector& A, const FVector& B, EOrt Ort) const
 {
-	if (Ort == EOrt::Mauer) return SichtMauer(A, B); float T = 1; const FVector D = B - A; constexpr float Rand = 22;
+	if (Ort == EOrt::Traum) return SichtTraum(A, B); if (Ort == EOrt::Mauer) return SichtMauer(A, B); float T = 1; const FVector D = B - A; constexpr float Rand = 22;
 	auto Ebene = [&](double a, double d, double Grenze, bool bMax) { const double z = a + d; if (bMax ? z > Grenze : z < Grenze) if (FMath::Abs(d) > 1e-3) T = FMath::Min(T, float(FMath::Clamp((Grenze - a) / d, 0., 1.))); };
 	if (Ort == EOrt::Gruft) { Ebene(A.X, D.X, 40, false); Ebene(A.X, D.X, GruftX - 30, true); Ebene(A.Y, D.Y, -GruftY + Rand + 14, false); Ebene(A.Y, D.Y, GruftY - Rand - 14, true); Ebene(A.Z, D.Z, 560, true); }
 	else if (Ort == EOrt::Hub)

@@ -23,7 +23,8 @@ namespace WR
 		const FVector KoederOrt = Mauer + FVector(160, -160, 31), RabeWild = Mauer + FVector(-1018, -7178, -96); // neben der Asche; auf dem Ast eines Leichenbaums
 		const FVector MauerAltar[3] = { Mauer + FVector(1120, 480, 0), Mauer + FVector(8080, -7440, -400), Mauer + FVector(12040, 7650, 2000) }; // Rastpunkte: Plattform, Eckturm, vor dem Glockenturm
 		const FVector GwenSitz = Mauer + FVector(11800, 12560, 2000); // hier sitzt Lady Gwen, Blick zum Portal (-y)
-		enum class EOrt : uint8 { Gruft, Saal, Hof, Hub, Mauer };
+		const FVector Traum(6000, 900000, 0), Puppe = Traum + FVector(700, -540, 0), Uhrmacher = Traum + FVector(2630, -150, 275); // Garten der stehenden Stunde: hier erwacht er, Blick +x zum Haus
+		enum class EOrt : uint8 { Gruft, Saal, Hof, Hub, Mauer, Traum };
 }
 
 /** Baut Gruft und Kathedrale aus den fertigen Netzen und kennt alle Hindernisse. */
@@ -52,6 +53,7 @@ public:
 	// Hohe Mauer (WRMauer.cpp)
 	bool bMauer = false; void SetzeMauer(bool b);
 	float MauerTuer = 0, MauerGitter = 0, AscheGlimmen = 0; // 0 zu bis 1 offen; Leuchten im Aschebecken beim Erwachen
+	bool bTraum = false; void SetzeTraum(bool b); // Garten der stehenden Stunde (WRTraum.cpp)
 	// Glockenturm (WRTurm.cpp): 0 zu bis 1 offen; UhrAuf ist der Ablauf der Uhr nach dem Sieg
 	float TorBurg = 0, TorTurm = 0, UhrAuf = 0; TArray<FVector> Anker; // Haken fuer das Seil der Prothese
 	static bool ImTurm(const FVector& P) { const FVector L = (P - WR::Mauer) / 100; return L.X > 105 && L.X < 131 && L.Y > 90.2 && L.Y < 141 && L.Z > 17 && L.Z < 48; }
@@ -98,6 +100,7 @@ private:
 	struct FBoden { FVector2D Von, Bis; float Z0, Z1; uint8 Art; }; TArray<FBoden> MBoden; struct FSaeule { FVector2D M; float R, Z0, Z1; }; TArray<FSaeule> MRund; TArray<FBox> MDicht; TArray<FKreis> MKreise; TArray<FKasten> MKasten; int32 MTuerKasten = 0, MGitterKasten = 0;
 	UPROPERTY() TObjectPtr<UDirectionalLightComponent> Fuell[2]; float FuellMass = 1; // Himmelslicht der Mauer ohne Schatten, damit die Schattenseiten lesbar bleiben
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> MTuer; UPROPERTY() TObjectPtr<UStaticMeshComponent> MGitter; UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> HimmelMauer; UPROPERTY() TObjectPtr<UPointLightComponent> RaumLicht;
+	void BaueTraum(); void TraumLuft(); float BodenTraum(const FVector& P) const; FVector RausTraum(FVector P, float R, bool* bT) const; float SichtTraum(const FVector& A, const FVector& B) const; TArray<FKreis> TKreise; TArray<FKasten> TKasten; UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> HimmelTraum;
 	void BaueTurm(); void TurmSchritt(float D); int32 KBurg = 0, DBurg = 0, KTurm = 0, DTurm = 0, KUhr = 0, DUhr = 0; float UhrZeit = 0;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> BurgTuer; UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> TurmTuer; UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> UhrBlatt; UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> UhrZeiger; UPROPERTY() TObjectPtr<UStaticMeshComponent> UhrRing; UPROPERTY() TObjectPtr<UStaticMeshComponent> Sternentor; UPROPERTY() TObjectPtr<UPointLightComponent> UhrLicht;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Wuerfe;

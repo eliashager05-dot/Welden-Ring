@@ -224,6 +224,11 @@ def Turm_Boden():
         x += b
     return summe(L)
 @teil
+def Turm_Schwelle():
+    """Schwelle unter der Prachttuer: Steinplatten x -2.8..2.8, y 0 (Dielen) bis 2 (Vorplatz), zu den Dielen eine Messingleiste"""
+    P = A.boden(2.02, 5.6, gross=(.8, 1.3), reihe=(.8, 1.3), seed=23, schief=.12, loch=0.).rot('z', 90); P.V[:, 0] -= P.V[:, 0].mean(); P.V[:, 1] -= P.V[:, 1].min(); g = quader(5.6, 2.1, .1, .004).schieb(0, 1.02, -.13); g.C[:, 0] = .2
+    return summe([P, g, quader(5.6, .11, .05, .010, masch=.14, rauh=.002).mat(GOLD).schieb(0, .0, -.012)])
+@teil
 def Turm_Stirn():
     """Innenseite der Eingangswand, 26 m, Portalbogen, darueber Mauer bis in den Giebel; Vorderseite +y (wird gedreht)"""
     B = Bogen(13, 5.2, 0, 5.0, 3.6); N = wand(26, 25, [B], .6, (.5, .75), (.8, 1.7), .28, 141, 0, .03); L = [N, rueckwand(26, 25, [B], -.35, .3)] + [leiste(B.linie(d), .02 + .08 * i, profil(1.2, 1.5), .6, i, fein=.14) for i, d in enumerate((0, .36))]; return summe(L).schieb(-13, 0, 0)

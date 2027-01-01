@@ -63,7 +63,7 @@ void AWRWelt::BaueTurm()
 	Licht(Me(TX, 82, TH + 7), Fahl, 30, 1600, false, 60); // Schein der Fensterrose auf dem Vorplatz
 
 	// ---- Prachttuer ----
-	Weg(116.1f, 86, 119.9f, 92, TH); for (int32 i = 0; i < 2; ++i) TurmTuer.Add(Einzeln(TEXT("Turm_Fluegel"), Me(i ? 120.6f : 115.4f, 89.6f, TH), i ? 180 : 0)); KTurm = Sperr(115.4f, 89.3f, 120.6f, 89.9f, TH); DTurm = Dicht(115.4f, 89.4f, TH, 120.6f, 89.8f, TH + 8.6f);
+	Weg(116.1f, 86, 119.9f, 92, TH); T(TEXT("Turm_Schwelle"), TX, 90, TH); for (int32 i = 0; i < 2; ++i) TurmTuer.Add(Einzeln(TEXT("Turm_Fluegel"), Me(i ? 120.6f : 115.4f, 89.6f, TH), i ? 180 : 0)); KTurm = Sperr(115.4f, 89.3f, 120.6f, 89.9f, TH); DTurm = Dicht(115.4f, 89.4f, TH, 120.6f, 89.8f, TH + 8.6f);
 
 	// ---- Halle ----
 	for (int32 j = 0; j < 7; ++j) { const float Y = 90 + 6 * j; T(TEXT("Turm_Wand"), 131, Y + 6, TH, -90); T(TEXT("Turm_Wand"), 105, Y, TH, 90); T(TEXT("Turm_Decke"), TX, Y + 3, TH); for (int32 i = 0; i < 4; ++i) T(TEXT("Turm_Boden"), 105 + 6.5f * i, Y + 6, TH); }

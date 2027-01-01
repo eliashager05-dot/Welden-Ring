@@ -98,6 +98,10 @@ void AWRFigur::Baue(bool bIstKoenig)
 		const FReferenceSkeleton& Kn = Koerper->GetSkeletalMeshAsset()->GetRefSkeleton(); const FVector H = Kn.GetRefBonePose()[Kn.FindBoneIndex(TEXT("hand_l"))].GetTranslation();
 		if (UStaticMesh* M = Mesh(TEXT("Stumpf"))) { Stumpf = NewObject<UStaticMeshComponent>(this); Stumpf->SetStaticMesh(M); Stumpf->SetCollisionEnabled(ECollisionEnabled::NoCollision); Stumpf->SetupAttachment(Koerper, TEXT("lowerarm_l")); Stumpf->SetRelativeLocationAndRotation(H, FRotationMatrix::MakeFromX(H).ToQuat()); Stumpf->RegisterComponent(); Stumpf->SetVisibility(false); }
 		for (const TCHAR* N : { TEXT("Hand"), TEXT("Arm") }) if (UStaticMesh* M = Mesh(FString(TEXT("Prothese_")) + N)) { UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this); C->SetStaticMesh(M); C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetupAttachment(Koerper, N[0] == 'H' ? TEXT("hand_l") : TEXT("lowerarm_l")); C->SetUsingAbsoluteScale(true); C->SetRelativeScale3D(FVector(Mass)); C->RegisterComponent(); C->SetVisibility(false); ProthesenTeile.Add(C); }
+		// Eigenes Gesicht, eigener Koerper und das Stundengewand
+		for (const TCHAR* N : { TEXT("SKM_Koerper"), TEXT("SKM_Nackt"), TEXT("SKM_Jaeger") }) Leiber.Add(LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("/Game/WR/Welt/%s.%s"), N, N))); Haut = UMaterialInstanceDynamic::Create(Mat(TEXT("M_Haut")), this);
+		Gesicht = Teil(TEXT("J_Kopf"), TEXT("head")); UStaticMeshComponent* Haube = Teil(TEXT("J_Helm"), TEXT("head")); for (UStaticMeshComponent* C : { Gesicht.Get(), Haube }) if (C) { C->SetUsingAbsoluteScale(true); C->SetRelativeScale3D(FVector(Mass)); } Teil(TEXT("J_Brust"), TEXT("spine_05")); Teil(TEXT("J_Schoss"), TEXT("pelvis"));
+		for (const TCHAR* Se : { TEXT("l"), TEXT("r") }) for (const auto& [N, B] : { TPair<const TCHAR*, const TCHAR*>(TEXT("Flanke"), TEXT("thigh")), { TEXT("Oberarm"), TEXT("upperarm") }, { TEXT("Unterarm"), TEXT("lowerarm") }, { TEXT("Oberschenkel"), TEXT("thigh") }, { TEXT("Unterschenkel"), TEXT("calf") }, { TEXT("Schuh"), TEXT("foot") }, { TEXT("Schuhspitze"), TEXT("ball") } }) Teil(FString::Printf(TEXT("J_%s_%s"), N, Se), *FString::Printf(TEXT("%s_%s"), B, Se));
 		Flasche = Teil(TEXT("Flasche"), TEXT("hand_r")); if (Flasche) { Flasche->SetVisibility(false); }
 	}
 	const UStaticMesh* Frei = Mesh(bKoenig ? TEXT("Grossschwert_frei") : TEXT("Schwert_frei"));
@@ -204,16 +208,22 @@ void AWRFigur::ZeigeSchwert(bool b) { if (Schwert) Schwert->SetVisibility(b && b
 void AWRFigur::Kleide()
 {
 	if (bKoenig || bGegner) return; ZeigeSchwert(true); // Gegner der Mauer tragen immer alles
-	for (UStaticMeshComponent* T : Teile) if (T && T != Schwert && T != Flasche && T != Schild && T->GetStaticMesh())
+	for (UStaticMeshComponent* T : Teile) if (T && T != Schwert && T != Flasche && T != Schild && T != Gesicht && T->GetStaticMesh())
 	{
 		const FString N = T->GetStaticMesh()->GetName(); auto Hat = [&N](const TCHAR* W) { return N.Contains(W); };
-		const int32 Bit = Hat(TEXT("Helm")) ? 0 : Hat(TEXT("Unterarm")) || Hat(TEXT("Hand")) ? 2 : Hat(TEXT("schenkel")) || Hat(TEXT("Schuh")) ? 3 : 1; T->SetVisibility(!(Ohne >> Bit & 1) && !(bHandAb && HandTeile.Contains(T)));
+		const int32 Bit = Hat(TEXT("Helm")) ? 0 : Hat(TEXT("Unterarm")) || Hat(TEXT("Hand")) ? 2 : Hat(TEXT("schenkel")) || Hat(TEXT("Schuh")) ? 3 : 1; T->SetVisibility(!(Ohne >> Bit & 1) && (Stunde >> Bit & 1) == (N.StartsWith(TEXT("SM_J_")) ? 1 : 0) && !(bHandAb && HandTeile.Contains(T)));
+	}
+	if (Gesicht && Leiber.Num() == 3) // unter voller Ruestung bleibt der alte Koerper, sonst sein eigener
+	{
+		const int32 Neu = Stunde & 2 ? 2 : Ohne & 3 || Stunde & 1 ? 1 : 0; Gesicht->SetVisibility(Ohne & 1 || Stunde & 1);
+		if (Neu != Leib && Leiber[Neu]) { Leib = Neu; Koerper->SetSkinnedAssetAndUpdate(Leiber[Neu], false); for (int32 i = 0; i < Koerper->GetNumMaterials(); ++i) Koerper->SetMaterial(i, Neu ? static_cast<UMaterialInterface*>(Haut) : LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/WR/Welt/Mat/MI_R_Koerper.MI_R_Koerper"))); }
+		Haut->SetScalarParameterValue(TEXT("Hemd"), Ohne & 2 ? 0 : 1); Haut->SetScalarParameterValue(TEXT("Handschuhe"), Ohne & 4 ? 0 : 1); Haut->SetScalarParameterValue(TEXT("Hose"), Ohne & 8 ? 0 : 1);
 	}
 	if (Schild) { const bool b = bSchild && !bSchildWeg && (!bHandAb || bProthese); Schild->SetVisibility(b); Schild->SetUsingAbsoluteScale(bHandAb); Schild->SetRelativeScale3D(FVector(bHandAb ? Mass : 1.f)); } // die Handwurzel ist ohne Hand auf nichts geschrumpft, der Schild am Eisen nicht
 }
-void AWRFigur::Trage(const TCHAR* Netzname, bool bMitSchild, uint8 OhneTeile)
+void AWRFigur::Trage(const TCHAR* Netzname, bool bMitSchild, uint8 OhneTeile, uint8 StundenTeile)
 {
-	bWaffe = Netzname != nullptr; bSchild = bMitSchild; Ohne = OhneTeile;
+	bWaffe = Netzname != nullptr; bSchild = bMitSchild; Ohne = OhneTeile; Stunde = StundenTeile;
 	if (UStaticMesh* M = Netzname ? LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/WR/Welt/Netze/SM_%s.SM_%s"), Netzname, Netzname)) : nullptr; M && Schwert && Schwert->GetStaticMesh() != M)
 	{
 		Schwert->EmptyOverrideMaterials(); Schwert->SetStaticMesh(M); KlingeBis = M->GetBoundingBox().Max.X; KlingeVon = KlingeBis * .16f; SpurListe.Reset();

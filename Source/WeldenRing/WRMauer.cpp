@@ -172,7 +172,7 @@ void AWRWelt::BaueMauer()
 /** Schaltet zwischen der Mauer und allen uebrigen Orten um: Himmelskugel, Nebel in Sonnenrichtung, Schattenweite */
 void AWRWelt::SetzeMauer(bool b)
 {
-	if (bMauer == b) return; bMauer = b; for (UDirectionalLightComponent* F : Fuell) F->SetVisibility(b); Himmel->SetWorldLocation(b ? Mauer + FVector(25000, 0, 0) : FVector(6000, 0, 0)); Himmel->SetMaterial(0, b ? HimmelMauer : HimmelMat); Mond->SetDynamicShadowDistanceMovableLight(b ? 26000 : 12000);
+	SetzeTraum(false); if (bMauer == b) return; bMauer = b; for (UDirectionalLightComponent* F : Fuell) F->SetVisibility(b); Himmel->SetWorldLocation(b ? Mauer + FVector(25000, 0, 0) : FVector(6000, 0, 0)); Himmel->SetMaterial(0, b ? HimmelMauer : HimmelMat); Mond->SetDynamicShadowDistanceMovableLight(b ? 26000 : 12000);
 	Himmelslicht->SetWorldLocation(b ? Mauer + FVector(3000, 0, 1500) : FVector::ZeroVector); Dunst->SetWorldLocation(b ? Mauer + FVector(0, 0, -2400) : FVector::ZeroVector); Dunst->SetFogHeightFalloff(b ? .035f : .25f); Dunst->SetSecondFogHeightFalloff(b ? .5f : 2.2f); Dunst->SetSecondFogHeightOffset(b ? 0 : -20); Dunst->SetDirectionalInscatteringColor(b ? FLinearColor(.34f, .24f, .11f) : FLinearColor::Black); Dunst->SetDirectionalInscatteringExponent(b ? 5 : 4); Dunst->SetFogMaxOpacity(b ? .80f : 1); Dunst->SetDirectionalInscatteringStartDistance(b ? 4000 : 10000); Himmelslicht->SetLowerHemisphereColor(b ? FLinearColor(.10f, .085f, .055f) : FLinearColor(.004f, .005f, .008f));
 }
 void AWRWelt::MauerLuft()

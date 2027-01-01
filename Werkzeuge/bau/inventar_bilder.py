@@ -44,6 +44,11 @@ def beine():
 BILDER = {'Ritterschwert': (lambda: waffe(R_.TEILE['Schwert_frei'], 42), 12, 4), 'GrossschwertDesEidlosen': (lambda: waffe(R_.TEILE['Grossschwert_frei'], 42), 12, 4), 'Ritterschild': (R_.TEILE['Schild_frei'], 200, 6), 'Krone': (R_.TEILE['Krone'], 20, 20),
     'Ritterhelm': (rel('R_Helm'), 28, 6), 'Ritterbrust': (lambda: summe([rel('R_Brust')(), rel('R_Schulter_l')(), rel('R_Schulter_r')(), rel('R_Schoss')()]), 20, 5), 'Ritterbeine': (beine, 24, 5)}
 for n, f in M.DINGE.items(): BILDER[n] = (f, {'BandDerWaechterin': 0, 'RingDesTraegers': 0, 'Fassung': 0, 'Schloss': 0}.get(n, 12), {'BandDerWaechterin': 24, 'RingDesTraegers': 24, 'Fassung': 0, 'Schloss': 4, 'Zauber': 6, 'Ritterhandschuhe': 4, 'Prothese': 8}.get(n, 8))
+import jaeger as J
+for a in (('Mantel', (.025, .055, .150), 0, .80, .6, 50), ('Messing', (.58, .60, .64), 1, .35, .5), ('Hose', (.040, .037, .042), 0, .85, .5, 60), ('Hut', (.10, .07, .05), 0, .75, .4, 40), ('Weste', (.33, .31, .27), 0, .75, .5, 60), ('Spitze', (.48, .43, .35), 0, .85, .6, 50), ('Juwel', (.35, .02, .03), .2, .2, .5), ('Haut', (.47, .33, .26), 0, .6, .8)): mat(*a)
+TJ = lambda *n: lambda: summe([J.TEILE['J_' + x]() for x in n])
+def jhand(): import koerper as KO; L = TJ('Unterarm_l', 'Unterarm_r')(); H = KO.leib(); m = (np.abs(H.V[H.F[:, 0], 0]) > .44) & (H.V[H.F[:, 0], 2] < 1.15); H.F = H.F[m]; H.M = np.full(m.sum(), J.LEDER); k = np.unique(H.F[H.F >= 0]); nr = np.zeros(len(H.V), int); nr[k] = np.arange(len(k)); H.F = np.where(H.F >= 0, nr[np.maximum(H.F, 0)], -1); H.V = H.V[k]; H.C = H.C[k]; N = summe([L, H]); N.UV = None; l = N.V[:, 0] > 0; N.V[l, 0] -= .22; N.V[~l, 0] += .22; return N
+JAEGER = {'Stundenhaube': (TJ('Helm'), 32, 8), 'Stundengewand': (TJ('Brust', 'Schoss', 'Flanke_l', 'Flanke_r', 'Oberarm_l', 'Oberarm_r'), 20, 5), 'Stundenbinden': (jhand, 14, 6), 'Stundenstiefel': (TJ('Oberschenkel_l', 'Oberschenkel_r', 'Unterschenkel_l', 'Unterschenkel_r', 'Schuh_l', 'Schuh_r', 'Schuhspitze_l', 'Schuhspitze_r'), 24, 5)}; BILDER.update(JAEGER)
 ZEICHEN = {'Waffen': 'Ritterschwert', 'Ruestung': 'Ritterhelm', 'Schilde': 'Ritterschild', 'Talismane': 'SiegelDerAsche', 'Verbrauch': 'Flasche', 'Werkstoffe': 'GrosseScherbe', 'Schluessel': 'Schluessel', 'Zauber': 'Zauber', 'Module': 'Dornenbolzen', 'Brust': 'Ritterbrust', 'Haende': 'Ritterhandschuhe', 'Beine': 'Ritterbeine'}
 def lies(p): b = bpy.data.images.load(p); b.colorspace_settings.name = 'Non-Color'; h, br = b.size[1], b.size[0]; q = np.array(b.pixels[:], np.float32).reshape(h, br, 4)[::-1].copy(); bpy.data.images.remove(b); return q
 def weichz(a, r):
@@ -52,7 +57,7 @@ def weichz(a, r):
     return a
 for n, (f, dreh, hoch) in BILDER.items():
     if NUR and n not in NUR: continue
-    N = f(); mats = M.MATS; N.rot('z', dreh); mi, ma = N.V.min(0), N.V.max(0); N.schieb(*(-(mi + ma) / 2)); e = np.radians(hoch); d = np.array([0, -cos(e), sin(e)]); auf = np.array([0, sin(e), cos(e)]); x, y = N.V[:, 0], N.V @ auf; gb, gh = np.ptp(x), np.ptp(y); N.schieb(-(x.max() + x.min()) / 2, 0, 0); N.schieb(*(-auf * (y.max() + y.min()) / 2))
+    N = f(); mats = J.MATS if n in JAEGER else M.MATS; N.rot('z', dreh); mi, ma = N.V.min(0), N.V.max(0); N.schieb(*(-(mi + ma) / 2)); e = np.radians(hoch); d = np.array([0, -cos(e), sin(e)]); auf = np.array([0, sin(e), cos(e)]); x, y = N.V[:, 0], N.V @ auf; gb, gh = np.ptp(x), np.ptp(y); N.schieb(-(x.max() + x.min()) / 2, 0, 0); N.schieb(*(-auf * (y.max() + y.min()) / 2))
     breit = n == 'Prothese'; sc.render.resolution_x, sc.render.resolution_y = (1280, 512) if breit else (512, 512); mass = max(gb / 2.5, gh) if breit else max(gb, gh); N.skal(1 / mass); o = nach_blender(N, n, mats)
     mo = o.modifiers.new('kante', 'EDGE_SPLIT'); mo.split_angle = np.radians(38); cam.location = Vector(d * 6); cam.rotation_euler = (-Vector(d)).to_track_quat('-Z', 'Y').to_euler(); cam.data.ortho_scale = 1.10 * (2.5 if breit else 1); p = f'{Z}T_Inv_{n}.png'; sc.render.filepath = p; bpy.ops.render.render(write_still=True); bpy.data.objects.remove(o); print('WRI', n, flush=True)
     for z, q in ZEICHEN.items(): # einfarbige Zeichen fuer Reiter und leere Plaetze

@@ -55,10 +55,10 @@ public:
 	bool bGespannt = false, bPfeilDa = false;     // Schuetze: Sehne in der rechten Hand, Pfeil liegt auf
 	bool bGegner = false;
 	/** Was der Ritter traegt: Waffennetz ohne SM_ (nullptr fuer die leere Hand), Schild, und welche Ruestungsteile fehlen (Bits: Kopf, Brust, Haende, Beine) */
-	void Trage(const TCHAR* Waffe, bool bMitSchild, uint8 OhneTeile);
+	void Trage(const TCHAR* Waffe, bool bMitSchild, uint8 OhneTeile, uint8 StundenTeile = 0);
 	/** Schwert zeigen, sofern er eines traegt */
 	void ZeigeSchwert(bool b);
-	bool bWaffe = true, bSchild = true, bSchildWeg = false; uint8 Ohne = 0;
+	bool bWaffe = true, bSchild = true, bSchildWeg = false; uint8 Ohne = 0, Stunde = 0; /* Bits wie Ohne: dort traegt er das Stundengewand statt Eisen */
 	FRotator Neigung = FRotator::ZeroRotator; // zusaetzliche Lage in Flug und Sturz
 	FVector Knochen(FName Name) const;
 	/** Groesster bisheriger Abstand vom Griff zur Hand in cm, fuer den Selbsttest */
@@ -83,7 +83,7 @@ public:
 private:
 	void BaueGwen(); UPROPERTY() TObjectPtr<UStaticMeshComponent> Dolch; UPROPERTY() TObjectPtr<UStaticMeshComponent> Saebel; UPROPERTY() TObjectPtr<UStaticMeshComponent> Zwilling;
 	void NachPose();
-	void Kleide();
+	void Kleide(); UPROPERTY() TObjectPtr<UStaticMeshComponent> Gesicht; UPROPERTY() TArray<TObjectPtr<class USkeletalMesh>> Leiber; UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Haut; int32 Leib = 0; // 0 unter der Ruestung, 1 bloss, 2 unter dem Gewand
 	void Umhangschritt(float D);
 	void Spurbau();
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Umhang;

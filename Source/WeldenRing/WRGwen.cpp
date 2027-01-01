@@ -231,7 +231,7 @@ bool AWRKampfmodus::TurmRegeln()
 	auto Tuer = [&](int32 N, const FVector& P, float Gier) { S.P.X = P.X - Vorn(Gier).X * 58; S.P.Y = P.Y - Vorn(Gier).Y * 58; S.Gier = Gier; LaufTempo = 0; TuerNr = N; TuerOrt = P; SZ = ESp::Film; Spiele(S, EAkt::M_Tuer, 1, .35f); };
 	if (Welt->TorBurg < .1f && L.X > 79.3f && L.X < 82 && FMath::Abs(L.Y - 8) < 2 && L.Z > -6 && L.Z < 0) { Hinweis = Tu + TEXT("Das Burgtor aufdrücken"); if (E.bHandeln) Tuer(1, Me(82, 8, -4), 0); return true; }
 	if (Welt->TorTurm < .1f && L.Y > 86.6f && L.Y < 89.6f && FMath::Abs(L.X - 118) < 2.4f && L.Z > 18) { Hinweis = Tu + TEXT("Die Tür des Glockenturms öffnen"); if (E.bHandeln) Tuer(2, Me(118, 89.6f, 20), 90); return true; }
-	if (Welt->UhrAuf >= 1 && L.Y > 137.5f && L.Z > 18) { Hinweis = TEXT("Hinter dem Sternenlicht liegt das nächste Gebiet. Es ist noch nicht gebaut."); return true; }
+	if (Welt->UhrAuf >= 1 && L.Y > 137.5f && L.Z > 18) { BlendungBeginn(); return true; }
 	return !Hinweis.IsEmpty() && E.bHaken;
 }
 
@@ -304,7 +304,7 @@ FWREingabe AWRKampfmodus::GwenBot(float D)
 		if (Hinweis.StartsWith(TEXT("[")) && Hinweis.Contains(TEXT("ffnen")) || Hinweis.Contains(TEXT("aufdr"))) { if (Warte < 0) { Foto(TEXT("Hinweis")); Protokoll(Hinweis); X.bHandeln = true; Warte = 2; } return X; } if (Weg >= UE_ARRAY_COUNT(P)) Weg = UE_ARRAY_COUNT(P) - 1; const FVector Z = Me(P[Weg].X, P[Weg].Y); if (FVector::Dist2D(Z, S.P) < 70) { Protokoll(FString::Printf(TEXT("TURM Punkt %d, Hoehe %.0f"), Weg, S.P.Z - WR::Mauer.Z)); ++Weg; return X; }
 		Hin(Z); X.bSprint = Weg > 0 && Weg < 6; if (Weg == 4 && Warte < 0) { X.bAusweich = true; Warte = .9f; } Knips(TEXT("Weg"), 1.6f); Klemmt = FVector::Dist2D(Letzt, S.P) < 60 * D ? Klemmt + D : 0; Letzt = S.P; if (Klemmt > 3) { Protokoll(FString::Printf(TEXT("TURM KLEMMT bei %s"), *((S.P - WR::Mauer) / 100).ToString())); Foto(TEXT("Klemmt")); S.P.X = Z.X; S.P.Y = Z.Y; Klemmt = 0; } return X;
 	}
-	if (Gwen.Stufe == 7) { const FVector Z = Me(118, FMath::Abs(S.P.X - WR::Mauer.X - 11800) > 120 && S.P.Y < WR::Mauer.Y + 12750 ? 121 : 138.4f); if (S.P.Y > WR::Mauer.Y + 13780) { Foto(TEXT("Gang")); Protokoll(FString::Printf(TEXT("GANG erreicht, %s"), *Hinweis)); BotLauf = 99; } else Hin(Z); Knips(TEXT("Uhr"), 1); Klemmt += D; if (Klemmt > 25) { Protokoll(FString::Printf(TEXT("GANG KLEMMT bei %s"), *((S.P - WR::Mauer) / 100).ToString())); BotLauf = 99; } return X; }
+	if (Gwen.Stufe == 7) { const FVector Z = Me(118, FMath::Abs(S.P.X - WR::Mauer.X - 11800) > 120 && S.P.Y < WR::Mauer.Y + 12750 ? 121 : 138.4f); if (S.P.Y > WR::Mauer.Y + 13780) { Foto(TEXT("Gang")); Protokoll(TEXT("GANG erreicht")); BotLauf = 99; } else Hin(Z); Knips(TEXT("Uhr"), 1); Klemmt += D; if (Klemmt > 25) { Protokoll(FString::Printf(TEXT("GANG KLEMMT bei %s"), *((S.P - WR::Mauer) / 100).ToString())); BotLauf = 99; } return X; }
 	if (AufEmpore()) { Oben += D; Knips(TEXT("Oben"), .7f); if (Oben > 2.4f && Warte < 0) { if (Gwen.Stufe == 4) X.bLeicht = true; else X.bHaken = true; Warte = 1; } return X; } Oben = 0;
 	const float d = FVector::Dist2D(S.P, G.K.P); Knips(Gwen.Stufe == 4 ? TEXT("Verborgen") : TEXT("Kampf"), 1.3f);
 	if (Gwen.Stufe == 4) { static float U = 0; U += D; if (!bEinmalUnten && U < 9) { X.Blick.X = 40 * D; return X; } bEinmalUnten = true; if (FVector::Dist2D(S.P, Welt->Anker[0]) > 1300) Hin(Me(118, 104)); else if (Warte < 0) { X.bHaken = true; Warte = 1; } return X; }

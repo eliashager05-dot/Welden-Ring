@@ -38,6 +38,7 @@ Kniet der König nach gebrochener Haltung, löst ein leichter Angriff von vorn d
 | `Source/WeldenRing/WRMauer.cpp` | die Hohe Mauer: Aufbau der Karte, begehbare Flächen, Hindernisse, Licht |
 | `Source/WeldenRing/WRGegner.cpp` | Reise über den Stein, Gegner, Pfeile, Minibosse, Scherben. Alle Werte stehen oben |
 | `Source/WeldenRing/WRTurm.cpp` | Freitreppe, Astraler Glockenturm, Halle und die Uhr, die sich nach dem Sieg öffnet |
+| `Source/WeldenRing/WRTraum.cpp` | Garten der stehenden Stunde: Welt, Weg durch die Uhr, Erwachen, Puppe und Uhrmacher (`WRTraumplan.inc` schreibt `traum.py`) |
 | `Source/WeldenRing/WRGwen.cpp` | Lady Gwen (Werte oben unter `Hiebe`, `GwenLeben`, `SprungSchaden`), unterdrückte Präsenz, Seilhaken, Sprungangriff |
 | `Source/WeldenRing/WRDrache.*` | Sunfyre, der Drache: Flügel, Hals, Schwanz und Krallen bewegt das Programm |
 | `Source/WeldenRing/WRFigur.*`, `WRAnim.*` | Ritter und König mit Rüstung und Klinge, der König mit Umhang |
@@ -107,6 +108,14 @@ Am Reisestein im Ringhort kniet der Ritter nieder und betet, Rauch steigt auf, n
 `Werkzeuge/bau/mauer.py` baut Karte und Burg, `feinde.py` die Ausrüstung der Gegner und die Armprothese, `anim.py M` ihre Bewegungen. Ins Spiel: `WR_TEIL=mauer,netze,anim sh ue.sh einbau.py`. Prüfen: `-WRBot=mauer` läuft die Karte ab und kämpft, `-WRBot=mauertod` prüft Tod und Wiederkehr, `-WRBot=mauerbild` macht feste Ansichten.
 
 **Glockenturm und Lady Gwen.** `turm.py` baut Treppe, Turm und Uhr, `gwen.py` ihre Kleidung und Klingen, `anim.py G L` die Bewegungen, `ton.py gwen musik3` Klänge und Musik. Ins Spiel: `WR_TEIL=bilder,turm,netze,anim,ton sh ue.sh einbau.py`. Prüfen: `-WRBot=mauerturm` zeigt feste Ansichten, `-WRBot=mauergwen` geht vom Burgtor die Treppe hinauf und spielt den ganzen Kampf bis durch die Uhr.
+
+## Garten der stehenden Stunde
+
+Hinter der Uhr im Glockenturm. Wer nach dem Sieg über Lady Gwen hineingeht, hebt geblendet den Arm, das Bild wird weiß, nach einem kurzen Ladebild erwacht er vor der Treppe eines Hauses. Beim ersten Mal nimmt ihm die Uhr die Rüstung (`AlteRuestung` im Spielstand merkt sie sich). Die Uhrwerkpuppe steht im Garten, der alte Uhrmacher sitzt im Haus in seinem Räderstuhl und gibt ihm das Stundengewand. Danach wirkt dort auch das Medaillon. Die Sternblumenwiese mit der großen stehenden Uhr liegt hinter dem verschlossenen Tor und ist für den letzten Kampf gedacht.
+
+Modelle: `traum.py` (Gebiet und Plan), `traumvolk.py` (Puppe, Uhrmacher), `jaeger.py` (Gewand), `koerper.py` (Körper). Die Namen `Traum_` und `J_` sind nur intern. Ins Spiel: `WR_TEIL=traum,netze,nackt,inventar` mit `WR_ZUSATZ="-EnablePlugins=GeometryScripting"`. Test: `-WRBot=mauertraum`.
+
+**Gehen, Laufen, Rennen** von Ritter und Gegnern stammen aus [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app) (Animationen CC0 1.0), übertragen auf unser Skelett.
 
 ## Stimme des Königs
 

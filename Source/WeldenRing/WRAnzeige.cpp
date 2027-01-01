@@ -116,7 +116,7 @@ int32 SWRAnzeige::OnPaint(const FPaintArgs&, const FGeometry& G, const FSlateRec
 		F.A = A; Kasten(X, Y, b, h, F, &Zierrat.Fuellung); if (b > 3 && b < w - 1) { ++E; Kasten(X + b - 2, Y, 2, h, FLinearColor(F.R * 1.6f + .10f, F.G * 1.6f + .10f, F.B * 1.6f + .10f, .85f * A)); --E; }
 	};
 
-	const EAblauf Ab = M->Ablauf; const bool bSpiel = Ab == EAblauf::Gruft || Ab == EAblauf::Kampf || ((Ab == EAblauf::Hub || Ab == EAblauf::Mauer) && M->SZ != ESp::Auf && M->SZ != ESp::Film) || (Ab == EAblauf::Auftritt && M->SZ != ESp::Film); static float An = 0; An = FMath::FInterpTo(An, bSpiel && !M->MenueOffen() ? 1.f : 0.f, FMath::Min(float(FSlateApplication::Get().GetDeltaTime()), .1f), 5); const float A = An * (1 - M->InventarSicht()); ++E;
+	const EAblauf Ab = M->Ablauf; const bool bSpiel = Ab == EAblauf::Gruft || Ab == EAblauf::Kampf || ((Ab == EAblauf::Hub || Ab == EAblauf::Mauer || Ab == EAblauf::Traum) && M->SZ != ESp::Auf && M->SZ != ESp::Film) || (Ab == EAblauf::Auftritt && M->SZ != ESp::Film); static float An = 0; An = FMath::FInterpTo(An, bSpiel && !M->MenueOffen() ? 1.f : 0.f, FMath::Min(float(FSlateApplication::Get().GetDeltaTime()), .1f), 5); const float A = An * (1 - M->InventarSicht()); ++E;
 	if (M->TrefferRot > 0) for (int32 i = 0; i < 14; ++i) // weicher roter Rand
 	{
 		const float d = 12, r = M->TrefferRot * .30f * FMath::Square(1 - i / 14.f), o = i * d; const FLinearColor F(.35f, 0, 0, r); Kasten(o, o, B - 2 * o, d, F); Kasten(o, 1080 - o - d, B - 2 * o, d, F); Kasten(o, o + d, d, 1080 - 2 * (o + d), F); Kasten(B - o - d, o + d, d, 1080 - 2 * (o + d), F);
@@ -199,11 +199,12 @@ int32 SWRAnzeige::OnPaint(const FPaintArgs&, const FGeometry& G, const FSlateRec
 	if (M->MenueOffen() && !M->bPause) { ++E; MaleMenue(*M, B, [&](float X, float Y, float w, float h, FLinearColor F, const FSlateBrush* Br) { Kasten(X, Y, w, h, F, Br); }, [&](const FString& T, float X, float Y, bool bT, float Gr, FLinearColor F, float Aus) { return Schreib(T, X, Y, Schrift(bT, Gr, bT ? 90 : 0), F, Aus); }, [&](const FString& T, float Gr) { return float(Mess->Measure(T, Schrift(false, Gr)).X / S); }, E); }
 	++E; if (M->Schwarz > 0) Kasten(0, 0, B, 1080, FLinearColor(0, 0, 0, M->Schwarz));
 	if (!M->bGeladen) { ++E; const float p = .55f + .25f * FMath::Sin(FPlatformTime::Seconds() * 2.2); Schreib(TEXT("Die Gruft öffnet sich …"), B / 2, 512, Schrift(false, 24), FLinearColor(.62f, .56f, .46f, p), .5f); return E; }
+	if ((Ab == EAblauf::Blendung || Ab == EAblauf::Reise) && M->Weissblende_ > 0) { E += 6; Kasten(0, 0, B, 1080, FLinearColor(.86f, .95f, .95f, M->Weissblende_)); E -= 6; } // das Licht hinter der Uhr
 	++E;
 	if (Ab == EAblauf::Reise) // Ladebild
 	{
-		const float T = M->AblaufUhr, a = Weich(0, .5f, T), z = FPlatformTime::Seconds(); Schreib(M->bHeimreise ? TEXT("DER RINGHORT") : TEXT("DIE HOHE MAUER"), B / 2, 470, Schrift(true, 46, 200), FLinearColor(.80f, .76f, .66f, a), .5f); Kasten(B / 2 - 260 * a, 552, 520 * a, 1.5f, FLinearColor(Gold.R, Gold.G, Gold.B, a)); Raute(B / 2, 553, 10, FLinearColor(.62f, .74f, .34f, a * (.6f + .4f * FMath::Sin(z * 3))));
-		Schreib(M->bHeimreise ? TEXT("Der Rauch trägt dich heim.") : TEXT("Wer im Rauch betet, erwacht in fremder Asche."), B / 2, 580, Schrift(false, 20), FLinearColor(.55f, .52f, .44f, a), .5f); for (int32 i = 0; i < 5; ++i) Raute(B - 170 + i * 24, 1000, 9, FLinearColor(.62f, .74f, .34f, a * (.15f + .75f * FMath::Max(0.f, FMath::Sin(z * 4 - i * .7f)))));
+		const float T = M->AblaufUhr, a = Weich(0, .5f, T), z = FPlatformTime::Seconds(); Schreib(M->bHeimreise ? TEXT("DER RINGHORT") : M->ZumTraum() ? TEXT("GARTEN DER STEHENDEN STUNDE") : TEXT("DIE HOHE MAUER"), B / 2, 470, Schrift(true, 46, 200), FLinearColor(.80f, .76f, .66f, a), .5f); Kasten(B / 2 - 260 * a, 552, 520 * a, 1.5f, FLinearColor(Gold.R, Gold.G, Gold.B, a)); Raute(B / 2, 553, 10, FLinearColor(.62f, .74f, .34f, a * (.6f + .4f * FMath::Sin(z * 3))));
+		Schreib(M->bHeimreise ? TEXT("Der Rauch trägt dich heim.") : M->ZumTraum() ? TEXT("Die Uhr lässt nur durch, was keine Zeit mitbringt.") : TEXT("Wer im Rauch betet, erwacht in fremder Asche."), B / 2, 580, Schrift(false, 20), FLinearColor(.55f, .52f, .44f, a), .5f); for (int32 i = 0; i < 5; ++i) Raute(B - 170 + i * 24, 1000, 9, FLinearColor(.62f, .74f, .34f, a * (.15f + .75f * FMath::Max(0.f, FMath::Sin(z * 4 - i * .7f)))));
 	}
 	if (Ab == EAblauf::Verloren)
 	{

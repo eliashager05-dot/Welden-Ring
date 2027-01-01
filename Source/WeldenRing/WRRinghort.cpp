@@ -5,6 +5,7 @@
 #include "WRSpielstand.h"
 #include "WRTon.h"
 #include "WRVolk.h"
+#include "WRMauerBits.h"
 #include "WRWelt.h"
 #include "WRAnzeige.h"
 #include "GameFramework/PlayerController.h"
@@ -74,15 +75,15 @@ bool AWRKampfmodus::Ringhort()
 }
 void AWRKampfmodus::VolkSchritt(float D)
 {
-	SchmiedUhr = FMath::Max(0.f, SchmiedUhr - D); const bool bHub = Ort == WR::EOrt::Hub, bMauer = Ort == WR::EOrt::Mauer;
+	SchmiedUhr = FMath::Max(0.f, SchmiedUhr - D); const bool bHub = Ort == WR::EOrt::Hub, bMauer = Ort == WR::EOrt::Mauer, bTraum = Ort == WR::EOrt::Traum;
 	Volk->bSchmiedHoertZu = bHub && MenueOffen() && RedeOrt.Equals(WR::Schmiede(440, 0), 5) && SchmiedUhr <= 0; Volk->bKoederDa = !(Stand->MauerStand & 128);
 	const FVector Schulter = Ritter->Knochen(TEXT("upperarm_l")) + FRotator(0, S.Gier, 0).RotateVector(FVector(-3, 1, 25)); const bool bUnruhig = SZ == ESp::Rolle || SZ == ESp::Haken || SZ == ESp::Sprung || SZ == ESp::Tod || SZ == ESp::Taumel || SZ == ESp::Kritisch || (SZ == ESp::Auf && S.T < 1.4f) || Ablauf == EAblauf::Medaillon || (Ritter->IsHidden() && RedeFilm <= 0);
-	Volk->Schritt(D, bHub, bMauer, S.P + FVector(0, 0, 160), Schulter, S.Gier, bUnruhig, *Ton, *Fx);
+	Volk->bTraum = bTraum; Volk->Schritt(D, bHub, bMauer, S.P + FVector(0, 0, 160), Schulter, S.Gier, bUnruhig, *Ton, *Fx);
 	FeuerBild(D);
 	// Beim Sprechen rueckt die Kamera an die Figur heran
-	RedeFilm = FMath::FInterpConstantTo(RedeFilm, bRedeFilm && MenueOffen() ? 1 : 0, D, 2.2f); if (RedeFilm > 0 && bHub && Ablauf == EAblauf::Hub)
+	RedeFilm = FMath::FInterpConstantTo(RedeFilm, bRedeFilm && MenueOffen() ? 1 : 0, D, 2.2f); if (RedeFilm > 0 && ((bHub && Ablauf == EAblauf::Hub) || (bTraum && Ablauf == EAblauf::Traum)))
 	{
-		const FVector Hin = (RedeOrt - S.P).GetSafeNormal2D(), Quer(-Hin.Y, Hin.X, 0); const bool bSitzt = RedeOrt.Equals(WR::Haendler, 5); const float d = FVector::Dist2D(RedeOrt, S.P); FilmOrt = S.P + Hin * FMath::Max(-10.f, d - 235) + Quer * 78 + FVector(0, 0, bSitzt ? 128 : 160); FilmBlick = RedeOrt + Quer * -14 + FVector(0, 0, bSitzt ? 86 : 143); Film = FMath::SmoothStep(0.f, 1.f, RedeFilm);
+		const FVector Hin = (RedeOrt - S.P).GetSafeNormal2D(), Quer(-Hin.Y, Hin.X, 0); const bool bSitzt = RedeOrt.Equals(WR::Haendler, 5), bStuhl = RedeOrt.Equals(WR::Uhrmacher, 5); const float d = FVector::Dist2D(RedeOrt, S.P); FilmOrt = S.P + Hin * FMath::Max(-10.f, d - 235) + Quer * 78 + FVector(0, 0, bSitzt ? 128 : bStuhl ? 138 : 160); FilmBlick = RedeOrt + Quer * -14 + FVector(0, 0, bSitzt ? 86 : bStuhl ? 108 : 143); Film = FMath::SmoothStep(0.f, 1.f, RedeFilm);
 	}
 }
 
@@ -216,7 +217,7 @@ void AWRKampfmodus::StufenSchritt(const FWREingabe& X, int32 Maus)
 bool AWRKampfmodus::Ruhig() const { if (Ort == WR::EOrt::Mauer) for (const FGegner& G : Gegner) if (G.Lebt() && G.bWach && FVector::Dist(G.K.P, S.P) < 1500) return false; return true; }
 void AWRKampfmodus::Medaillon()
 {
-	auto Sag = [this](const TCHAR* T) { Meldung = T; MeldungUhr = 0; }; if (Ablauf != EAblauf::Hub && Ablauf != EAblauf::Mauer) { Sag(TEXT("Das Medaillon bleibt kalt.")); return; } if (!Ruhig()) { Sag(TEXT("Solange Feinde nahe sind, bleibt das Medaillon stumm.")); return; }
+	auto Sag = [this](const TCHAR* T) { Meldung = T; MeldungUhr = 0; }; if (Ablauf != EAblauf::Hub && Ablauf != EAblauf::Mauer && (Ablauf != EAblauf::Traum || !(Stand->MauerStand & M_GEWAND))) { Sag(TEXT("Das Medaillon bleibt kalt.")); return; } if (!Ruhig()) { Sag(TEXT("Solange Feinde nahe sind, bleibt das Medaillon stumm.")); return; }
 	static const TCHAR* Name[5] = { TEXT(""), TEXT("Ringhort"), TEXT("Hohe Mauer, Aussichtsplattform"), TEXT("Hohe Mauer, unterer Wehrgang"), TEXT("Vor dem Astralen Glockenturm") }; const int32 L = FMath::Clamp(Stand->LetztesFeuer, 0, 4); MenueAuf(EMenue::Medaillon, TEXT("HOMEWARD-MEDAILLON"), TEXT("Es wird warm in deiner Hand. Wohin soll es dich tragen?")); FZeile A, B, C;
 	A.Text = TEXT("Zum Ringhort"); A.bGeht = Ort != WR::EOrt::Hub; A.Info = A.bGeht ? TEXT("Zurück in die Halle.") : TEXT("Dort bist du schon."); A.Tu = [this](int32) { MedZiel = 0; MenueZu(); SZ = ESp::Film; Spiele(S, EAkt::R_Rast, 1, .3f); Gehe(EAblauf::Medaillon); };
 	B.Text = TEXT("Zum letzten Leuchtfeuer"); B.Wert = L ? Name[L] : TEXT("keines"); B.bGeht = L > 0; B.Info = L ? TEXT("Dorthin, wo du zuletzt gerastet hast. Besiegte Feinde stehen wieder auf.") : TEXT("Du hast noch an keinem Leuchtfeuer gerastet."); if (L == 1) B.Info = TEXT("Dorthin, wo du zuletzt gerastet hast."); B.Tu = [this, L](int32) { MedZiel = L; MenueZu(); SZ = ESp::Film; Spiele(S, EAkt::R_Rast, 1, .3f); Gehe(EAblauf::Medaillon); }; C.Text = TEXT("Hierbleiben"); C.Tu = [this](int32) { MenueZu(); }; Menue.Zeilen = { A, B, C }; if (!A.bGeht) Menue.Wahl = L ? 1 : 2;

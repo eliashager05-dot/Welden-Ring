@@ -8,7 +8,7 @@
 
 // Netze aus Werkzeuge/bau/ringvolk.py. Dort zeigt vorn nach -y, hier nach +Y; Orte in cm.
 static float Zf(float A, float B) { return FMath::FRandRange(A, B); }
-static const FVector SchulterOrt(-26.2f, 3.5f, 147.5f), StangeOrt(75, -10, 129);
+static const FVector SchulterOrt(-26.2f, 3.5f, 147.5f), StangeOrt(75, -10, 129); static constexpr float PuppeGier = 142;
 
 AWRVolk::AWRVolk() { PrimaryActorTick.bCanEverTick = false; RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Wurzel")); }
 
@@ -25,6 +25,8 @@ void AWRVolk::Baue()
 	Maid = Gruppe(WR::Maiden, WR::MaidenGier - 90, Hub_); Teil(TEXT("Maid_Koerper"), Maid); Teil(TEXT("Maid_Stab"), Maid, FVector(-28.3f, 26.8f, 0)); MaidKopf = Teil(TEXT("Maid_Kopf"), Maid, FVector(0, -.8f, 140));
 	Haendler = Gruppe(WR::Haendler, WR::HaendlerGier - 90, Hub_); Teil(TEXT("Haendler_Kram"), Haendler); Teil(TEXT("Haendler_Stange"), Haendler, FVector(StangeOrt.X, StangeOrt.Y, 0)); HaendlerLeib = Teil(TEXT("Haendler_Koerper"), Haendler, FVector(0, 0, 1)); HaendlerKopf = Teil(TEXT("Haendler_Kopf"), HaendlerLeib, FVector(0, -4.5f, 86));
 	Schmied = Gruppe(WR::Schmiede(440, 0), WR::SchmiedeW + 180 - 90, Hub_); Teil(TEXT("Schmied_Koerper"), Schmied); SchmiedKopf = Teil(TEXT("Schmied_Kopf"), Schmied, FVector(0, 3, 158.5f)); Oberarm = Teil(TEXT("Schmied_Oberarm"), Schmied, SchulterOrt); Unterarm = Teil(TEXT("Schmied_Unterarm"), Oberarm, FVector(0, 0, -31.5f));
+	Traum_ = Gruppe(FVector::ZeroVector, 0); PuppeLeib = Gruppe(WR::Puppe, PuppeGier - 90, Traum_); Teil(TEXT("Traum_Puppe_Koerper"), PuppeLeib); PuppeKopf = Teil(TEXT("Traum_Puppe_Kopf"), PuppeLeib, FVector(0, -.4f, 151.8f)); Teil(TEXT("Traum_Laterne"), Traum_, WR::Traum + FVector(640, -620, 0), 50); Teil(TEXT("Traum_Sitzstein"), Traum_, WR::Traum + FVector(800, -640, 0), 25);
+	AlterLeib = Gruppe(WR::Uhrmacher, 90, Traum_); Teil(TEXT("Traum_Rollstuhl"), AlterLeib); Teil(TEXT("Traum_Alter_Koerper"), AlterLeib); AlterKopf = Teil(TEXT("Traum_Alter_Kopf"), AlterLeib, FVector(0, -3, 116.5f)); Traum_->SetVisibility(false, true);
 	Vogel = Gruppe(FVector::ZeroVector, 0); Sitz = Teil(TEXT("Rabe_Sitz"), Vogel); SitzKopf = Teil(TEXT("Rabe_Kopf"), Sitz, FVector(0, 10, 7.8f)); Flieger = Teil(TEXT("Rabe_Flug"), Vogel); Teil(TEXT("Rabe_Kopf"), Flieger, FVector(0, 11.8f, 4.2f)); SchwingeL = Teil(TEXT("Rabe_Schwinge_l"), Flieger, FVector(4.5f, 4, 3.5f)); SchwingeR = Teil(TEXT("Rabe_Schwinge_r"), Flieger, FVector(-4.5f, 4, 3.5f)); Flieger->SetVisibility(false, true);
 	Koeder = Teil(TEXT("Koeder"), RootComponent, WR::KoederOrt, 200); KoederLicht = NewObject<UPointLightComponent>(this); KoederLicht->SetupAttachment(Koeder); KoederLicht->SetRelativeLocation(FVector(0, 0, 60)); KoederLicht->SetIntensityUnits(ELightUnits::Candelas); KoederLicht->SetLightColor(FLinearColor(1, .62f, .26f)); KoederLicht->SetAttenuationRadius(260); KoederLicht->SetCastShadows(false); KoederLicht->RegisterComponent();
 	SetzeRabe(ERabe::Wild);
@@ -47,6 +49,13 @@ void AWRVolk::Schritt(float D, bool bHub, bool bMauer, const FVector& Blick, con
 		Maid->SetRelativeScale3D(FVector(1, 1 + .006f * FMath::Sin(Uhr * 1.35f), 1 + .0022f * FMath::Sin(Uhr * 1.35f))); Maid->SetRelativeRotation(FRotator(0, WR::MaidenGier - 90, 0).Quaternion() * FQuat(FVector::YAxisVector, .0045f * FMath::Sin(Uhr * .52f)) * FQuat(FVector::XAxisVector, .004f * FMath::Sin(Uhr * .37f + 1)));
 		HaendlerLeib->SetRelativeScale3D(FVector(1 + .004f * FMath::Sin(Uhr * 1.1f), 1 + .008f * FMath::Sin(Uhr * 1.1f), 1 + .004f * FMath::Sin(Uhr * 1.1f)));
 		Sieh(MaidKopf, Maid, Blick, 700, 62, BlickMaid, D, 1); Sieh(HaendlerKopf, HaendlerLeib, Blick, 800, 58, BlickHaendler, D, 3); Schmiede(D, FVector::Dist2D(Blick, WR::Schmiede(440, 0)) < 3200, Ton, Fx);
+	}
+	if (Traum_->IsVisible() != bTraum) Traum_->SetVisibility(bTraum, true);
+	if (bTraum)
+	{
+		// Die Puppe atmet nicht, sie tickt: ihr Kopf folgt in kleinen Rucken. Der Alte nickt langsam.
+		PuppeLeib->SetRelativeRotation(FRotator(0, PuppeGier - 90, 0).Quaternion() * FQuat(FVector::YAxisVector, .004f * FMath::Sin(Uhr * .45f))); static float Tick = 0; if ((Tick += D) > .125f) { Sieh(PuppeKopf, PuppeLeib, Blick, 800, 64, BlickPuppe, Tick, 2); Tick = 0; }
+		AlterLeib->SetRelativeScale3D(FVector(1, 1, 1 + .003f * FMath::Sin(Uhr * 1.0f))); Sieh(AlterKopf, AlterLeib, Blick, 900, 46, BlickAlter, D, 4);
 	}
 	Rabe(D, bHub, bMauer, Blick, Schulter, Gier, bUnruhig, Ton);
 }
