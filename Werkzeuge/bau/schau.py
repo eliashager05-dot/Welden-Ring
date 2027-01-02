@@ -7,6 +7,7 @@ F = dict(Stein=(.5, .5, .48), Metall=(.35, .37, .42), Gold=(.7, .5, .2), Glut=(1
 if a[0] == 'jaeger': F.update(Haut=(.75,.58,.48), Haar=(.10,.07,.05), Leder=(.10,.075,.06), Mantel=(.05,.09,.20), Messing=(.70,.73,.78), Hose=(.06,.055,.06), Weste=(.42,.40,.36), Hut=(.16,.12,.09), Stoff=(.05,.05,.055), Spitze=(.62,.58,.50))
 if a[0] == 'koerper': F.update(Metall=(.75,.58,.48))
 if a[0] == 'traumvolk': F.update(Haar=(.78,.78,.79), Juwel=(.10,.55,.55), Stoff=(.62,.58,.50), Haut=(.80,.74,.70), Umhang=(.06,.25,.26), Hose=(.16,.14,.12), Leder=(.30,.18,.10), Tuch=(.10,.34,.34), Filz=(.36,.13,.06), Borte=(.62,.45,.20))
+if a[0] == 'osric': F.update(Haut=(.16,.13,.12), Fell=(.13,.115,.11), Maehne=(.30,.29,.29), Mantel=(.05,.08,.17), Leder=(.20,.12,.07), Glut=(.9,.10,.03), Eisen=(.24,.25,.28), Mond=(.05,.62,.66), Gravur=(.55,.98,.95), Maul=(.35,.06,.06), Auge=(.75,.95,.9), Knochen=(.62,.57,.46))
 if a[0] == 'gwen': F.update(Haar=(.80, .80, .82), Juwel=(.02, .50, .25), Kette=(.13, .10, .08), Stoff=(.13, .11, .14), Haut=(.80, .69, .64))
 for n, f in F.items(): m = bpy.data.materials.new(n); m.diffuse_color = (*f, 1)
 cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); sc.collection.objects.link(cam); sc.camera = cam; cam.data.type = 'ORTHO'; bilder = []

@@ -32,11 +32,13 @@ class AWRFigur : public AActor
 public:
 	AWRFigur();
 	void Baue(bool bIstKoenig);
-	/** Gegner der Hohen Mauer: 0 Schwert, 1 Schwert und Schild, 2 Speer, 3 Bogen, 4 Mauerwaechter mit Hellebarde, 5 Hallenwaechter mit Grossschwert, 6 Lady Gwen */
+	/** Gegner der Hohen Mauer: 0 Schwert, 1 Schwert und Schild, 2 Speer, 3 Bogen, 4 Mauerwaechter mit Hellebarde, 5 Hallenwaechter mit Grossschwert, 6 Lady Gwen, 7 Osric */
 	void BaueGegner(int32 Art);
 	void Zeige(const FVector& Ort, float Gier, float Zeitschritt);
 	/** Lady Gwen: ihre zwei Klingen als eine Waffe auf dem Schoss oder getrennt in beiden Haenden */
 	void ZeigeZwilling(bool bVerbunden); bool bZwilling = false;
+	/** Osric: das Schwert steckt in der Faust (0), auf dem Ruecken (1) oder fliegt und liegt frei in der Welt (2) */
+	int32 SchwertLage = 0; FTransform SchwertFrei; void Kiefer(float Grad); void Mondlicht(float Klinge, float Ader, float Auge); static FVector KnochenIm(EAkt A, float T, FName Knochen);
 	FTransform Hand(bool bLinks) const;
 	/** Lage der Klinge in der Welt: Griff und Spitze */
 	void Klinge(const FVector& Ort, float Gier, const FTransform& Waffe, FVector& Griff, FVector& Spitze) const;
@@ -81,6 +83,7 @@ public:
 	float Boden = 0;
 
 private:
+	void BaueOsric(); FTransform SchwertRuecken, KopfBind; UPROPERTY() TObjectPtr<UStaticMeshComponent> Unterkiefer; UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> AderMat; UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> AugenMat; UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> MondMat; UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> GravurMat;
 	void BaueGwen(); UPROPERTY() TObjectPtr<UStaticMeshComponent> Dolch; UPROPERTY() TObjectPtr<UStaticMeshComponent> Saebel; UPROPERTY() TObjectPtr<UStaticMeshComponent> Zwilling;
 	void NachPose();
 	void Kleide(); UPROPERTY() TObjectPtr<UStaticMeshComponent> Gesicht; UPROPERTY() TArray<TObjectPtr<class USkeletalMesh>> Leiber; UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Haut; int32 Leib = 0; // 0 unter der Ruestung, 1 bloss, 2 unter dem Gewand

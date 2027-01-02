@@ -25,6 +25,7 @@ namespace WR
 		inline FVector SchmiedeInnen(const FVector& P) { return FRotator(0, SchmiedeW, 0).UnrotateVector(P - Hub) - FVector(2424, 0, 0); }
 		const FVector KoederOrt = Mauer + FVector(160, -160, 31), RabeWild = Mauer + FVector(-1018, -7178, -96); // neben der Asche; auf dem Ast eines Leichenbaums
 		const FVector MauerAltar[3] = { Mauer + FVector(1120, 480, 0), Mauer + FVector(8080, -7440, -400), Mauer + FVector(12040, 7650, 2000) }; // Rastpunkte: Plattform, Eckturm, vor dem Glockenturm
+		const FVector OsricOrt = Mauer + FVector(-38500, 6000, 0); // Mitte der Testarena, hinter den letzten Haeusern der Stadt
 		const FVector GwenSitz = Mauer + FVector(11800, 12560, 2000); // hier sitzt Lady Gwen, Blick zum Portal (-y)
 		const FVector Traum(6000, 900000, 0), Puppe = Traum + FVector(700, -540, 0), Uhrmacher = Traum + FVector(2630, -150, 275); // Garten der stehenden Stunde: hier erwacht er, Blick +x zum Haus
 		enum class EOrt : uint8 { Gruft, Saal, Hof, Hub, Mauer, Traum };
@@ -55,6 +56,7 @@ public:
 	bool bHub = false;      // Licht und Luft des Ringhorts
 	// Hohe Mauer (WRMauer.cpp)
 	bool bMauer = false; void SetzeMauer(bool b); UPROPERTY() TObjectPtr<UStaticMeshComponent> Nebelmeer; // deckt den Grund der Stadt zu
+	bool bArena = false; void SetzeArena(bool b); // Testarena fuer Osric (WROsric.cpp): Mondnacht
 	float MauerTuer = 0, MauerGitter = 0, AscheGlimmen = 0; // 0 zu bis 1 offen; Leuchten im Aschebecken beim Erwachen
 	bool bTraum = false; void SetzeTraum(bool b); // Garten der stehenden Stunde (WRTraum.cpp)
 	// Glockenturm (WRTurm.cpp): 0 zu bis 1 offen; UhrAuf ist der Ablauf der Uhr nach dem Sieg
@@ -104,6 +106,7 @@ private:
 	UPROPERTY() TObjectPtr<UDirectionalLightComponent> Fuell[2]; float FuellMass = 1; // Himmelslicht der Mauer ohne Schatten, damit die Schattenseiten lesbar bleiben
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> MTuer; UPROPERTY() TObjectPtr<UStaticMeshComponent> MGitter; UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> HimmelMauer; UPROPERTY() TObjectPtr<UPointLightComponent> RaumLicht;
 	void BaueTraum(); void TraumLuft(); float BodenTraum(const FVector& P) const; FVector RausTraum(FVector P, float R, bool* bT) const; float SichtTraum(const FVector& A, const FVector& B) const; TArray<FKreis> TKreise; TArray<FKasten> TKasten; UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> HimmelTraum;
+	void BaueArena(); void ArenaLuft();
 	void BaueTurm(); void TurmSchritt(float D); int32 KBurg = 0, DBurg = 0, KTurm = 0, DTurm = 0, KUhr = 0, DUhr = 0; float UhrZeit = 0;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> BurgTuer; UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> TurmTuer; UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> UhrBlatt; UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> UhrZeiger; UPROPERTY() TObjectPtr<UStaticMeshComponent> UhrRing; UPROPERTY() TObjectPtr<UStaticMeshComponent> Sternentor; UPROPERTY() TObjectPtr<UPointLightComponent> UhrLicht;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Wuerfe;

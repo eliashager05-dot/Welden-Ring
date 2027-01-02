@@ -202,6 +202,13 @@ if 'ringvolk' in TEIL: # Leute im Ringhort, Schmiede, Leuchtfeuer
     sage('Ringvolk Materialien fertig')
 VOLK['Gwen_'] = dict(Brokat='MI_W_Brokat', Borte='MI_W_Borte', Spitze='MI_W_Spitze', Haut='MI_W_Haut', Haar='MI_W_Haar', Juwel='MI_W_Juwel', Silber='MI_W_Silber', Feder='MI_W_Feder', Weste='MI_W_Weste', Hut='MI_W_Hut', Auge='MI_V_Auge', Stoff='MI_W_Tuch', Leder='MI_W_Leder', Gold='MI_W_Gold', Metall='MI_G_Klinge')
 VOLK['Turm_'] = dict(Stein='MI_T_Stein', Metall='MI_T_Eisen', Gold='MI_T_Messing', Glut='MI_T_Licht', Wachs='MI_V_Wachs', Knochen='MI_T_Dach', Stoff='MI_T_Polster', Holz='MI_T_Holz')
+if 'osric' in TEIL: # Osric und das Mondlichtschwert
+    S3 = lambda n: dict(Farbe=f'T_{n}_D', Normale=f'T_{n}_N', Maske=f'T_{n}_M'); F = 'M_Flaeche'; bew = dict(Bewegt=1, Streuung=.5, Grossraum=.6)
+    abl('MI_O_Haut', F, S3('Leder'), Ton=(.115, .085, .078, 1), Kacheln=2.5, Kantenfarbe=(.20, .13, .11, 1), Kante=.3, Rauheit=.80, **bew); abl('MI_O_Fell', F, S3('Stoff'), Ton=(.060, .050, .046, 1), Kantenfarbe=(.15, .125, .11, 1), Kante=.7, Rauheit=.92, Normalkraft=.4, **{**bew, 'Streuung': .8}); abl('MI_O_Maehne', F, S3('Stoff'), Ton=(.17, .165, .17, 1), Kantenfarbe=(.44, .44, .46, 1), Kante=.8, Rauheit=.85, Normalkraft=.4, **{**bew, 'Streuung': .9})
+    abl('MI_O_Knochen', F, S3('Stein'), Ton=(.42, .36, .26, 1), Kacheln=3., Kantenfarbe=(.62, .56, .44, 1), Kante=.6, Rauheit=.62, **bew); abl('MI_O_Mantel', F, S3('Stoff'), Ton=(.026, .042, .092, 1), Kacheln=2., Kantenfarbe=(.10, .12, .17, 1), Kante=.8, **bew); abl('MI_O_Leder', F, S3('Leder'), Ton=(.15, .090, .052, 1), Kantenfarbe=(.34, .22, .13, 1), Kante=.8, **bew)
+    abl('MI_O_Ader', F, S3('Stein'), Ton=(.16, .020, .010, 1), Rauheit=.5, Glut=1.1, Glutfarbe=(1., .10, .02, 1), **bew); abl('MI_O_Eisen', F, S3('Metall'), Ton=(.15, .155, .175, 1), Kantenfarbe=(.50, .51, .55, 1), Kantenmetall=1, Kante=.9, Rauheit=.85, **bew); abl('MI_O_Maul', F, S3('Stoff'), Ton=(.17, .018, .016, 1), Rauheit=.35, Normalkraft=.3, **bew); abl('MI_O_Auge', F, S3('Stoff'), Ton=(.40, .55, .52, 1), Rauheit=.25, Normalkraft=0., Glut=1.6, Glutfarbe=(.55, .95, .88, 1), **bew)
+    abl('MI_O_Mond', F, S3('Metall'), Ton=(.020, .30, .32, 1), Kacheln=.8, Kantenfarbe=(.45, .95, .92, 1), Kante=.8, Rauheit=.38, Normalkraft=.5, Glut=1.2, Glutfarbe=(.01, .42, .46, 1), **bew); abl('MI_O_Gravur', F, S3('Metall'), Ton=(.25, .70, .68, 1), Rauheit=.3, Normalkraft=.1, Glut=3.2, Glutfarbe=(.16, .95, .90, 1), **bew); sage('Osric Materialien fertig')
+VOLK['Osric_'] = {n: 'MI_O_' + m for n, m in dict(Haut='Haut', Fell='Fell', Knochen='Knochen', Mantel='Mantel', Leder='Leder', Glut='Ader', Eisen='Eisen', Mond='Mond', Gravur='Gravur', Auge='Auge', Maul='Maul', Maehne='Maehne').items()}
 VOLK['Gwen_Saebel'] = VOLK['Gwen_Dolch'] = VOLK['Gwen_Zwilling'] = {**VOLK['Gwen_'], 'Metall': 'MI_W_Klinge'}
 if 'turm' in TEIL: # Astraler Glockenturm und Lady Gwen
     S3 = lambda n: dict(Farbe=f'T_{n}_D', Normale=f'T_{n}_N', Maske=f'T_{n}_M'); F = 'M_Flaeche'; bew = dict(Bewegt=1, Streuung=.35, Grossraum=.6); ha = dict(Normalkraft=.15, Kacheln=3., Rauheit=.80, Ritze=.3, Bewegt=1, Streuung=.15, Grossraum=.35)
@@ -288,6 +295,18 @@ if 'nackt' in TEIL: # Koerper ohne Ruestung: Netz aus koerper.py bekommt die Gew
         L = a.get_editor_property('materials'); neu = []
         for s in L: s.set_editor_property('material_interface', unreal.load_asset(f'{W}/Mat/M_Haut')); neu.append(s)
         a.set_editor_property('materials', neu); EL.save_loaded_asset(a); b = a.get_bounds(); sage(ziel, 'fertig', len(neu), b.origin, b.box_extent)
+if 'osricleib' in TEIL: # eine Haut mit Fell, Mantel und Riemen; sie bekommt die Gewichte der Gliederpuppe und behaelt ihre eigenen Stoffe. Braucht -EnablePlugins=GeometryScripting (WR_ZUSATZ)
+    GA, GB = unreal.GeometryScript_AssetUtils, unreal.GeometryScript_BoneWeights; q = unreal.load_asset(W + '/SKM_Koerper'); voll = unreal.DynamicMesh(); GA.copy_mesh_from_skeletal_mesh(q, voll, unreal.GeometryScriptCopyMeshFromAssetOptions(), unreal.GeometryScriptMeshReadLOD())
+    st_ = unreal.load_asset(f'{W}/Netze/SM_Osric_Leib'); d = unreal.DynamicMesh(); R_ = GA.copy_mesh_from_static_mesh_v2(st_, d, unreal.GeometryScriptCopyMeshFromAssetOptions(), unreal.GeometryScriptMeshReadLOD(lod_type=unreal.GeometryScriptLODType.SOURCE_MODEL)); sage('Osric_Leib', R_, d.get_triangle_count())
+    try: GB.transfer_bone_weights_from_mesh(voll, d)
+    except TypeError: GB.transfer_bone_weights_from_mesh(voll, d, unreal.GeometryScriptTransferBoneWeightsOptions())
+    p = W + '/SKM_Osric'
+    if EL.does_asset_exist(p): EL.delete_asset(p)
+    a = EL.duplicate_asset(W + '/SKM_Koerper', p); stoffe = [s.get_editor_property('material_interface') for s in st_.get_editor_property('static_materials')]; namen = [s.get_editor_property('material_slot_name') for s in st_.get_editor_property('static_materials')]; o = unreal.GeometryScriptCopyMeshToAssetOptions()
+    for k_, v_ in dict(replace_materials=True, new_materials=stoffe, new_material_slot_names=namen).items():
+        try: o.set_editor_property(k_, v_)
+        except Exception as x: sage('Hinweis', k_, str(x)[:200])
+    R_ = GA.copy_mesh_to_skeletal_mesh(d, a, o, unreal.GeometryScriptMeshWriteLOD()); EL.save_loaded_asset(a); b = a.get_bounds(); sage('SKM_Osric', R_, [str(s.get_editor_property('material_slot_name')) + '=' + (s.get_editor_property('material_interface').get_name() if s.get_editor_property('material_interface') else '-') for s in a.get_editor_property('materials')], b.origin, b.box_extent); EL.delete_asset(f'{W}/Netze/SM_Osric_Leib')
 if 'inventar' in TEIL: exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'inventar_einbau.py'), encoding='utf8').read())
 if 'drache' in TEIL: # Sunfyre: eigene Bilder, eigene Stoffe, Netz mit drei Stufen. Braucht keinen anderen Teil
     SC, SN, SM = ST.SAMPLERTYPE_COLOR, ST.SAMPLERTYPE_NORMAL, ST.SAMPLERTYPE_MASKS
@@ -327,7 +346,7 @@ if 'drache' in TEIL: # Sunfyre: eigene Bilder, eigene Stoffe, Netz mit drei Stuf
     a.set_editor_property('materials', neu); EL.save_loaded_asset(a); EL.save_loaded_asset(a.get_editor_property('skeleton')); b = a.get_bounds(); sage('Drache Mitte', b.origin, 'halbe Groesse', b.box_extent, a.get_editor_property('skeleton').get_name(), 'LODs', unreal.SkeletalMeshEditorSubsystem.get_lod_count(a))
 if 'anim' in TEIL:
     sk = unreal.load_asset('/Game/Characters/Mannequins/Meshes/SK_Mannequin'); me = unreal.load_asset('/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple'); REF = json.load(open(B + 'skelett.json'))['ref']
-    for wer in 'RLKMG':
+    for wer in 'RLKMGO':
         if not os.path.exists(B + f'anim_{wer}.json'): continue
         D = json.load(open(B + f'anim_{wer}.json')); NA = D['namen']
         for n, c in D['clips'].items():

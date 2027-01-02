@@ -234,6 +234,7 @@ void AWRKampfmodus::RingsteinMenue(int32 Nr)
 	MenueAuf(EMenue::Medaillon, TEXT("RINGSTEIN"), Stand->Feuer ? TEXT("Der Stein kennt jedes Feuer, an dem du gerastet hast.") : TEXT("Der Stein sucht ein Feuer, das dich kennt. Raste zuerst an einem Leuchtfeuer.")); S.Gier = Richtung(WR::Ringsteine[Nr].Ort() - S.P);
 	if (Nr == WR::SteinVladek) { FZeile Z; Z.Text = TEXT("Erneut vor Vladek treten"); Z.Wert = TEXT("Erinnerung"); Z.Info = TEXT("Der Kampf in der Kathedrale, noch mit beiden Händen."); Z.Tu = [this](int32) { Erinnerung(); }; Menue.Zeilen.Add(Z); }
 	for (int32 i = 0; i < UE_ARRAY_COUNT(Ziele); ++i) if (Stand->Feuer & (1 << (i + 1))) { FZeile Z; Z.Text = Ziele[i].Name; Z.Wert = Ziele[i].Wo; Z.Info = Ziele[i].Info; Z.Tu = [this, i](int32) { MedZiel = i + 1; MenueZu(); SZ = ESp::Film; Spiele(S, EAkt::R_Rast, 1, .3f); Gehe(EAblauf::Medaillon); }; Menue.Zeilen.Add(Z); }
+	{ FZeile Z; Z.Text = TEXT("Kampfprobe: die mondverlassene Bestie"); Z.Wert = TEXT("Testarena"); Z.Info = TEXT("Vorläufiger Ort, um den neuen Boss auszuprobieren."); Z.Tu = [this](int32) { MedZiel = ArenaZiel; MenueZu(); SZ = ESp::Film; Spiele(S, EAkt::R_Rast, 1, .3f); Gehe(EAblauf::Medaillon); }; Menue.Zeilen.Add(Z); }
 	FZeile Z; Z.Text = TEXT("Hierbleiben"); Z.Tu = [this](int32) { MenueZu(); }; Menue.Zeilen.Add(Z);
 }
 /** Er kniet, Glut steigt auf, das Bild versinkt; danach uebernimmt das Ladebild der Reise */
@@ -243,5 +244,5 @@ void AWRKampfmodus::MedaillonSchritt(float D)
 	if (FMath::FRand() < D * 60) Fx->Glut(S.P + FVector(0, 0, 40), FMath::Lerp(30.f, 95.f, FMath::Min(T / 2.4f, 1.f)), 2, 190); FilmOrt = S.P + Vorn(S.Gier + 128 + T * 9) * 330 + FVector(0, 0, 135); FilmBlick = S.P + FVector(0, 0, 82); { const FVector Brust = S.P + FVector(0, 0, 135); FilmOrt = FMath::Lerp(Brust, FilmOrt, Welt->Sicht(Brust, FilmOrt, Ort) * .94f); } Film = FMath::SmoothStep(0.f, .9f, T); Schwarz = FMath::SmoothStep(1.7f, 2.6f, T); if (T < 2.7f) return;
 	if (!TestOrdner.IsEmpty()) Protokoll(FString::Printf(TEXT("MEDAILLON Ziel %d"), MedZiel)); Film = 0; if (MedZiel == 1 && Ort == WR::EOrt::Hub) { HubBeginn(true); return; }
 	if (MedZiel == 5) { NeuerVersuch(false); Versuche = FMath::Max(Versuche, 1); S.P = S.Vorher = WR::Altar + FVector(-70, 160, 0); S.Gier = S.GierVorher = KGier = Richtung(WR::Altar - S.P); KFokus = S.P + FVector(0, 0, 148); return; } // die Gruft gibt es nur noch als Erinnerung
-	if (MedZiel >= 2 && Ort == WR::EOrt::Mauer) { MauerRast = MedZiel - 2; MauerWieder(); return; } ReiseSchritt = 0; ReiseZiel = MedZiel; bHeimreise = MedZiel < 2; Ton->Musik(3, 2); Gehe(EAblauf::Reise);
+	if (MedZiel == ArenaZiel && Ort == WR::EOrt::Mauer) { OsricOrt(); return; } if (MedZiel >= 2 && Ort == WR::EOrt::Mauer) { bArena = false; MauerRast = MedZiel - 2; MauerWieder(); return; } ReiseSchritt = 0; ReiseZiel = MedZiel; bHeimreise = MedZiel < 2; Ton->Musik(3, 2); Gehe(EAblauf::Reise);
 }

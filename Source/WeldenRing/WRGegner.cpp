@@ -19,25 +19,26 @@ static float Winkel(const FVector& V) { return FMath::RadiansToDegrees(FMath::At
 static float Diff(float A, float B) { return FMath::FindDeltaAngleDegrees(A, B); }
 static FVector Me(float X, float Y, float Z = 0) { return WR::Mauer + FVector(X, Y, Z) * 100; }
 
-static int32 WaechterBit(int32 w) { return w == 0 ? M_WAECHTER : w == 1 ? M_HALLE : M_GWEN; }
+static int32 WaechterBit(int32 w) { return w == 0 ? M_WAECHTER : w == 1 ? M_HALLE : w == 2 ? M_GWEN : 0; }
 struct FGArt { float Leben, Haltung, Rad, Ideal, Geh, Lauf, Sicht; int32 Seelen; EAkt Ruhe, GehA, LaufA; };
-static const FGArt Arten[7] = {
+static const FGArt Arten[8] = {
 	{ 240, 40, 34, 165, 150, 335, 1400, 60, EAkt::M_SRuhe, EAkt::M_SGeh, EAkt::M_SLauf }, { 260, 70, 34, 165, 140, 300, 1400, 80, EAkt::M_SRuhe, EAkt::M_SGeh, EAkt::M_SLauf }, { 220, 40, 34, 255, 150, 335, 1500, 70, EAkt::M_PRuhe, EAkt::M_PGeh, EAkt::M_PLauf },
-	{ 150, 30, 34, 1100, 130, 130, 2500, 60, EAkt::M_BRuhe, EAkt::M_BGeh, EAkt::M_BGeh }, { 2300, 190, 52, 300, 175, 235, 1700, 1500, EAkt::M_HRuhe, EAkt::M_HGeh, EAkt::M_HGeh }, { 2000, 170, 54, 235, 185, 255, 1700, 1500, EAkt::K_Ruhe, EAkt::K_Geh0, EAkt::K_Geh0 }, { 3300, 190, 34, 200, 225, 470, 0, 6000, EAkt::G_Ruhe, EAkt::G_Geh0, EAkt::G_Lauf } }; // zuletzt Lady Gwen, ihr Verhalten steht in WRGwen.cpp
+	{ 150, 30, 34, 1100, 130, 130, 2500, 60, EAkt::M_BRuhe, EAkt::M_BGeh, EAkt::M_BGeh }, { 2300, 190, 52, 300, 175, 235, 1700, 1500, EAkt::M_HRuhe, EAkt::M_HGeh, EAkt::M_HGeh }, { 2000, 170, 54, 235, 185, 255, 1700, 1500, EAkt::K_Ruhe, EAkt::K_Geh0, EAkt::K_Geh0 }, { 3300, 190, 34, 200, 225, 470, 0, 6000, EAkt::G_Ruhe, EAkt::G_Geh0, EAkt::G_Lauf },
+	{ 4600, 210, 55, 200, 240, 620, 0, 0, EAkt::O_Ruhe, EAkt::O_Geh0, EAkt::O_Lauf } }; // zuletzt Lady Gwen und Osric, ihr Verhalten steht in WRGwen.cpp und WROsric.cpp
 struct FGAngriff { int32 Art; EAkt A; float Nah, Fern, Gewicht, Schaden[3], Kraft, Ruhe; };
 static const FGAngriff GAngriffe[] = {
 	{ 0, EAkt::M_SHieb, 0, 240, 1, { 95 }, 26, 1.4f }, { 0, EAkt::M_SDoppel, 0, 225, .7f, { 70, 85 }, 24, 1.8f }, { 1, EAkt::M_SHieb, 0, 240, 1.2f, { 95 }, 26, 1.6f }, { 1, EAkt::M_SDoppel, 0, 225, .4f, { 70, 85 }, 24, 2.f },
 	{ 2, EAkt::M_PStich, 90, 350, 1, { 100 }, 26, 1.5f }, { 2, EAkt::M_PDoppel, 0, 310, .8f, { 70, 80 }, 22, 1.8f }, { 3, EAkt::M_Bogen, 0, 2600, 1, { 0 }, 0, 1.1f },
 	{ 4, EAkt::M_HRund, 0, 370, 1, { 190 }, 45, .9f }, { 4, EAkt::M_HStich, 170, 480, 1, { 175 }, 40, .8f }, { 4, EAkt::M_HOben, 0, 390, .8f, { 270 }, 65, 1.3f },
 	{ 5, EAkt::K_Hieb, 0, 350, 1, { 165 }, 36, .8f }, { 5, EAkt::K_Dreifach, 0, 330, .7f, { 105, 120, 190 }, 40, 1.4f }, { 5, EAkt::K_Vernichtung, 0, 350, .6f, { 280 }, 70, 1.4f }, { 5, EAkt::K_Stoss, 220, 540, 1, { 185 }, 40, .9f } };
-static const TCHAR* WaechterName[3] = { TEXT("Harn, Wächter der Mauer"), TEXT("Oswin, Hüter der Halle"), TEXT("Lady Gwen of the Astral Clock Tower") };
+static const TCHAR* WaechterName[4] = { TEXT("Harn, Wächter der Mauer"), TEXT("Oswin, Hüter der Halle"), TEXT("Lady Gwen of the Astral Clock Tower"), TEXT("Osric") /* wechselt, siehe OsricHeisst */ };
 struct FGPlatz { int32 Art; float X, Y, Z, G; };
 static const FGPlatz Plaetze[] = {
 	{ 0, 14, -30, -4, 90 }, { 2, 14.9f, -43, -4, 90 }, { 0, 13, -52, -4, 60 }, { 3, 14, -73.5f, -4, 90 },                    // erster Wehrgang, Schuetze auf dem Eckturm
 	{ 0, -7, -71, -4, 0 }, { 2, 33, -70, -4, 180 }, { 1, 41, -72, -4, 180 }, { 3, 63, -70.9f, -4, 180 },                      // totes Ende, Weg zur Burg
 	{ 1, 78, -40, -10, -90 }, { 0, 68, -41, -10, -60 }, { 2, 83, -27, -10, 180 }, { 3, 65, -24, -10, -45 },                   // Hof
 	{ 2, 76.9f, 1, -4, -90 }, { 1, 58, 19.4f, -4, 0 }, { 3, 40, 19.4f, -4, 0 },                                                 // rechte Mauer
-	{ 4, 115, -35.4f, -10, 180 }, { 5, 102, -70.9f, -4, 180 }, { 6, 118, 125.6f, 20, -90 } };                                                              // Terrasse und Halle
+	{ 4, 115, -35.4f, -10, 180 }, { 5, 102, -70.9f, -4, 180 }, { 6, 118, 125.6f, 20, -90 }, { 7, -383.5f, 60, 0, 0 } };                                                              // Terrasse und Halle
 static constexpr int32 Waechter1 = 15; // Platz des ersten Waechters
 
 const FKoerper& AWRKampfmodus::ZielK() const { return Ort == WR::EOrt::Mauer && Gegner.IsValidIndex(ZielNr) ? Gegner[ZielNr].K : K; }
@@ -63,18 +64,18 @@ void AWRKampfmodus::GegnerNeu()
 	for (int32 i = 0; i < Gegner.Num(); ++i)
 	{
 		FGegner& G = Gegner[i]; const FGArt& A = Arten[G.Art]; const int32 N = G.K.Schnitt + 1; G.K = FKoerper(); G.K.Schnitt = N; G.K.P = G.K.Vorher = G.Heim; G.K.Grund = G.Heim.Z; G.K.Gier = G.K.GierVorher = G.HeimGier; G.K.Leben = G.K.LebenMax = G.Spur = A.Leben; G.K.Haltung = G.K.HaltungMax = A.Haltung; G.K.Uebergang = 0; G.K.Gang = FMath::FRand();
-		G.Z = EGe::Ruhe; G.Nr = G.Letzter = -1; G.Geduld = Zf(.3f, 1); G.Tempo = G.Uhr = G.Blind = 0; G.Balken = 9; G.bWach = false; Truppe[i]->Zuruecksetzen(); Truppe[i]->Zerfall(0); Truppe[i]->bGespannt = Truppe[i]->bPfeilDa = false; if (G.Waechter >= 0 && (Stand->MauerStand & WaechterBit(G.Waechter))) G.Z = EGe::Fort; if (G.Art == 6) GwenNeu(G);
+		G.Z = EGe::Ruhe; G.Nr = G.Letzter = -1; G.Geduld = Zf(.3f, 1); G.Tempo = G.Uhr = G.Blind = 0; G.Balken = 9; G.bWach = false; Truppe[i]->Zuruecksetzen(); Truppe[i]->Zerfall(0); Truppe[i]->bGespannt = Truppe[i]->bPfeilDa = false; if (G.Waechter >= 0 && (Stand->MauerStand & WaechterBit(G.Waechter))) G.Z = EGe::Fort; if (G.Art == 6) GwenNeu(G); if (G.Art == 7) OsricNeu(G);
 	}
 	for (FPfeil& P : Pfeile) P.Alter = 99; ZielNr = -1; bZiel = false; BossNr = -1; BossBalken = 0; for (int32 i = 0; i < 2; ++i) Funde[i].bDa = (Stand->MauerStand & (M_WAECHTER << i)) && !(Stand->MauerStand & (M_SCHERBE1 << i)); if (Funde[0].P.IsZero()) Funde[0].P = Gegner[Waechter1].Heim; if (Funde[1].P.IsZero()) Funde[1].P = Gegner[Waechter1 + 1].Heim; Funde[2].P = Me(-10.2f, -70.6f, -4); Funde[2].bDa = !(Stand->MauerStand & M_FUND);
 }
 void AWRKampfmodus::MauerOrt(const FVector& P, float Gier, bool bTuerOffen)
 {
-	Ort = WR::EOrt::Mauer; Welt->bHub = false; Welt->SetzeMauer(true); Welt->MauerTuer = bTuerOffen ? 1 : 0; Welt->MauerGitter = Stand->MauerStand & M_GITTER ? 1 : 0; Welt->AscheGlimmen = 0; Ritter->bSchwertGurt = false; Ritter->Zuruecksetzen(); Ritter->SetzeHandAb(true); Ritter->SetzeProthese(Stand->Inv.bProthese); AusruestungAnwenden(true);
+	Ort = WR::EOrt::Mauer; Welt->bHub = false; Welt->SetzeMauer(true); Welt->SetzeArena(bArena); Welt->MauerTuer = bTuerOffen ? 1 : 0; Welt->MauerGitter = Stand->MauerStand & M_GITTER ? 1 : 0; Welt->AscheGlimmen = 0; Ritter->bSchwertGurt = false; Ritter->Zuruecksetzen(); Ritter->SetzeHandAb(true); Ritter->SetzeProthese(Stand->Inv.bProthese); AusruestungAnwenden(true);
 	S.P = S.Vorher = P; S.Grund = Welt->Bodenhoehe(P, Ort); S.P.Z = S.Vorher.Z = S.Grund; S.Gier = S.GierVorher = Gier; S.V = FVector::ZeroVector; S.Leben = SpurLeben = S.LebenMax; S.Haltung = 100; Ausdauer = AusdauerMax; Mana = ManaMax; Flaschen = 3; KrautUhr = 0; Nimmt = NAME_None; HeilRest = Stopp = Beben = LaufTempo = 0; Zeitlupe = 1; Wunsch = EWunsch::Nichts; KFokus = S.P + FVector(0, 0, 120); KGier = Gier; KNick = -6; KWeite = 400;
 	Fx->Leere(); Fx->AscheDichte = .45f; Fx->GlutDichte = 0; FPostProcessSettings& N = Welt->Nach->Settings; N.ColorSaturation = FVector4(.95, .95, .95, 1); GegnerNeu(); Ton->Dunkelfeuer = 0;
 }
 /** Nach dem Tod: am letzten Leuchtfeuer, an dem er gerastet hat */
-void AWRKampfmodus::MauerWieder() { const int32 i = FMath::Clamp(MauerRast, 0, int32(UE_ARRAY_COUNT(WR::MauerAltar)) - 1); const FVector V = i ? FVector(-1, -.6, 0).GetSafeNormal() : FVector(1, -1.2, 0).GetSafeNormal(); MauerOrt(WR::MauerAltar[i] + V * 170, Winkel(-V), true); SZ = ESp::Auf; Spiele(S, EAkt::R_Aufstehen, .8f, 0); Ton->Musik(3, 2); Schwarz = 1; Film = 0; Gehe(EAblauf::Mauer); }
+void AWRKampfmodus::MauerWieder() { if (bArena) { OsricOrt(); return; } const int32 i = FMath::Clamp(MauerRast, 0, int32(UE_ARRAY_COUNT(WR::MauerAltar)) - 1); const FVector V = i ? FVector(-1, -.6, 0).GetSafeNormal() : FVector(1, -1.2, 0).GetSafeNormal(); MauerOrt(WR::MauerAltar[i] + V * 170, Winkel(-V), true); SZ = ESp::Auf; Spiele(S, EAkt::R_Aufstehen, .8f, 0); Ton->Musik(3, 2); Schwarz = 1; Film = 0; Gehe(EAblauf::Mauer); }
 
 void AWRKampfmodus::GibScherben(int32 Zahl)
 {
@@ -97,11 +98,11 @@ void AWRKampfmodus::MauerAblauf(float D)
 	{
 		if (ReiseZiel == TraumZiel) { TraumAblauf(D); break; } Schwarz = 1; Film = 1; RauchDecke = 0; if (T < .25f) break; if (bHeimreise) { if (T > 2.4f) { const bool bFeuer = ReiseZiel == 1; ReiseZiel = 0; Welt->SetzeMauer(false); Ritter->bSchwertGurt = false; HubBeginn(bFeuer); } break; }
 		if (Truppe.Num() < UE_ARRAY_COUNT(Plaetze)) { BaueTruppe(); ReiseUhr = 0; break; }
-		if (ReiseSchritt == 0) { ReiseSchritt = 1; ReiseUhr = 0; LadeRuhe = 0; if (BotArt == TEXT("mauertraum")) Stand->MauerStand |= M_GWEN | M_TOR | M_TURM; MauerOrt(WR::Mauer, 0, false); SZ = ESp::Film; Spiele(S, EAkt::M_Erwachen, 0, 0); }
-		static const float B[][6] = { { 3, 2, 2, 0, 0, 1 }, { 8, 0, 2, 60, 0, 6 }, { 14, -14, 0, 14, -60, -3 }, { 14, -66, -1, 70, -70, -3 }, { 76, -56, -2, 76, -20, -9 }, { 101, -36, -8, 122, -34, -9 }, { 86, -71, -2, 106, -71, -3 }, { 76, -4, -2, 60, 20, -3 }, { 60, 19, -2, 20, 19, -3 }, { 86, 8, -2, 118, 40, 14 }, { 118, 12, -1, 118, 60, 26 }, { 118, 74, 22, 118, 90, 30 }, { 118, 93, 22, 118, 126, 23 }, { 113, 119, 22, 122, 131, 26 }, { 118, 124, 24, 118, 92, 33 } }; ReiseUhr += D; const int32 i = int32(ReiseUhr / .26f) % UE_ARRAY_COUNT(B); FilmOrt = Me(B[i][0], B[i][1], B[i][2]); FilmBlick = Me(B[i][3], B[i][4], B[i][5]); if (i == 1) Fx->Rauch(FilmBlick * .1f + FilmOrt * .9f, 80, 1);
+		if (ReiseSchritt == 0) { ReiseSchritt = 1; ReiseUhr = 0; LadeRuhe = 0; if (BotArt == TEXT("mauertraum")) Stand->MauerStand |= M_GWEN | M_TOR | M_TURM; if (BotArt.StartsWith(TEXT("mauerosric"))) ReiseZiel = ArenaZiel; bArena = ReiseZiel == ArenaZiel; MauerOrt(WR::Mauer, 0, false); SZ = ESp::Film; Spiele(S, EAkt::M_Erwachen, 0, 0); }
+		static const float B[][6] = { { 3, 2, 2, 0, 0, 1 }, { 8, 0, 2, 60, 0, 6 }, { 14, -14, 0, 14, -60, -3 }, { 14, -66, -1, 70, -70, -3 }, { 76, -56, -2, 76, -20, -9 }, { 101, -36, -8, 122, -34, -9 }, { 86, -71, -2, 106, -71, -3 }, { 76, -4, -2, 60, 20, -3 }, { 60, 19, -2, 20, 19, -3 }, { 86, 8, -2, 118, 40, 14 }, { 118, 12, -1, 118, 60, 26 }, { 118, 74, 22, 118, 90, 30 }, { 118, 93, 22, 118, 126, 23 }, { 113, 119, 22, 122, 131, 26 }, { 118, 124, 24, 118, 92, 33 } }; ReiseUhr += D; const int32 i = int32(ReiseUhr / .26f) % UE_ARRAY_COUNT(B); FilmOrt = Me(B[i][0], B[i][1], B[i][2]); FilmBlick = Me(B[i][3], B[i][4], B[i][5]); if (bArena) { const float w = i * .9f; FilmOrt = WR::OsricOrt + FVector(-FMath::Cos(w) * 700, FMath::Sin(w) * 700, 170); FilmBlick = WR::OsricOrt + FVector(150, 0, 90); } if (i == 1) Fx->Rauch(FilmBlick * .1f + FilmOrt * .9f, 80, 1);
 		LadeRuhe = PipelineStateCache::NumActivePrecacheRequests() == 0 ? LadeRuhe + D : 0; if ((ReiseUhr > 4.3f && LadeRuhe > .4f) || ReiseUhr > 20)
 		{
-			if (!TestOrdner.IsEmpty()) Protokoll(FString::Printf(TEXT("REISE fertig nach %.1f s"), T)); Stand->MauerStand |= M_DORT; Speichere(); if (ReiseZiel > 1) { MauerRast = ReiseZiel - 2; ReiseZiel = 0; MauerWieder(); break; } MauerOrt(WR::Mauer, 0, false); Ritter->Boden = S.Grund; SZ = ESp::Film; Spiele(S, EAkt::M_Erwachen, 0, 0); Ton->Musik(3, 1); Gehe(EAblauf::Erwachen);
+			if (!TestOrdner.IsEmpty()) Protokoll(FString::Printf(TEXT("REISE fertig nach %.1f s"), T)); if (ReiseZiel == ArenaZiel) { ReiseZiel = 0; OsricOrt(); break; } Stand->MauerStand |= M_DORT; Speichere(); if (ReiseZiel > 1) { MauerRast = ReiseZiel - 2; ReiseZiel = 0; MauerWieder(); break; } MauerOrt(WR::Mauer, 0, false); Ritter->Boden = S.Grund; SZ = ESp::Film; Spiele(S, EAkt::M_Erwachen, 0, 0); Ton->Musik(3, 1); Gehe(EAblauf::Erwachen);
 			if (BotArt == TEXT("mauerbild") || BotArt == TEXT("mauerturm") || BotArt == TEXT("mauerstadt") || BotArt == TEXT("mauergwen") || BotArt == TEXT("mauertraum")) { SZ = ESp::Frei; Spiele(S, EAkt::Keine); Welt->MauerTuer = 1; Gehe(EAblauf::Mauer); if (BotArt == TEXT("mauergwen")) { S.P = S.Vorher = Me(77.5f, 8, -4); S.Grund = S.P.Z; KFokus = S.P + FVector(0, 0, 150); KGier = S.Gier = 0; Film = 0; } if (BotArt == TEXT("mauertraum")) { S.P = S.Vorher = Me(118, 128, 20); S.Grund = S.P.Z; KFokus = S.P + FVector(0, 0, 150); KGier = S.Gier = 90; Film = 0; } }
 		}
 		break;
@@ -117,7 +118,7 @@ void AWRKampfmodus::MauerAblauf(float D)
 	{
 		if (BotArt == TEXT("mauerbild") || BotArt == TEXT("mauerturm") || BotArt == TEXT("mauerstadt")) { MauerBilder(); break; }
 		if (Stand->MauerStand & M_GITTER) Welt->MauerGitter = FMath::Min(1.f, Welt->MauerGitter + D * .38f); Welt->AscheGlimmen = FMath::Max(0.f, Welt->AscheGlimmen - D);
-		if (S.Akt != EAkt::M_Tuer && GwenFilm(D)) break;
+		if (S.Akt != EAkt::M_Tuer && GwenFilm(D)) break; if (OsricFilm(D)) break;
 		if (S.Akt == EAkt::M_Tuer && TuerNr) // Burgtor und Prachttuer: dieselbe Bewegung, die Fluegel des Turms sind breiter
 		{
 			const float t = S.T, Weg = AWRFigur::Clip(EAkt::M_Tuer).WegBei(t).X * Ritter->Mass; float& Auf = TuerNr == 1 ? Welt->TorBurg : Welt->TorTurm; const float Schub = FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(Weg / (TuerNr == 1 ? 140 : 205), 0.f, .95f))) / 86; Auf = FMath::Max(Auf, FMath::Min(1.f, Schub + .5f * FMath::SmoothStep(3.0f, 4.7f, t))); Ritter->bSchwertGurt = t > .45f && t < 4.1f; const FRotator Dr(0, S.Gier, 0); const bool bTurm = TuerNr == 2;
@@ -134,7 +135,7 @@ void AWRKampfmodus::MauerAblauf(float D)
 			if (t >= AWRFigur::Clip(EAkt::M_Tuer).Dauer - .03f) { Ritter->bSchwertGurt = false; Welt->MauerTuer = 1; KGier = 0; KNick = -3; SZ = ESp::Frei; Spiele(S, EAkt::Keine, 1, .3f); LaufTempo = 0; } break;
 		}
 		Film = FMath::Max(0.f, Film - D * 1.2f); if (SZ == ESp::Rast) { if (S.T > 1.2f && !MenueOffen()) FeuerMenue(); break; }
-		if (SZ != ESp::Frei) break; if (TurmRegeln()) return; const FVector L = (S.P - WR::Mauer) / 100; const bool bRuhig = Ruhig();
+		if (SZ != ESp::Frei) break; if (bArena) { ArenaRegeln(); break; } if (TurmRegeln()) return; const FVector L = (S.P - WR::Mauer) / 100; const bool bRuhig = Ruhig();
 		if (!(Stand->MauerStand & M_KOEDER) && FVector::Dist(S.P, WR::KoederOrt) < 165) { Hinweis = Taste(TEXT("Aufheben")); if (E.bHandeln) { Stand->MauerStand |= M_KOEDER; Ton->Klang(TEXT("Ok"), .9f, .8f); Ton->Klang(TEXT("Rast"), .4f, 1.4f); FundZeigen(TEXT("Vogelkoeder"), 1); } return; }
 		if (Stand->Rabe == 0 && !Volk->RabeUnterwegs() && FVector::Dist2D(S.P, WR::RabeWild) < 420) { if (!bRabeGesehen) { bRabeGesehen = true; Volk->Ruf(*Ton); Meldung = TEXT("Der Rabe mustert dich und rückt ein Stück zur Seite."); MeldungUhr = 0; } } else if (FVector::Dist2D(S.P, WR::RabeWild) > 1200) bRabeGesehen = false;
 		for (int32 i = 0; i < Funde.Num(); ++i) if (Funde[i].bDa && FVector::Dist(Funde[i].P, S.P) < 175)
@@ -156,7 +157,7 @@ void AWRKampfmodus::MauerAblauf(float D)
 void AWRKampfmodus::SucheZiel(bool bWechsel)
 {
 	int32 N = -1; double Best = 1e9; const FVector Kopf = S.P + FVector(0, 0, 140);
-	for (int32 i = 0; i < Gegner.Num(); ++i) { const FGegner& G = Gegner[i]; if (!G.Lebt() || !Sichtbar(G) || (G.Art == 6 && Gwen.Stufe < 2) || (bWechsel && i == ZielNr)) continue; const FVector d = G.K.P - S.P; const double l = d.Size(); if (l > (G.Art == 6 ? 2600 : 1900) || FMath::Abs(d.Z) > (G.Art == 6 ? 1500 : 600)) continue; const float w = FMath::Abs(Diff(KGier, Winkel(d))); if (w > 70) continue; if (Welt->Sicht(Kopf, G.K.P + FVector(0, 0, 140), Ort) < .96f) continue; const double g = l * (1 + w / 40); if (g < Best) { Best = g; N = i; } }
+	for (int32 i = 0; i < Gegner.Num(); ++i) { const FGegner& G = Gegner[i]; if (!G.Lebt() || !Sichtbar(G) || (G.Art == 6 && Gwen.Stufe < 2) || (G.Art == 7 && Osric.Stufe != 2 && Osric.Stufe != 5) || (bWechsel && i == ZielNr)) continue; const FVector d = G.K.P - S.P; const double l = d.Size(); if (l > (G.Art >= 6 ? 2600 : 1900) || FMath::Abs(d.Z) > (G.Art == 6 ? 1500 : 600)) continue; const float w = FMath::Abs(Diff(KGier, Winkel(d))); if (w > 70) continue; if (Welt->Sicht(Kopf, G.K.P + FVector(0, 0, 140), Ort) < .96f) continue; const double g = l * (1 + w / 40); if (g < Best) { Best = g; N = i; } }
 	ZielNr = N; bZiel = N >= 0;
 }
 
@@ -167,7 +168,7 @@ void AWRKampfmodus::GegnerSchritt(float H)
 	int32 Greifen = 0; for (const FGegner& G : Gegner) if (G.Z == EGe::Angriff && G.Art != 3) ++Greifen; const bool bLebt = S.Leben > 0 && (Ablauf == EAblauf::Mauer);
 	for (int32 i = 0; i < Gegner.Num(); ++i)
 	{
-		if (Gegner[i].Art == 6) { GwenSchritt(i, H); continue; } FGegner& G = Gegner[i]; FKoerper& X = G.K; X.Vorher = X.P; X.GierVorher = X.Gier; if (G.Z == EGe::Fort) continue; const FGArt& A = Arten[G.Art]; const bool bGross = G.Art >= 4; const FVector dS = S.P - X.P; const float d = dS.Size2D(), Zum = Winkel(dS), Wi = FMath::Abs(Diff(X.Gier, Zum)); const float Ma = Truppe[i]->Mass;
+		if (Gegner[i].Art == 6) { GwenSchritt(i, H); continue; } if (Gegner[i].Art == 7) { OsricSchritt(i, H); continue; } FGegner& G = Gegner[i]; FKoerper& X = G.K; X.Vorher = X.P; X.GierVorher = X.Gier; if (G.Z == EGe::Fort) continue; const FGArt& A = Arten[G.Art]; const bool bGross = G.Art >= 4; const FVector dS = S.P - X.P; const float d = dS.Size2D(), Zum = Winkel(dS), Wi = FMath::Abs(Diff(X.Gier, Zum)); const float Ma = Truppe[i]->Mass;
 		if (d > 9000) continue; G.Uhr += H; G.Balken += H; G.Spur = FMath::Max(X.Leben, G.Spur - H * (bGross ? 500 : 160)); X.HaltungRuhe += H; if (X.HaltungRuhe > 5) X.Haltung = FMath::Min(X.HaltungMax, X.Haltung + 30 * H); X.Stoss *= FMath::Exp(-8 * H); const float Ta = X.T; if (X.Akt != EAkt::Keine) Vor(X, H, Ma); const float T = X.T, Ende = X.Akt == EAkt::Keine ? 0 : AWRFigur::Clip(X.Akt).Dauer; auto Bei = [&](float t) { return Ta < t && T >= t; };
 		auto Sehe = [&] { return Welt->Sicht(X.P + FVector(0, 0, 150 * Ma), S.P + FVector(0, 0, 130), Ort) > .97f; };
 		// Waechter bleiben in ihrem Bereich, die uebrigen folgen nicht endlos
@@ -232,7 +233,7 @@ void AWRKampfmodus::GegnerSchritt(float H)
 
 void AWRKampfmodus::TriffGegner(int32 i, float Sch, float Ha, const FVector& Pkt, bool bKrit)
 {
-	if (Gegner[i].Art == 6) { TriffGwen(i, Sch, Ha, Pkt, bKrit); return; }
+	if (Gegner[i].Art == 6) { TriffGwen(i, Sch, Ha, Pkt, bKrit); return; } if (Gegner[i].Art == 7) { TriffOsric(i, Sch, Ha, Pkt, bKrit); return; }
 	FGegner& G = Gegner[i]; FKoerper& X = G.K; if (!G.Lebt()) return; Sch *= Wert.SchadenMal; const bool bGross = G.Art >= 4; const FVector R = (S.P - X.P).GetSafeNormal2D(); G.Balken = 0; if (!G.bWach) { G.bWach = true; if (!bGross) Sch *= 1.6f; if (G.Z == EGe::Ruhe || G.Z == EGe::Heim) G.Z = EGe::Hin; if (bGross) { BossNr = i; Ton->Musik(1, 1.5f); } } // Ueberraschungstreffer
 	if (G.Art == 1 && !bKrit && (G.Z == EGe::Hin || G.Z == EGe::Block) && FMath::Abs(Diff(X.Gier, Winkel(R))) < 65) // der Schild faengt den Hieb ab
 	{
@@ -256,13 +257,13 @@ void AWRKampfmodus::TriffGegner(int32 i, float Sch, float Ha, const FVector& Pkt
 }
 void AWRKampfmodus::GegnerPariert(int32 i, const FVector& R) // jede Parade oeffnet den Gegner fuer den kritischen Treffer
 {
-	bPariert = true; if (!Gegner.IsValidIndex(i)) { ++TestParadeArt[7]; return; } FGegner& G = Gegner[i]; ++TestParadeArt[G.Art]; if (G.Art == 6) { GwenBruch(G, R); return; }
+	bPariert = true; if (!Gegner.IsValidIndex(i)) { ++TestParadeArt[8]; return; } FGegner& G = Gegner[i]; ++TestParadeArt[G.Art]; if (G.Art == 6) { GwenBruch(G, R); return; } if (G.Art == 7) { OsricBruch(G, R); return; }
 	FKoerper& X = G.K; const bool bGross = G.Art >= 4; X.Haltung = X.HaltungMax; G.Z = EGe::Bruch; G.Nr = -1; X.P.Z = X.Grund; X.bKlinge = false; Spiele(X, EAkt::K_Bruch, bGross ? 1 : 1.5f, .08f); Ton->Klang(TEXT("Bruch"), bGross ? 1 : .7f, bGross ? 1 : 1.2f);
 }
 int32 AWRKampfmodus::KritGegner() const { if (SZ != ESp::Frei || !Ritter->bWaffe) return -1; for (int32 i = 0; i < Gegner.Num(); ++i) { const FGegner& G = Gegner[i]; if (G.Z == EGe::Bruch && G.K.T > .1f && G.K.T < 4.25f && FVector::Dist2D(S.P, G.K.P) < 240 && FMath::Abs(Diff(S.Gier, Winkel(G.K.P - S.P))) < 80) return i; } return -1; }
 void AWRKampfmodus::KritBeginn(int32 i)
 {
-	FGegner& G = Gegner[i]; KritNr = i; Wunsch = EWunsch::Nichts; SZ = ESp::Kritisch; G.Z = EGe::Kritisch; const FVector V = Vorn(G.K.Gier); S.P = G.K.P + V * 124 * Truppe[i]->Mass; S.P.Z = S.Grund; S.Gier = FRotator::NormalizeAxis(G.K.Gier + 180); Spiele(S, EAkt::R_Kritisch, 1, .12f); S.WegMal = .5f; Spiele(G.K, G.Art == 6 ? EAkt::G_Kritgetroffen : EAkt::K_Kritgetroffen, 1, .1f);
+	FGegner& G = Gegner[i]; KritNr = i; Wunsch = EWunsch::Nichts; SZ = ESp::Kritisch; G.Z = EGe::Kritisch; const FVector V = Vorn(G.K.Gier); S.P = G.K.P + V * 124 * Truppe[i]->Mass; S.P.Z = S.Grund; S.Gier = FRotator::NormalizeAxis(G.K.Gier + 180); Spiele(S, EAkt::R_Kritisch, 1, .12f); S.WegMal = .5f; Spiele(G.K, G.Art == 7 ? (Osric.Stufe >= 4 ? EAkt::O_SKrit : EAkt::O_Krit) : G.Art == 6 ? EAkt::G_Kritgetroffen : EAkt::K_Kritgetroffen, 1, .1f);
 }
 
 bool WRTrifft(const FVector& A0, const FVector& B0, const FVector& A1, const FVector& B1, const FVector& U, const FVector& O, float R, FVector& Wo)
@@ -286,7 +287,7 @@ void AWRKampfmodus::KlingenMauer(float H)
 	else S.bKlinge = false;
 	for (int32 i = 0; i < Gegner.Num(); ++i)
 	{
-		if (Gegner[i].Art == 6) { GwenKlingen(H); if (Ablauf != EAblauf::Mauer) return; continue; } FGegner& Q = Gegner[i]; FKoerper& X = Q.K; if (Q.Z != EGe::Angriff || Q.Art == 3 || Q.Nr < 0) { X.bKlinge = false; continue; } const FGAngriff& A = GAngriffe[Q.Nr]; FVector G, Sp; Truppe[i]->Klinge(X.P, X.Gier, AWRFigur::Clip(X.Akt).WaffeBei(X.T), G, Sp); const FVector Hand = G; G -= (Sp - G).GetSafeNormal() * (Q.Art == 2 || Q.Art == 4 ? 70 : 35); const TArray<FVector2f>& F = AWRFigur::Clip(X.Akt).Fenster;
+		if (Gegner[i].Art == 6) { GwenKlingen(H); if (Ablauf != EAblauf::Mauer) return; continue; } if (Gegner[i].Art == 7) { OsricKlingen(H); if (Ablauf != EAblauf::Mauer) return; continue; } FGegner& Q = Gegner[i]; FKoerper& X = Q.K; if (Q.Z != EGe::Angriff || Q.Art == 3 || Q.Nr < 0) { X.bKlinge = false; continue; } const FGAngriff& A = GAngriffe[Q.Nr]; FVector G, Sp; Truppe[i]->Klinge(X.P, X.Gier, AWRFigur::Clip(X.Akt).WaffeBei(X.T), G, Sp); const FVector Hand = G; G -= (Sp - G).GetSafeNormal() * (Q.Art == 2 || Q.Art == 4 ? 70 : 35); const TArray<FVector2f>& F = AWRFigur::Clip(X.Akt).Fenster;
 		for (int32 k = 0; k < F.Num(); ++k)
 		{
 			if (X.T > F[k].X - .08f && X.T < F[k].Y + .06f) Truppe[i]->SpurPunkt(Hand, Sp, Q.Art >= 4 ? .28f : .2f); if (X.T < F[k].X || X.T > F[k].Y || !X.bKlinge || (X.Getroffen & (1 << k))) continue;
@@ -317,13 +318,18 @@ void AWRKampfmodus::ZeichneMauer(float D, float A)
 			const float v = G.Tempo, g = FMath::Clamp(v / 100, 0.f, 1.f), l = FMath::Abs(Gwen.LaufWinkel) < 50 ? FMath::Clamp((v - 270) / 120, 0.f, 1.f) : 0, w = FMath::Fmod(Gwen.LaufWinkel / 45 + 16, 8.f); const int32 a = int32(w) % 8; const float f = w - FMath::FloorToFloat(w); Kreislauf(Ar.Ruhe, Zeit / AWRFigur::Clip(Ar.Ruhe).Laenge, 1 - g);
 			Kreislauf(EAkt(int32(EAkt::G_Geh0) + a), FMath::Fmod(X.Gang, 1.), g * (1 - l) * (1 - f)); Kreislauf(EAkt(int32(EAkt::G_Geh0) + (a + 1) % 8), FMath::Fmod(X.Gang, 1.), g * (1 - l) * f); Kreislauf(Ar.LaufA, FMath::Fmod(X.Gang, 1.), g * l);
 		}
+		else if (G.Art == 7) // dasselbe fuer Osric, einmal als Tier, einmal mit dem Schwert
+		{
+			const bool bS = Osric.Stufe >= 4; const float v = G.Tempo, g = FMath::Clamp(v / 100, 0.f, 1.f), l = FMath::Abs(Osric.LaufWinkel) < 50 ? FMath::Clamp((v - 300) / 160, 0.f, 1.f) : 0, w = FMath::Fmod(Osric.LaufWinkel / 45 + 16, 8.f); const int32 a = int32(w) % 8, E0 = int32(bS ? EAkt::O_SGeh0 : EAkt::O_Geh0); const float f = w - FMath::FloorToFloat(w); const EAkt Ru = bS ? EAkt::O_SRuhe : EAkt::O_Ruhe;
+			Kreislauf(Ru, Zeit / AWRFigur::Clip(Ru).Laenge, 1 - g); Kreislauf(EAkt(E0 + a), FMath::Fmod(X.Gang, 1.), g * (1 - l) * (1 - f)); Kreislauf(EAkt(E0 + (a + 1) % 8), FMath::Fmod(X.Gang, 1.), g * (1 - l) * f); Kreislauf(bS ? EAkt::O_SLauf : EAkt::O_Lauf, FMath::Fmod(X.Gang, 1.), g * l);
+		}
 		else { const float v = FMath::Abs(G.Tempo), g = FMath::Clamp(v / 90, 0.f, 1.f), l = Ar.LaufA == Ar.GehA ? 0 : FMath::Clamp((v - 170) / 100, 0.f, 1.f); Kreislauf(Ar.Ruhe, (Zeit + i * 1.7) / AWRFigur::Clip(Ar.Ruhe).Laenge, 1 - g); Kreislauf(Ar.GehA, FMath::Fmod(X.Gang, 1.), g * (1 - l)); Kreislauf(Ar.LaufA, FMath::Fmod(X.Gang, 1.), g * l); }
-		F.Boden = X.Grund; F.Zeige(FMath::Lerp(X.Vorher, X.P, A) + Zittern(i), X.GierVorher + Diff(X.GierVorher, X.Gier) * A, D);
+		if (G.Art == 7) OsricBild(D); F.Boden = X.Grund; F.Zeige(FMath::Lerp(X.Vorher, X.P, A) + Zittern(i), X.GierVorher + Diff(X.GierVorher, X.Gier) * A, D);
 		if (G.Waechter < 0 && G.Z != EGe::Tod && (G.Balken < 5 || (bZiel && ZielNr == i))) Balkenliste.Add({ F.Knochen(TEXT("head")) + FVector(0, 0, 38), X.Leben / X.LebenMax, G.Spur / X.LebenMax, G.Balken < 4 ? 1.f : bZiel && ZielNr == i ? 1.f : 5 - G.Balken });
 	}
 	for (int32 i = 0; i < Pfeile.Num(); ++i) { const bool b = Pfeile[i].Alter < 9 && Ort == WR::EOrt::Mauer; PfeilNetz[i]->SetVisibility(b); if (b) PfeilNetz[i]->SetWorldLocationAndRotation(Pfeile[i].P, Pfeile[i].V.Rotation()); }
 	for (int32 i = 0; i < Funde.Num(); ++i) { const bool b = Funde[i].bDa && Ort == WR::EOrt::Mauer; const FVector P = Funde[i].P + FVector(0, 0, 62 + 5 * FMath::Sin(Zeit * 1.6 + i)); FundNetz[i]->SetVisibility(b && i < 2); FundNetz[i]->SetWorldLocationAndRotation(P, FRotator(0, Zeit * 40, 0)); FundLicht[i]->SetIntensity(b ? 9 + 2 * FMath::Sin(Zeit * 2.3) : 0); FundLicht[i]->SetWorldLocation(P + FVector(0, 0, 25)); if (b && FMath::FRand() < D * 9 && FVector::Dist(P, KOrt) < 4000) Fx->Glut(P, 16, 1, 50); }
-	if (Gegner.IsValidIndex(BossNr)) { BossName = WaechterName[Gegner[BossNr].Waechter]; BossLeben = Gegner[BossNr].K.Leben / Gegner[BossNr].K.LebenMax; BossSpur = Gegner[BossNr].Spur / Gegner[BossNr].K.LebenMax; BossHaltung = Gegner[BossNr].Z == EGe::Bruch ? 1 : Gegner[BossNr].K.Haltung / Gegner[BossNr].K.HaltungMax; }
+	if (Gegner.IsValidIndex(BossNr)) { BossName = BossNr == OsricNr ? OsricHeisst() : WaechterName[Gegner[BossNr].Waechter]; BossLeben = Gegner[BossNr].K.Leben / Gegner[BossNr].K.LebenMax; BossSpur = Gegner[BossNr].Spur / Gegner[BossNr].K.LebenMax; BossHaltung = Gegner[BossNr].Z == EGe::Bruch ? 1 : Gegner[BossNr].K.Haltung / Gegner[BossNr].K.HaltungMax; }
 	else if (BossBalken > 0) BossLeben = BossSpur = 0;
 	if (bZiel && Truppe.IsValidIndex(ZielNr)) ZielPunkt = Truppe[ZielNr]->Knochen(TEXT("spine_04")); else if (const int32 k = KritGegner(); k >= 0) ZielPunkt = Truppe[k]->Knochen(TEXT("spine_04"));
 }

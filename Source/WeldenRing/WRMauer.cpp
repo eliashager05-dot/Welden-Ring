@@ -184,7 +184,7 @@ void AWRWelt::BaueMauer()
 /** Schaltet zwischen der Mauer und allen uebrigen Orten um: Himmelskugel, Nebel in Sonnenrichtung, Schattenweite */
 void AWRWelt::SetzeMauer(bool b)
 {
-	SetzeTraum(false); if (bMauer == b) return; bMauer = b; if (Nebelmeer) Nebelmeer->SetVisibility(b); for (UDirectionalLightComponent* F : Fuell) F->SetVisibility(b); Himmel->SetWorldLocation(b ? Mauer + FVector(25000, 0, 0) : FVector(6000, 0, 0)); Himmel->SetMaterial(0, b ? HimmelMauer : HimmelMat); Mond->SetDynamicShadowDistanceMovableLight(b ? 26000 : 12000);
+	SetzeTraum(false); if (bMauer == b) return; bMauer = b; if (!b) bArena = false; for (UDirectionalLightComponent* F : Fuell) F->SetLightColor(FLinearColor(.80f, .80f, .72f)); if (Nebelmeer) Nebelmeer->SetVisibility(b); for (UDirectionalLightComponent* F : Fuell) F->SetVisibility(b); Himmel->SetWorldLocation(b ? Mauer + FVector(25000, 0, 0) : FVector(6000, 0, 0)); Himmel->SetMaterial(0, b ? HimmelMauer : HimmelMat); Mond->SetDynamicShadowDistanceMovableLight(b ? 26000 : 12000);
 	Himmelslicht->SetWorldLocation(b ? Mauer + FVector(3000, 0, 1500) : FVector::ZeroVector); Dunst->SetWorldLocation(b ? Mauer + FVector(0, 0, -2400) : FVector::ZeroVector); Dunst->SetFogHeightFalloff(b ? .035f : .25f); Dunst->SetSecondFogHeightFalloff(b ? .5f : 2.2f); Dunst->SetSecondFogHeightOffset(b ? 0 : -20); Dunst->SetDirectionalInscatteringColor(b ? FLinearColor(.34f, .24f, .11f) : FLinearColor::Black); Dunst->SetDirectionalInscatteringExponent(b ? 5 : 4); Dunst->SetFogMaxOpacity(b ? .82f : 1); Dunst->SetStartDistance(b ? 1800 : 0); Mond->ContactShadowLength = b ? .02f : 0; Mond->MarkRenderStateDirty(); Dunst->SetDirectionalInscatteringStartDistance(b ? 4000 : 10000); Himmelslicht->SetLowerHemisphereColor(b ? FLinearColor(.10f, .085f, .055f) : FLinearColor(.004f, .005f, .008f));
 }
 void AWRWelt::MauerLuft()
@@ -196,6 +196,7 @@ void AWRWelt::MauerLuft()
 	Fuell[0]->SetIntensity(1.6f * FuellMass); Fuell[1]->SetIntensity(1.7f * FuellMass);
 	// Tuer im Startraum: MauerTuer 0 zu bis 1 offen. Fallgitter: MauerGitter 0 zu bis 1 oben
 	for (int32 i = 0; i < 2; ++i) MTuer[i]->SetRelativeRotation(FRotator(0, (i ? -90 : 90) + (i ? 1 : -1) * 86 * MauerTuer, 0)); MKasten[MTuerKasten].H = MauerTuer > .6f ? 1e6f : 0; MGitter->SetRelativeLocation(Me(34, 19.46f, -4 + 3.9f * MauerGitter)); MKasten[MGitterKasten].H = MauerGitter > .7f ? 1e6f : -400; RaumLicht->SetIntensity(20 * AscheGlimmen); TurmSchritt(GetWorld()->GetDeltaSeconds());
+	if (bArena) ArenaLuft();
 }
 
 // ---------------------------------------------------------------- Boden, Hindernisse, Kamera
@@ -242,6 +243,7 @@ float AWRWelt::SichtMauer(const FVector& A, const FVector& B) const
 	{
 		const FVector Q = a + d * (double(i) / N); const FVector2D q(Q); bool bZu = false; for (const FBox* b : K) if (b->ExpandBy(12).IsInside(Q)) { bZu = true; break; }
 		if (!bZu) for (const FSaeule* s : C) if (Q.Z > s->Z0 && Q.Z < s->Z1 && FVector2D::DistSquared(q, s->M) < FMath::Square(s->R + 12)) { bZu = true; break; }
+		if (bArena && Q.Z < 190 && FVector2D::DistSquared(q, FVector2D(OsricOrt - Mauer)) > FMath::Square(1660.)) bZu = true;
 		const float r = q.Size(); if (r < 660 && Q.Z > -100 && Q.Z < 700) { const bool bLoch = Q.X > 0 && FMath::Abs(Q.Y) < 150 && Q.Z < 380; if ((r > 512 && !bLoch) || Q.Z > 560 || (r < 200 && Q.Z < 74)) bZu = true; if (r > 560 && r < 625 && bLoch && MauerTuer < .5f) bZu = true; }
 		if (!bZu && Q.Z < 3400) for (const FBoden& F : MBoden) { if (F.Art == 2 ? FVector2D::DistSquared(q, F.Von) > FMath::Square(F.Bis.X + 110) : q.X < F.Von.X - 110 || q.X > F.Bis.X + 110 || q.Y < FMath::Min(F.Von.Y, F.Bis.Y) - (F.Art ? 0 : 110) || q.Y > FMath::Max(F.Von.Y, F.Bis.Y) + (F.Art ? 0 : 110)) continue; const float h = F.Art == 1 ? FeldHoehe(F.Von, F.Bis, F.Z0, F.Z1, q) : F.Z0; if (Q.Z < h + 16 && Q.Z > h - 160) { bZu = true; break; } }
 		if (bZu) return FMath::Max(.04f, (i - 1.3f) / N);

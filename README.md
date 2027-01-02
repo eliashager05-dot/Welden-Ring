@@ -40,6 +40,7 @@ Kniet der König nach gebrochener Haltung, löst ein leichter Angriff von vorn d
 | `Source/WeldenRing/WRTurm.cpp` | Freitreppe, Astraler Glockenturm, Halle und die Uhr, die sich nach dem Sieg öffnet |
 | `Source/WeldenRing/WRTraum.cpp` | Garten der stehenden Stunde: Welt, Weg durch die Uhr, Erwachen, Puppe und Uhrmacher (`WRTraumplan.inc` schreibt `traum.py`) |
 | `Source/WeldenRing/WRGwen.cpp` | Lady Gwen (Werte oben unter `Hiebe`, `GwenLeben`, `SprungSchaden`), unterdrückte Präsenz, Seilhaken, Sprungangriff |
+| `Source/WeldenRing/WROsric.cpp` | Osric: Namen, Sätze und Kampfwerte stehen oben, dazu Schwertfall, Mondwellen und die Testarena |
 | `Source/WeldenRing/WRDrache.*` | Sunfyre, der Drache: Flügel, Hals, Schwanz und Krallen bewegt das Programm |
 | `Source/WeldenRing/WRFigur.*`, `WRAnim.*` | Ritter und König mit Rüstung und Klinge, der König mit Umhang |
 | `Source/WeldenRing/WRVolk.*` | Maiden, Händler, Schmied und Rabe: Bewegung und Klang |
@@ -115,6 +116,14 @@ Am Reisestein im Ringhort kniet der Ritter nieder und betet, Rauch steigt auf, n
 **Hügel und Nebelmeer.** Die Höhen der Häuser kommen aus `Huegel` in `WRMauer.cpp`; nahe am begehbaren Teil bleibt es flach, damit der Blick frei ist. Unter jedem Haus steht ein gemauerter Unterbau (`Mauer_Haus_Sockel_A/B`), dessen Fuß im Nebel verschwindet. Der Nebel ist eine einzige Fläche mit `M_Nebelmeer` (`WR_TEIL=nebel`): Die Dichte wächst mit der Tiefe darunter, deshalb gibt es an den Wänden keine Kante. Farbe, Dichte und Woge sind Parameter.
 
 **Glockenturm und Lady Gwen.** `turm.py` baut Treppe, Turm und Uhr, `gwen.py` ihre Kleidung und Klingen, `anim.py G L` die Bewegungen, `ton.py gwen` ihre Klänge. Ihre Kampfmusik ist `Quellen/Lady_Gwen.wav` von Elias; `ton.py gwenlied` macht daraus die Schleife `S_L_Gwen`. Ins Spiel: `WR_TEIL=bilder,turm,netze,anim,ton sh ue.sh einbau.py`. Prüfen: `-WRBot=mauerturm` zeigt feste Ansichten, `-WRBot=mauergwen` geht vom Burgtor die Treppe hinauf und spielt den ganzen Kampf bis durch die Uhr.
+
+## Osric und die Testarena
+
+Eine Bestie, die einmal Jäger und Gefährte des alten Uhrmachers war. In Phase 1 kämpft sie mit Pranken und Zähnen und trägt das Mondlichtschwert auf dem Rücken. Bei halbem Leben stürzt sie, das Schwert fällt ihr vor das Gesicht, sie erkennt es und erinnert sich. In Phase 2 bleibt sie Bestie, spricht aber und führt die Klinge. Alle Angriffe lassen sich parieren.
+
+Der endgültige Ort steht noch nicht fest. Bis dahin führt jeder Ringstein über „Kampfprobe: die mondverlassene Bestie“ in eine Testarena. Dort gibt es keine Belohnung, der Kampf lässt sich beliebig wiederholen, der Stein am Rand führt zurück.
+
+Modelle: `osric.py` (Körper, Kopf, Kiefer, Schwert, Mondwelle), Bewegungen `anim.py O`, Vorschau `osric_schau.py`, Stimme `stimme_roh.ps1` und `stimme.py osric`. Ins Spiel: `WR_TEIL=osric,netze,anim,ton` und `WR_TEIL=osricleib` mit `WR_ZUSATZ="-EnablePlugins=GeometryScripting"`. Test: `-WRBot=mauerosric` spielt den ganzen Kampf, `-WRBot=mauerosrictod` stirbt in Phase 2, prüft den Neustart und reist über die Mauer heim.
 
 ## Garten der stehenden Stunde
 

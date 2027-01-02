@@ -37,6 +37,7 @@ void AWRFigur::LadeClips()
 #include "WRAktionenK.inc"
 #include "WRAktionenM.inc"
 #include "WRAktionenG.inc"
+#include "WRAktionenO.inc"
 #undef WR_AKTION
 }
 const FWRClip& AWRFigur::Clip(EAkt A) { return GClips[int32(A)]; }
@@ -125,7 +126,7 @@ void AWRFigur::Baue(bool bIstKoenig)
 
 void AWRFigur::BaueGegner(int32 Art)
 {
-	LadeClips(); bKoenig = false; bGegner = true; bUmhang = false; if (Art == 6) { BaueGwen(); return; } Mass = Art == 4 ? 1.42f : Art == 5 ? 1.5f : FMath::FRandRange(.98f, 1.05f);
+	LadeClips(); bKoenig = false; bGegner = true; bUmhang = false; if (Art == 6) { BaueGwen(); return; } if (Art == 7) { BaueOsric(); return; } Mass = Art == 4 ? 1.42f : Art == 5 ? 1.5f : FMath::FRandRange(.98f, 1.05f);
 	auto Mat = [](const FString& N) { return LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/WR/Welt/Mat/%s.%s"), *N, *N)); };
 	Koerper->SetSkeletalMesh(LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/WR/Welt/SKM_Koerper.SKM_Koerper"))); Koerper->SetRelativeScale3D(FVector(Mass)); Koerper->SetAnimInstanceClass(UWRAnim::StaticClass()); Koerper->InitAnim(true); Koerper->SetForcedLOD(Art >= 4 ? 2 : 3); for (int32 i = 0; i < Koerper->GetNumMaterials(); ++i) Koerper->SetMaterial(i, Mat(Art >= 4 ? TEXT("MI_K_Koerper") : TEXT("MI_G_Koerper")));
 	auto Teil = [&](const FString& N, const FString& Knochen) -> UStaticMeshComponent*
@@ -243,7 +244,8 @@ void AWRFigur::NachPose()
 {
 	if (Schwert)
 	{
-		if (bSchwertGurt) Schwert->SetWorldLocationAndRotation(Koerper->GetBoneLocation(TEXT("pelvis")) + GetActorRotation().RotateVector(FVector(9, -21, 5)) * Mass, FRotationMatrix::MakeFromXZ(GetActorRotation().RotateVector(FVector(-.52, -.10, -.85)), GetActorRotation().RotateVector(FVector(0, -1, 0))).ToQuat());
+		if (SchwertLage == 1) Schwert->SetWorldTransform(SchwertRuecken * Koerper->GetSocketTransform(TEXT("spine_05"))); else if (SchwertLage == 2) Schwert->SetWorldTransform(SchwertFrei);
+		else if (bSchwertGurt) Schwert->SetWorldLocationAndRotation(Koerper->GetBoneLocation(TEXT("pelvis")) + GetActorRotation().RotateVector(FVector(9, -21, 5)) * Mass, FRotationMatrix::MakeFromXZ(GetActorRotation().RotateVector(FVector(-.52, -.10, -.85)), GetActorRotation().RotateVector(FVector(0, -1, 0))).ToQuat());
 		else Schwert->SetRelativeTransform(CastChecked<UWRAnim>(Koerper->GetAnimInstance())->Griff());
 	}
 	// Schulterplatten folgen dem Oberarm nur zum Teil, sonst schneiden sie in den Helm

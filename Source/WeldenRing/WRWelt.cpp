@@ -174,7 +174,7 @@ void AWRWelt::Baue()
 	for (int32 i = 0; i < 9; ++i) S(TEXT("Fels"), FVector(R(12000, 25000), (i % 2 ? 1 : -1) * R(2600, 7600), -500), R(0, 360), FVector(R(.8f, 2.2f)));
 	for (int32 i = 0; i < 1500; ++i) { const float X = R(8950, 13500), Y = R(-1500, 1500); if (X < 11000 && FMath::Abs(Y) < 1000 && Z.FRand() < .82f) continue; S(TEXT("Grasbueschel"), FVector(X, Y, -4), R(0, 360), FVector(R(.9f, 1.7f))); }
 
-	BaueHof(); BaueHub(); BaueMauer(); BaueTraum();
+	BaueHof(); BaueHub(); BaueMauer(); BaueArena(); BaueTraum();
 
 	// ---- Licht und Luft ----
 	Himmel = NewObject<UStaticMeshComponent>(this); Himmel->SetStaticMesh(Kugel); Himmel->SetCollisionEnabled(ECollisionEnabled::NoCollision); Himmel->SetCastShadow(false); Himmel->bAffectDistanceFieldLighting = false; Himmel->SetupAttachment(RootComponent); Himmel->SetRelativeScale3D(FVector(3000)); Himmel->SetRelativeLocation(FVector(6000, 0, 0)); Himmel->RegisterComponent(); Himmel->SetMaterial(0, Mat(TEXT("M_Himmel"))); HimmelMat = Himmel->CreateDynamicMaterialInstance(0);

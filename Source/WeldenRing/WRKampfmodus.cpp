@@ -90,7 +90,7 @@ void AWRKampfmodus::BeginPlay()
 /** Der Ritter erwacht im Ringhort: nach der Zwischenszene und bei jedem Spielstand, der den ersten Kampf hinter sich hat. */
 void AWRKampfmodus::HubBeginn(bool bAmFeuer)
 {
-	NeuerVersuch(false); KZ = EKo::Fort; Koenig->SetActorHiddenInGame(true); Ort = WR::EOrt::Hub; Ritter->SetzeProthese(Stand->Inv.bProthese); Welt->bHub = true; Welt->Nebel(0, 0, 0); Ritter->SetzeHandAb(true); AusruestungAnwenden(true);
+	bArena = false; NeuerVersuch(false); KZ = EKo::Fort; Koenig->SetActorHiddenInGame(true); Ort = WR::EOrt::Hub; Ritter->SetzeProthese(Stand->Inv.bProthese); Welt->bHub = true; Welt->Nebel(0, 0, 0); Ritter->SetzeHandAb(true); AusruestungAnwenden(true);
 	S.P = S.Vorher = bAmFeuer ? WR::HubAltar + (WR::Hub - WR::HubAltar).GetSafeNormal2D() * 175 : WR::HubStart; if (bAmFeuer) S.Gier = S.GierVorher = KGier = Winkel(WR::HubAltar - S.P); S.Grund = Welt->Bodenhoehe(S.P, Ort); S.P.Z = S.Vorher.Z = S.Grund; SZ = ESp::Auf; KFokus = S.P + FVector(0, 0, 110); KNick = -4; Fx->AscheDichte = .8f; Fx->GlutDichte = .10f;
 	Stand->bHandVerloren = true; Speichere(); Ortsname = TEXT("DER RINGHORT"); OrtUhr = -3.2f; Gehe(EAblauf::Hub);
 }
@@ -356,7 +356,7 @@ void AWRKampfmodus::Tick(float D)
 	if (!bPause) InventarSchritt(D);
 	Ton->StimmePause(bPause); if (bPause) { PauseSchritt(E); Ton->Schritt(D, KOrt, KDreh.RotateVector(FVector::RightVector), Welt->Feuer); return; }
 	if (E.bPause && Ablauf != EAblauf::Verloren && !bRegie) { bPause = true; PauseBaue(0); if (APlayerController* P = GetWorld()->GetFirstPlayerController()) { P->SetShowMouseCursor(true); P->SetInputMode(FInputModeGameAndUI().SetHideCursorDuringCapture(false)); } return; }
-	if (Ablauf != EAblauf::Kampf && !Satz.IsEmpty()) { Satz.Reset(); Ton->StimmeAus(); }
+	if (Ablauf != EAblauf::Kampf && !(bArena && Osric.Stufe >= 3 && Ablauf == EAblauf::Mauer) && !Satz.IsEmpty()) { Satz.Reset(); Ton->StimmeAus(); }
 	AblaufSchritt(D);
 
 	WunschAlter += D; if (E.bLeicht) { Wunsch = EWunsch::Leicht; WunschAlter = 0; } if (E.bSchwer) { Wunsch = EWunsch::Schwer; WunschAlter = 0; } if (E.bAusweich) { Wunsch = EWunsch::Ausweich; WunschAlter = 0; } if (E.bParade) { Wunsch = EWunsch::Parade; WunschAlter = 0; } if (E.bTrank) { Wunsch = EWunsch::Trank; WunschAlter = 0; }

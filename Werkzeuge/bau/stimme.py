@@ -32,5 +32,8 @@ def koenig(x, r, f=.76, t=1, u=.35, k=.05, h=.12, z=1.15):
     y = np.tanh(y * z); y = y + .30 * band(y, 80, 200) + .55 * hoch(y, 1500, 2); y = hoch(tief(y, 9000), 42)
     return hall(np.r_[y, np.zeros(int(.25 * SR))], 2.0, h, 3000) if h else y
 if __name__ == '__main__':
+    if 'osric' in arg:  # die Bestie spricht: groesserer Kehlraum, mehr Knurren, offener Himmel statt Kathedrale (Rohfassung: stimme_roh.ps1)
+        for i in range(1, 8): x, r = lies(f'D:/WeldenRing_Cache/bau/stimme/osric{i}.wav'); x = x / np.abs(x).max(); raus(f'Osric{i}', koenig(x, r, f=.80, t=.90, u=.55, k=.16, h=.07, z=1.5), .95)
+        sys.exit()
     for i in range(1, 7):
         x, r = lies(f'D:/WeldenRing_Cache/bau/stimme/roh{i}.wav'); x = x / np.abs(x).max(); raus(f'Vladek{i}', koenig(x, r), .95)
