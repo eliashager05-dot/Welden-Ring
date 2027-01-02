@@ -366,6 +366,10 @@ def _haeuser(name, l, t, h, d, turm, nr):
         f = lambda n=n: S.haus(n, l, t, h, d, turm); f.__name__ = f.__qualname__ = name + ('' if i == 0 else str(i + 1)); teil(f)
 _haeuser('Mauer_Haus_A', 14, 9, 9, 7, True, (14, 5, 27)); _haeuser('Mauer_Haus_B', 11, 8, 11, 8, False, (20, 13, 6))  # die erste Ausfuehrung steht auch am begehbaren Hof: ohne Strebepfeiler und Aussentreppe
 @teil
+def Mauer_Haus_Sockel_A(): return S.sockel(3, 14, 9, 30, True)
+@teil
+def Mauer_Haus_Sockel_B(): return S.sockel(4, 11, 8, 30, False)
+@teil
 def Mauer_Fernturm():
     return summe([S.turm(5, 46, 3.4, 9, fahne=1)] + [S.turm(1.4, 40, 5, 40 + i, fahne=2 * (i == 1)).schieb(cos(a) * 5.4, sin(a) * 5.4, 0) for i, a in enumerate((0, 2.1, 4.2))])
 @teil

@@ -54,7 +54,7 @@ public:
 	float Beben = 0;
 	bool bHub = false;      // Licht und Luft des Ringhorts
 	// Hohe Mauer (WRMauer.cpp)
-	bool bMauer = false; void SetzeMauer(bool b);
+	bool bMauer = false; void SetzeMauer(bool b); UPROPERTY() TObjectPtr<UStaticMeshComponent> Nebelmeer; // deckt den Grund der Stadt zu
 	float MauerTuer = 0, MauerGitter = 0, AscheGlimmen = 0; // 0 zu bis 1 offen; Leuchten im Aschebecken beim Erwachen
 	bool bTraum = false; void SetzeTraum(bool b); // Garten der stehenden Stunde (WRTraum.cpp)
 	// Glockenturm (WRTurm.cpp): 0 zu bis 1 offen; UhrAuf ist der Ablauf der Uhr nach dem Sieg

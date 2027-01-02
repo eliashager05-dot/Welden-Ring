@@ -278,6 +278,28 @@ def haus(seed, l, t, h, d, mit_turm):
     if mit_turm: L.append(turm(2.2, h + d + 3, 3.4, seed * 11 + 3).schieb(-l / 2, t / 2, 0))
     return summe(L)
 
+def sockel(seed, l, t, h, mit_turm):
+    """Gemauerter Unterbau unter einem Haus am Hang, oben buendig bei h; der Fuss verschwindet im Nebel"""
+    r = np.random.default_rng(seed); L = []; l, t = l + .5, t + .5; La = lagen(0, h, (.36, .52), r); st = [h - 5.2 * i for i in range(1, int(h / 5.2) + 1)]
+    for w_, (lw, ab) in enumerate(((l, t / 2), (t, l / 2), (l, t / 2), (t, l / 2))):
+        T = []; off = []; xs = np.linspace(-lw / 2 + .7, lw / 2 - .7, max(3, int(lw / 3.6) + 1))
+        for g, z in enumerate(st):
+            art = str(r.choice(['schlitz', 'rund', 'gitter', 'spitz'])); w = .62 if art == 'schlitz' else 1.1; a = rasten(La, z + 1.3); b = rasten(La, a + 1.9)
+            for x in (xs[:-1] + xs[1:]) / 2:
+                if r.random() < .35 or b > h - 1: continue
+                off.append((x - w / 2, x + w / 2, a, b)); T.append(fenster(w, b - a, art, r).schieb(x, 0, a))
+            T.append(gesims(ebene, -lw / 2 - .06, lw / 2 + .06, z, sk(SIMS if g % 2 else BAND, .9), r))
+        T.append(steine(ebene, verband(La, -lw / 2, lw / 2, (.6, 1.2), r, off), r, 1., .05, .025)); T += [gesims(ebene, -lw / 2 - .2, lw / 2 + .2, h - .36, sk(TRAUF, .9), r), konsolen(ebene, -lw / 2, lw / 2, h - .5, r, .6, 1., .18, .3, .22)]
+        for x in xs:  # Strebepfeiler, nach oben schmaler
+            n = int(h * .86 / .62); T += [kisten(ebene, [(x, (i + .5) * h * .86 / n, .55 - .25 * i / n, .8, h * .86 / n - .014, 1.3 - .5 * i / n) for i in range(n)], r, .035), kisten(ebene, [(x, h * .86 + .1, .25, .94, .2, .8)], r, .04)]
+        L.append(summe(T).schieb(0, ab, 0).rot('z', -90 * w_))
+    for sx in (-1, 1):
+        for sy in (-1, 1): L.append(eckquader(sx * l / 2, sy * t / 2, sx, sy, 0, h - .4, r))
+    L.append(kisten(ebene, [(0, h - .1, 0, l + .3, .18, t + .3)], r, .03))
+    if mit_turm:  # Fuss des Treppenturms
+        R0 = 2.62; f = rund(lambda v: np.full(np.shape(v), R0)); Lt = lagen(0, h, (.34, .5), r); E = [steine(f, verband(Lt, 0, 2 * pi, (.6 / R0, 1.05 / R0), r, [], True), r, R0, .045, .018)] + [gesims(f, 0, 2 * pi, z, sk(SIMS, .9), r, 1., R0, teil=3) for z in st + [h - .36]] + [drehteil([(R0 * .95, 0), (R0 * .95, h - .05), (.01, h - .05)], 20)]; E[-1].C[:] = [.12, 0, .5]; L.append(summe(E).schieb(-l / 2 + .25, t / 2 - .25, 0))
+    return summe(L)
+
 # ---------- Grobe Fassung fuer Burg und Dom: gleiche Bauglieder, weniger Ecken, der Steinverband kommt aus der Textur ----------
 def ffenster(b, h, r):
     """Fernfenster: vorstehender Rahmen, Laibung, dunkle Flaeche, Bank"""
