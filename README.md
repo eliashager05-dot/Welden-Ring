@@ -147,6 +147,8 @@ Tab, I oder die Ansicht-Taste öffnet drei Seiten: Ausrüstung, Inventar, Werte.
 
 Ein neuer Ritter in voller Rüstung hat genau die alten Kampfwerte (1000 Leben, 120 Ausdauer, Schaden 1). Die drei Modulplätze der Armprothese öffnen sich mit `Stand->Inv.bProthese = true`. Die vier Module lassen sich einsetzen, tun im Kampf aber noch nichts. Zauber gibt es noch nicht. `bWichtig` im Katalog macht ein Ding zum wichtigen Gegenstand: golden markiert, nicht wegzuwerfen.
 
+**Glutflasche.** `flasche.py` baut die Flasche für die Hand des Ritters und für die Bilder in Anzeige und Inventar. Ins Spiel: `blender -b -P architektur.py -- Flasche` und `blender -b -P inventar_bilder.py -- Flasche`, dann `WR_TEIL=flasche,bilder,netze WR_NUR=T_Sym_Flasche,Flasche sh ue.sh einbau.py` und `WR_NUR=T_Inv_Flasche,T_Inv_Z_Verbrauch sh ue.sh inventar_einbau.py`. Test: `-WRBot=flasche` lässt den Ritter dreimal trinken und nimmt ihn von vorn und von beiden Seiten auf.
+
 Die Bilder rechnet Blender: `blender -b -P Werkzeuge/bau/inventar_bilder.py -- [Namen]`, Rahmen und Tafeln zeichnet `inventar_rahmen.py`. Ins Spiel: `sh ue.sh inventar_einbau.py`. Test: `-WRBot=inventar -WRProbe` füllt das Gepäck und geht alle Seiten durch.
 
 ## Selbsttest des Kampfes

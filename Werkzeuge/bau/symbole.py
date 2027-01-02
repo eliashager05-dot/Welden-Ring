@@ -1,4 +1,4 @@
-"""Symbole fuer die Anzeige: Schwert, Schild, Flasche, Krone, Grossschwert mit durchsichtigem Grund"""
+"""Symbole fuer die Anzeige: Schwert, Schild, Krone, Grossschwert mit durchsichtigem Grund. Die Flasche macht inventar_bilder.py"""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); sys.dont_write_bytecode = True
 import bpy, numpy as np; from netz import *; import ruestung as R, architektur as A; from mathutils import Vector
 bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; sc.render.engine = 'BLENDER_EEVEE'; sc.render.film_transparent = True; sc.view_settings.view_transform = 'Standard'; sc.render.resolution_x = sc.render.resolution_y = 256; w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (.5, .6, .8, 1); w.node_tree.nodes['Background'].inputs[1].default_value = .5
@@ -7,7 +7,7 @@ for n, f, me, ro in (('Metall', (.55, .57, .62), 1, .33), ('Gold', (.85, .55, .2
     if n == 'Glut': b.inputs['Emission Color'].default_value = (1, .3, .04, 1); b.inputs['Emission Strength'].default_value = .9
 for e, rz, en in ((50, 40, 5), (20, -120, 3), (70, 200, 2)): l = bpy.data.lights.new('s', 'SUN'); l.energy = en; o = bpy.data.objects.new('s', l); o.rotation_euler = (np.radians(90 - e), 0, np.radians(rz)); sc.collection.objects.link(o)
 cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); cam.data.type = 'ORTHO'; sc.collection.objects.link(cam); sc.camera = cam
-for name, f, mats, dreh_ in (('Schwert', R.TEILE['Schwert_frei'], R.MATS, 42), ('Schild', R.TEILE['Schild_frei'], R.MATS, 0), ('Flasche', A.Flasche, A.MATS, 12), ('Krone', R.TEILE['Krone'], R.MATS, 0), ('Grossschwert', R.TEILE['Grossschwert_frei'], R.MATS, 42)):
+for name, f, mats, dreh_ in (('Schwert', R.TEILE['Schwert_frei'], R.MATS, 42), ('Schild', R.TEILE['Schild_frei'], R.MATS, 0), ('Krone', R.TEILE['Krone'], R.MATS, 0), ('Grossschwert', R.TEILE['Grossschwert_frei'], R.MATS, 42)):
     N = f(); o = nach_blender(N, name, mats); V = np.array([v.co for v in o.data.vertices]); mi, ma = V.min(0), V.max(0); g = ma - mi; la = int(g.argmax())
     M = np.eye(3)
     if name in ('Schwert', 'Grossschwert'):  # laengste Achse nach oben, breiteste quer

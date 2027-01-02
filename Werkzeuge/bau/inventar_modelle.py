@@ -2,8 +2,8 @@
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); sys.dont_write_bytecode = True
 from netz import *
 # Die ersten sieben wie in ruestung.py, damit deren Teile unveraendert passen
-MATS = ('Metall', 'Gold', 'Glut', 'Leder', 'Kette', 'Stoff', 'Stein', 'Holz', 'Knochen', 'Kraut', 'Seele', 'Eisen', 'Glas', 'Rubin', 'Pergament', 'Bluete')
-METALL, GOLD, GLUT, LEDER, KETTE, STOFF, STEIN, HOLZ, KNOCHEN, KRAUT, SEELE, EISEN, GLAS, RUBIN, PERGAMENT, BLUETE = range(len(MATS)); DINGE = {}
+MATS = ('Metall', 'Gold', 'Glut', 'Leder', 'Kette', 'Stoff', 'Stein', 'Holz', 'Knochen', 'Kraut', 'Seele', 'Eisen', 'Glas', 'Rubin', 'Pergament', 'Bluete', 'FlascheGlut', 'FlascheGold', 'FlascheHals', 'FlascheKork')
+METALL, GOLD, GLUT, LEDER, KETTE, STOFF, STEIN, HOLZ, KNOCHEN, KRAUT, SEELE, EISEN, GLAS, RUBIN, PERGAMENT, BLUETE, FL = range(len(MATS) - 3); DINGE = {}
 def ding(f): DINGE[f.__name__] = f; return f
 def scheibe(r, h, n=48, m=METALL, fase=.12): f = min(h, r) * fase * 2; return drehteil([(1e-4, -h / 2), (r - f, -h / 2), (r, -h / 2 + f), (r, h / 2 - f), (r - f, h / 2), (1e-4, h / 2)], n, m=m)
 def reif(R_, r, m=METALL, n=72, r2=None, eben='z'):
@@ -71,7 +71,8 @@ def flakon(m, seed=0):
 @ding
 def BlasseTraene(): return flakon(SEELE).rot('y', 12)
 @ding
-def Flasche(): return flakon(GLUT).skal(1.0, 1.0, 1.12).rot('y', 12)
+def Flasche():
+    import flasche as Q; N = Q.flasche(); N.M = N.M + FL; return N.rot('z', 20).rot('y', 24)
 @ding
 def Seelensplitter():
     z = np.random.default_rng(9); L = [kristall(.13, .028, 5, 4, SEELE).schieb(0, 0, -.04)]

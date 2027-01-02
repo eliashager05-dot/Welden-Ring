@@ -1,4 +1,4 @@
-"""Bringt Netze, Bilder, Materialien und Bewegungen nach Unreal. Umgebung WR_TEIL: bilder,material,hub,mauer,netze,drache,anim,ton (hub, mauer und drache nur auf Wunsch)"""
+"""Bringt Netze, Bilder, Materialien und Bewegungen nach Unreal. Umgebung WR_TEIL: bilder,material,hub,mauer,netze,drache,anim,ton (hub, mauer, drache und flasche nur auf Wunsch)"""
 import fnmatch, unreal, os, json, glob, time
 B = 'D:/WeldenRing_Cache/bau/'; W = '/Game/WR/Welt'; AT = unreal.AssetToolsHelpers.get_asset_tools(); EL = unreal.EditorAssetLibrary; ML = unreal.MaterialEditingLibrary
 TEIL = os.environ.get('WR_TEIL', 'bilder,material,netze,anim,ton').split(','); NUR = [x for x in os.environ.get('WR_NUR', '').split(',') if x]; T0 = time.time()
@@ -249,6 +249,16 @@ float3 n=lerp(float3(.050,.062,.088),float3(.011,.015,.030),pow(h,.55)); float s
 Rau=.58+.10*f; float arm=step(30,q.x)*step(q.z,130); float sa=sin(P.x*.9+P.y*.5)*.7; float lein=smoothstep(101.2,100.8,P.z+sa*.4)*smoothstep(73.5,73.9,P.z+sa*1.4+2*(n-.5))*(1-arm); float web=.82+.18*sin(P.z*9)*sin((P.x+P.y)*9); float3 L=float3(.235,.195,.145)*(.55+.8*n)*web; L*=1-.55*smoothstep(.9,0,abs(P.z-99.3)); b=lerp(b,L,lein); Rau=lerp(Rau,.95,lein);
 float dk=max(max(Hose*step(P.z,103)*(1-arm),Hemd*step(96,P.z)*step(h,-1)),max(Hemd*arm*step(h,-1),Handschuhe*step(-1.5,h)*arm)); float3 S=lerp(float3(.040,.037,.040),float3(.050,.036,.028),step(-1.5,h)*arm)*(.7+.6*n); b=lerp(b,S,dk); Rau=lerp(Rau,.82,dk); return b;''', dict(P=(vi, ''), Hose=m.z('Hose', 0), Hemd=m.z('Hemd', 0), Handschuhe=m.z('Handschuhe', 0)), 'float3', (('Rau', 'float'),)); m.an((c, 'return'), 'BASE_COLOR'); m.an((c, 'Rau'), 'ROUGHNESS'); m.fertig('SKELETAL_MESH')
     sage('Traum Materialien fertig')
+VOLK['Flasche'] = dict(Glut='MI_Flasche_Glut', Gold='MI_Flasche_Gold', Metall='MI_Flasche_Hals', Holz='MI_Flasche_Kork')
+if 'flasche' in TEIL: # Glutflasche: undurchsichtig gerechnet, der Blick wird im Shader an jeder Schliffflaeche gebrochen
+    S3 = lambda n: dict(Farbe=f'T_{n}_D', Normale=f'T_{n}_N', Maske=f'T_{n}_M'); F = 'M_Flaeche'
+    m = Mat('M_Flasche'); c = m.hlsl('''float h=VC.r,e=VC.g,b=VC.b,nv=saturate(dot(N,V)); float3 r=refract(-V,N,.70); float tief=pow(nv,1.4),unten=saturate(.5-.5*r.z); float puls=.92+.08*sin(T*1.9+b*6);
+float3 q=lerp(float3(.30,.006,.012),float3(1,.10,.075),smoothstep(.30,.95,unten)*(.35+.65*tief)); q=lerp(q,float3(1,.16,.010),smoothstep(.84,.88,b)*tief*.85); q*=.60+.55*frac(b*7.3);
+float voll=smoothstep(.80,.72,h+.02*sin(T*2.3+b*5)); q=lerp(float3(.075,.022,.028)*(.4+.6*tief),q*lerp(1.25,.75,h),voll); q=lerp(q,float3(1,.36,.28)*.55,e*(.15+.45*nv));
+Basis=lerp(float3(.10,.03,.035),q*.22,voll); return q*Glut*puls;''', dict(VC=(m.e('VertexColor'), ''), N=m.e('VertexNormalWS'), V=m.e('CameraVectorWS'), T=m.e('Time'), Glut=m.z('Glut', 1.)), 'float3', (('Basis', 'float3'),))
+    m.an((c, 'return'), 'EMISSIVE_COLOR'); m.an((c, 'Basis'), 'BASE_COLOR'); m.an(m.z('Rauheit', .09), 'ROUGHNESS'); m.an(m.z('Glanz', .7), 'SPECULAR'); m.fertig('INSTANCED_STATIC_MESHES'); abl('MI_Flasche_Glut', 'M_Flasche')
+    fest = dict(Bewegt=1, Streuung=0., Grossraum=.3); abl('MI_Flasche_Gold', F, S3('Metall'), Ton=(.78, .50, .17, 1), Kantenfarbe=(1, .76, .36, 1), Kantenmetall=1, Kante=.9, Rauheit=.75, Normalkraft=.5, **fest); abl('MI_Flasche_Hals', F, S3('Metall'), Ton=(.44, .50, .55, 1), Kantenfarbe=(.78, .86, .92, 1), Kantenmetall=1, Kante=.8, Rauheit=.45, Normalkraft=.15, **fest)
+    abl('MI_Flasche_Kork', F, S3('Leder'), Ton=(.60, .27, .16, 1), Kantenfarbe=(.78, .40, .26, 1), Kante=.8, Normalkraft=.3, Rauheit=.95, **fest); sage('Flasche Materialien fertig')
 SLOT_HUB = dict(Stein='MI_Hub', Gold='MI_HubGold', Glut='MI_HubGlut')
 if 'netze' in TEIL:
     op = unreal.FbxImportUI(); op.import_mesh = True; op.import_as_skeletal = False; op.import_materials = False; op.import_textures = False; op.import_animations = False; op.automated_import_should_detect_type = False; op.mesh_type_to_import = unreal.FBXImportType.FBXIT_STATIC_MESH; d = op.static_mesh_import_data

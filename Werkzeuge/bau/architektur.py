@@ -443,8 +443,8 @@ def Ruinenbogen():
     return summe(L)
 @teil
 def Flasche():
-    """Glasflasche mit gluehendem Inhalt, 24 cm hoch, Griffmitte im Ursprung"""
-    g = drehteil([(.001, -.10), (.040, -.10), (.052, -.085), (.056, -.05), (.052, -.01), (.034, .03), (.019, .05), (.017, .085), (.022, .09), (.022, .10), (.001, .10)], 28, m=GLUT); k = drehteil([(.001, .10), (.015, .10), (.017, .125), (.001, .128)], 16, m=HOLZ); r = [drehteil([(a, z - .005), (a + .006, z - .004), (a + .006, z + .004), (a, z + .005)], 28, m=GOLD) for a, z in ((.053, -.05), (.018, .06), (.039, -.10))]; s = [rohr([(np.cos(w) * .040, np.sin(w) * .040, -.10), (np.cos(w) * .058, np.sin(w) * .058, -.05), (np.cos(w) * .036, np.sin(w) * .036, .03), (np.cos(w) * .021, np.sin(w) * .021, .06)], .0028, 6, GOLD) for w in np.arange(4) * pi / 2]; return summe([g, k] + r + s)
+    """Die Glutflasche aus flasche.py, 21 cm hoch, Griffmitte im Ursprung"""
+    import flasche as Q; N = Q.flasche(); N.M = np.array([GLUT, GOLD, METALL, HOLZ])[N.M]; return N
 @teil
 def Riesenring():
     """Der zerbrochene, verschweisste Ring am Horizont. Radius 60"""

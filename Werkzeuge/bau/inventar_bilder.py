@@ -27,6 +27,19 @@ def mat(n, farbe, me, ro, dunkel=.35, f=30, glut=0, gl=None, durch=0, buckel=.12
     if durch: b.inputs['Transmission Weight'].default_value = durch; b.inputs['IOR'].default_value = 1.35
 for a in (('Metall', (.37, .375, .39), 1, .36, .30), ('Gold', (.50, .32, .125), 1, .38, .30), ('Glut', (.42, .07, .01), 0, .5, .4, 14, .62, (1, .22, .015)), ('Leder', (.10, .050, .026), 0, .60, .3), ('Kette', (.30, .30, .32), 1, .45), ('Stoff', (.26, .035, .030), 0, .9, .5, 60), ('Stein', (.17, .175, .20), .55, .42, .4, 24), ('Holz', (.17, .085, .040), 0, .6, .3, 18), ('Knochen', (.62, .53, .37), 0, .48, .45, 18),
           ('Kraut', (.24, .28, .19), 0, .7, .45), ('Seele', (.08, .20, .42), 0, .25, .35, 12, .30, (.10, .36, 1)), ('Eisen', (.17, .165, .17), 1, .42, .4), ('Glas', (.90, .92, .92), 0, .10, .9, 10, 0, None, .92, 0), ('Rubin', (.42, .012, .02), .2, .12, .5, 20, .25, (.6, .01, .02), 0, 0), ('Pergament', (.55, .43, .27), 0, .8), ('Bluete', (.62, .58, .52), 0, .7, .6)): mat(*a)
+for a in (('FlascheGold', (.66, .40, .11), 1, .30, .45, 30), ('FlascheHals', (.30, .345, .38), 1, .17, .7, 14, 0, None, 0, .03), ('FlascheKork', (.34, .135, .075), 0, .55, .7, 40)): mat(*a)
+def flaschenglut():
+    """Geschliffenes Glas mit rotem Inhalt: jede Flaeche ein eigener Ton, unten satt gefuellt, oben fast leer, helle Schliffkanten"""
+    m = bpy.data.materials.new('FlascheGlut'); m.use_nodes = True; N, K = m.node_tree.nodes, m.node_tree.links; b = N['Principled BSDF']; vc = N.new('ShaderNodeVertexColor'); vc.layer_name = 'Col'; se = N.new('ShaderNodeSeparateColor'); K.new(vc.outputs['Color'], se.inputs['Color'])
+    def rampe(aus, *p):
+        r = N.new('ShaderNodeValToRGB'); e = r.color_ramp.elements
+        for i, (x, f) in enumerate(p): q = e[i] if i < 2 else e.new(x); q.position = x; q.color = (*f, 1)
+        K.new(aus, r.inputs['Fac']); return r.outputs['Color']
+    def misch(art, f, a, c): x = N.new('ShaderNodeMix'); x.data_type = 'RGBA'; x.blend_type = art; x.inputs['Factor'].default_value = 1; x.clamp_result = False; (K.new(f, x.inputs['Factor']) if f else None); K.new(a, x.inputs[6]); (K.new(c, x.inputs[7]) if hasattr(c, 'links') else setattr(x.inputs[7], 'default_value', (*c, 1))); return x.outputs[2]
+    ton = rampe(se.outputs['Blue'], (0, (.55, .012, .018)), (.45, (.80, .035, .035)), (.84, (1, .11, .08)), (.88, (1, .16, .012)), (1, (1, .22, .02))); lw = N.new('ShaderNodeLayerWeight'); lw.inputs['Blend'].default_value = .45
+    h = rampe(se.outputs['Red'], (0, (1.0, 1.0, 1.0)), (.40, (.80, .50, .50)), (.74, (.34, .16, .18)), (.84, (.10, .07, .09))); f = misch('MULTIPLY', None, misch('MULTIPLY', None, ton, h), rampe(lw.outputs['Facing'], (0, (1, 1, 1)), (1, (.22, .16, .18)))); g = N.new('ShaderNodeMath'); g.operation = 'MULTIPLY'; g.inputs[1].default_value = .38; K.new(se.outputs['Green'], g.inputs[0]); f = misch('MIX', g.outputs[0], f, (1, .34, .28)); f = misch('ADD', None, f, (.05, .004, .004))
+    K.new(f, b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = .85; b.inputs['Base Color'].default_value = (.16, .012, .016, 1); b.inputs['Roughness'].default_value = .07; b.inputs['Coat Weight'].default_value = .6
+flaschenglut()
 def flaechenlicht(ort, gr, kraft, f):
     l = bpy.data.lights.new('l', 'AREA'); l.size = gr; l.energy = kraft; l.color = f; o = bpy.data.objects.new('l', l); o.location = ort; o.rotation_euler = (-Vector(ort)).to_track_quat('-Z', 'Y').to_euler(); sc.collection.objects.link(o)
 # Alles wird auf Groesse 1 gebracht, deshalb passt ein Licht fuer alle: warm von links oben, kalter Saum von rechts hinten
@@ -60,6 +73,7 @@ for n, (f, dreh, hoch) in BILDER.items():
     N = f(); mats = J.MATS if n in JAEGER else M.MATS; N.rot('z', dreh); mi, ma = N.V.min(0), N.V.max(0); N.schieb(*(-(mi + ma) / 2)); e = np.radians(hoch); d = np.array([0, -cos(e), sin(e)]); auf = np.array([0, sin(e), cos(e)]); x, y = N.V[:, 0], N.V @ auf; gb, gh = np.ptp(x), np.ptp(y); N.schieb(-(x.max() + x.min()) / 2, 0, 0); N.schieb(*(-auf * (y.max() + y.min()) / 2))
     breit = n == 'Prothese'; sc.render.resolution_x, sc.render.resolution_y = (1280, 512) if breit else (512, 512); mass = max(gb / 2.5, gh) if breit else max(gb, gh); N.skal(1 / mass); o = nach_blender(N, n, mats)
     mo = o.modifiers.new('kante', 'EDGE_SPLIT'); mo.split_angle = np.radians(38); cam.location = Vector(d * 6); cam.rotation_euler = (-Vector(d)).to_track_quat('-Z', 'Y').to_euler(); cam.data.ortho_scale = 1.10 * (2.5 if breit else 1); p = f'{Z}T_Inv_{n}.png'; sc.render.filepath = p; bpy.ops.render.render(write_still=True); bpy.data.objects.remove(o); print('WRI', n, flush=True)
+    if n == 'Flasche': b = lies(p); png('D:/WeldenRing_Cache/bau/tex/T_Sym_Flasche.png', (b[::2, ::2] + b[1::2, ::2] + b[::2, 1::2] + b[1::2, 1::2]) / 4)  # dieselbe Flasche im Kreuz der Anzeige
     for z, q in ZEICHEN.items(): # einfarbige Zeichen fuer Reiter und leere Plaetze
         if q != n: continue
         b = lies(p); b = (b[::2, ::2] + b[1::2, ::2] + b[::2, 1::2] + b[1::2, 1::2]) / 4; h = b[..., :3] @ [.3, .59, .11]; a = b[..., 3]; g = h[a > .5]; lo, hi = np.percentile(g, 4), np.percentile(g, 96); h = np.clip((h - lo) / (hi - lo + 1e-5), 0, 1); h = .30 + .70 * h ** .75; aus = np.dstack([h, h, h, a]); png(f'{Z}T_Inv_Z_{z}.png', aus)

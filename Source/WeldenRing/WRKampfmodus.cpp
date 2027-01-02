@@ -387,7 +387,7 @@ void AWRKampfmodus::LadeSchritt(float D)
 	if ((LadeUhr > 5.8f && LadeRuhe > 1.f) || Echt > 40)
 	{
 		UE_LOG(LogWRK, Display, TEXT("Vorbereitet nach %.1f s"), LadeUhr); if (!TestOrdner.IsEmpty()) Protokoll(FString::Printf(TEXT("GELADEN nach %.1f s, offen %u"), Echt, PipelineStateCache::NumActivePrecacheRequests())); bGeladen = true;
-		if (Stand->bHandVerloren || Stand->bKoenigBesiegt || BotArt == TEXT("hub") || BotArt == TEXT("haltung") || BotArt == TEXT("ringhort") || BotArt == TEXT("steine") || BotArt.StartsWith(TEXT("mauer"))) HubBeginn(); else NeuerVersuch(BotArt == TEXT("rolle"));
+		if (Stand->bHandVerloren || Stand->bKoenigBesiegt || BotArt == TEXT("hub") || BotArt == TEXT("haltung") || BotArt == TEXT("flasche") || BotArt == TEXT("ringhort") || BotArt == TEXT("steine") || BotArt.StartsWith(TEXT("mauer"))) HubBeginn(); else NeuerVersuch(BotArt == TEXT("rolle"));
 	}
 }
 
